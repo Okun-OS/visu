@@ -1,0 +1,251 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { confirmAgeBeforeLoad, lengthInput, saveDraftAs, setLength, summaryText } from './helpers';
+
+test.describe('Erststart', () => {
+  test('Altersabfrage blockiert den Inhalt bis zur Bestätigung @mobile', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Nur für Erwachsene' })).toBeVisible();
+    await expect(page.getByTestId('age-confirm')).toBeDisabled();
+    await page.getByTestId('age-checkbox').check();
+    await page.getByTestId('age-confirm').click();
+    await expect(page.getByTestId('measurement-summary')).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('measurement-summary')).toBeVisible();
+  });
+});
+
+test.describe('Studio', () => {
+  test.beforeEach(async ({ page }) => {
+    await confirmAgeBeforeLoad(page);
+    await page.goto('/');
+    await expect(page.getByTestId('measurement-summary')).toBeVisible();
+  });
+
+  test('3D-Viewer rendert mit Maßbeschriftung @mobile', async ({ page }) => {
+    await expect(page.locator('[data-testid=viewer-stage] canvas')).toBeVisible();
+    await expect(page.getByTestId('dim-length')).toContainText('13,1 cm');
+  });
+
+  test('Einheitenwechsel ändert die physische Größe nicht (Roundtrip cm ↔ inch)', async ({ page }) => {
+    await setLength(page, '14,5');
+    await expect(page.getByTestId('sum-length')).toHaveText('14,5 cm');
+    await page.getByRole('radio', { name: 'inch' }).click();
+    await expect(page.getByTestId('sum-length')).toHaveText('5,71 in');
+    await expect(lengthInput(page)).toHaveValue('5,709');
+    await page.getByRole('radio', { name: 'cm' }).click();
+    await expect(page.getByTestId('sum-length')).toHaveText('14,5 cm');
+    await expect(lengthInput(page)).toHaveValue('14,5');
+  });
+
+  test('Ungültige und widersprüchliche Eingaben werden verständlich behandelt', async ({ page }) => {
+    const input = lengthInput(page);
+    await input.click();
+    await input.fill('abc');
+    await expect(page.getByText('Keine gültige Zahl (Beispiel: 13,5).')).toBeVisible();
+    await input.fill('-5');
+    await expect(page.getByText('Länge: Wert muss größer als 0 sein').first()).toBeVisible();
+    await expect(page.getByTestId('btn-save')).toBeDisabled();
+    await input.fill('30');
+    await expect(page.getByText(/außerhalb des dokumentierten Plausibilitätsbereichs/).first()).toBeVisible();
+    await expect(page.getByTestId('btn-save')).toBeEnabled();
+  });
+
+  test('Kamerawechsel verändert die Messdaten nicht; Tasten 1–4 wechseln die Ansicht', async ({ page }) => {
+    const before = await Promise.all(['sum-length', 'sum-chord', 'sum-arc', 'sum-volume', 'sum-circ-mid'].map((id) => summaryText(page, id)));
+    for (const name of ['Front', 'Oben', 'Frei', 'Seite']) {
+      await page.getByRole('radio', { name, exact: true }).click();
+      const after = await Promise.all(['sum-length', 'sum-chord', 'sum-arc', 'sum-volume', 'sum-circ-mid'].map((id) => summaryText(page, id)));
+      expect(after).toEqual(before);
+    }
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('2');
+    await expect(page.getByRole('radio', { name: 'Front', exact: true })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('Undo/Redo und Annahmen werden angezeigt', async ({ page }) => {
+    await setLength(page, '15');
+    await expect(page.getByTestId('sum-length')).toHaveText('15,0 cm');
+    await page.getByRole('button', { name: 'Rückgängig' }).first().click();
+    await expect(page.getByTestId('sum-length')).toHaveText('13,1 cm');
+    await page.getByRole('button', { name: 'Wiederholen' }).first().click();
+    await expect(page.getByTestId('sum-length')).toHaveText('15,0 cm');
+    await expect(page.getByTestId('assumptions')).toContainText('Umfang Basis');
+  });
+
+  test('Profil bleibt nach Reload erhalten und ist in der Library @mobile', async ({ page }) => {
+    await saveDraftAs(page, 'E2E-Profil', 'ref-veale-erect');
+    await page.reload();
+    await expect(page.getByTestId('alias-input')).toHaveValue('E2E-Profil');
+    await page.goto('/library/');
+    await expect(page.getByTestId('profile-table')).toContainText('E2E-Profil');
+    await expect(page.getByTestId('profile-table')).toContainText('13,1 cm');
+  });
+
+  test('WebGL-Ausfall zeigt numerische Tabelle statt 3D', async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await confirmAgeBeforeLoad(page);
+    await page.addInitScript(() => {
+      const orig = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+        value(this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+          if (type.startsWith('webgl')) return null; // WebGL nicht verfügbar simulieren
+          return orig.call(this, type, ...rest);
+        },
+      });
+    });
+    await page.goto('/');
+    await expect(page.getByTestId('webgl-fallback')).toBeVisible();
+    await expect(page.getByTestId('webgl-fallback')).toContainText('3D-Darstellung nicht verfügbar');
+    await expect(page.getByTestId('webgl-fallback').getByTestId('sum-length')).toHaveText('13,1 cm');
+    await context.close();
+  });
+});
+
+test.describe('Module', () => {
+  test.beforeEach(async ({ page }) => {
+    await confirmAgeBeforeLoad(page);
+    await page.goto('/');
+    await expect(page.getByTestId('measurement-summary')).toBeVisible();
+  });
+
+  test('Vergleich: Differenzen und Protokollwarnungen', async ({ page }) => {
+    await saveDraftAs(page, 'Klinisch', 'ref-veale-erect');
+    await saveDraftAs(page, 'Selbst', 'ref-herbenick-erect');
+    await page.goto('/library/');
+    const boxes = page.locator('[data-testid=profile-table] tbody input[type=checkbox]');
+    await expect(boxes).toHaveCount(2);
+    for (const cb of await boxes.all()) await cb.check();
+    await page.getByRole('button', { name: 'Vergleichen' }).click();
+    await expect(page).toHaveURL(/compare/);
+    const table = page.getByTestId('diff-table');
+    await expect(table).toContainText('Klinisch');
+    await expect(table).toContainText('Selbst');
+    await page.getByLabel('Basis für Differenzen').selectOption({ label: 'Klinisch' });
+    await expect(table).toContainText('+1,0 cm (+7,9 %)');
+    await expect(page.getByTestId('protocol-warnings')).toContainText('Längenbezug');
+  });
+
+  test('Statistik: Einordnung nur bei passendem Protokoll, Quellen sichtbar', async ({ page }) => {
+    await page.getByTestId('preset-select').selectOption('ref-veale-erect');
+    await page.goto('/statistics/');
+    await expect(page.getByTestId('fraction-veale2015-erect-length')).toHaveText('50,0 %');
+    await expect(page.getByText('BJU International. 2015;115(6):978–986.').first()).toBeVisible();
+    await expect(page.getByText('Nicht vergleichbar (anderer Zustand)')).toBeVisible();
+    await expect(page.getByTestId('sim-summary')).toContainText('5000');
+  });
+
+  test('Wettbewerb: anlegen, teilnehmen, Rangliste, Rückzug @mobile', async ({ page }) => {
+    await page.goto('/competitions/');
+    await page.getByTestId('btn-new-competition').click();
+    await page.getByTestId('competition-title').fill('E2E-Wettbewerb');
+    await page.getByTestId('competition-adults').check();
+    await page.getByTestId('competition-save').click();
+    await page.getByTestId('btn-join').click();
+    await page.getByRole('radio', { name: 'Wert eingeben' }).click();
+    await page.getByTestId('join-value').fill('14,2');
+    await page.getByTestId('join-pseudonym').fill('Nordlicht');
+    await page.getByTestId('join-consent').check();
+    await page.getByTestId('join-submit').click();
+    await page.getByTestId('btn-join').click();
+    await page.getByRole('radio', { name: 'Wert eingeben' }).click();
+    await page.getByTestId('join-value').fill('15');
+    await page.getByTestId('join-pseudonym').fill('Südwind');
+    await page.getByTestId('join-consent').check();
+    await page.getByTestId('join-submit').click();
+    const rows = page.locator('[data-testid=ranking-table] tbody tr');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('Südwind');
+    await expect(rows.first()).toContainText('Selbstauskunft · unverifiziert');
+    await page.getByRole('button', { name: 'Südwind zurückziehen' }).click();
+    await page.getByTestId('confirm-withdraw').click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Nordlicht');
+    await expect(rows.first().locator('td').first()).toHaveText('1');
+  });
+
+  test('Verschlüsselter Export, Löschen aller Daten und Import', async ({ page }) => {
+    await saveDraftAs(page, 'Sicherung', 'ref-veale-erect');
+    await page.goto('/settings/');
+    await page.getByTestId('btn-export').click();
+    await page.getByLabel('Passwort', { exact: true }).fill('e2e-geheimes-passwort');
+    await page.getByLabel('Wiederholen').fill('e2e-geheimes-passwort');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('btn-export-confirm').click()]);
+    const file = await download.path();
+    const text = await readFile(file, 'utf8');
+    expect(text).toContain('visu-encrypted');
+    expect(text).not.toContain('Sicherung');
+
+    await page.getByTestId('btn-delete-all').click();
+    await page.getByTestId('delete-confirm-input').fill('LÖSCHEN');
+    await page.getByTestId('btn-delete-confirm').click();
+    // Altersbestätigung wurde mit gelöscht → Altersabfrage erscheint sofort
+    await expect(page.getByRole('heading', { name: 'Nur für Erwachsene' })).toBeVisible();
+    await page.getByTestId('age-checkbox').check();
+    await page.getByTestId('age-confirm').click();
+    await expect(page.getByTestId('storage-counts')).toContainText('0');
+
+    await page.getByTestId('import-file').setInputFiles(file);
+    await page.getByLabel('Passwort', { exact: true }).fill('e2e-geheimes-passwort');
+    await page.getByRole('button', { name: 'Entschlüsseln und importieren' }).click();
+    await expect(page.getByTestId('import-report')).toContainText('1');
+    await page.goto('/library/');
+    await expect(page.getByTestId('profile-table')).toContainText('Sicherung');
+  });
+
+  test('Kalibrierung: 1:1 nur gültig kalibriert, ungültig nach Zoom-/DPR-Wechsel', async ({ page, context }) => {
+    await expect(page.getByTestId('btn-one-to-one')).toBeDisabled();
+    await page.goto('/settings/');
+    await page.getByTestId('calib-save').click();
+    await page.goto('/');
+    await expect(page.getByTestId('btn-one-to-one')).toBeEnabled();
+    await page.getByTestId('btn-one-to-one').click();
+    await expect(page.getByText(/1:1 · kalibriert/)).toBeVisible();
+    // Simulierter Browser-Zoom: anderes Pixelverhältnis
+    await context.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 1.75 }));
+    const p2 = await context.newPage();
+    await p2.goto('/');
+    await expect(p2.getByTestId('btn-one-to-one')).toBeDisabled();
+    await expect(p2.getByText(/Kalibrierung ungültig/)).toBeVisible();
+  });
+
+  test('Body Studio: Körperdaten ändern keine Genitalmaße', async ({ page }) => {
+    const before = await summaryText(page, 'sum-length');
+    await page.goto('/body/');
+    await page.getByRole('radio', { name: 'kräftig' }).click();
+    await expect(page.getByText('Darstellungsannahmen')).toBeVisible();
+    await page.goto('/');
+    expect(await summaryText(page, 'sum-length')).toBe(before);
+  });
+
+  test('Tastaturbedienung: Navigation per Tab erreichbar', async ({ page }) => {
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Zum Inhalt springen' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Studio' }).first()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/body\/$/);
+  });
+});
+
+test.describe('Offline (PWA)', () => {
+  test('App lädt nach Installation des Service Workers auch offline', async ({ page, context }) => {
+    await confirmAgeBeforeLoad(page);
+    await page.goto('/');
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    // Seite erneut laden, damit sie vom Service Worker kontrolliert wird
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByTestId('measurement-summary')).toBeVisible();
+    await page.goto('/statistics/');
+    await expect(page.getByRole('heading', { name: 'Statistics Lab' })).toBeVisible();
+    await context.setOffline(false);
+  });
+});

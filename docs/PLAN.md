@@ -84,6 +84,7 @@ app/ (Routen, Seiten)  ──►  components/ (UI)  ──►  rendering/ (Three
 | Icons | lucide-react | 1.89.0 |
 | Unit/Integration | Vitest (+ fake-indexeddb, jsdom) | 5.1.2 |
 | E2E | Playwright (an vorinstallierten Browser angepasst) | 1.63.0 |
+| Barrierefreiheit | @axe-core/playwright | 4.14.1 |
 | Lint | ESLint 9 + eslint-config-next | 9.39.5 / 16.5.1 |
 
 Begründungen: [ADR-0002](adr/0002-statischer-export-local-first.md) (statischer Export, local-first),

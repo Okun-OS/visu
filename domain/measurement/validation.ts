@@ -36,6 +36,21 @@ export interface ValidationResult {
   hasWarnings: boolean;
 }
 
+/** Feldbezeichnungen für verständliche Strukturfehler (z. B. „Länge: Wert muss größer als 0 sein“). */
+const FIELD_LABELS: Record<string, string> = {
+  'measurements.lengthMm': 'Länge',
+  'measurements.circumferenceBaseMm': 'Umfang Basis',
+  'measurements.circumferenceMidMm': 'Umfang Schaftmitte',
+  'measurements.circumferenceDistalMm': 'Umfang unterhalb der Eichel',
+  'measurements.glansLengthMm': 'Eichellänge',
+  'measurements.glansCircumferenceMm': 'Eichelumfang',
+  'bodyParameters.heightMm': 'Körpergröße',
+  'bodyParameters.weightKg': 'Gewicht',
+  'bodyParameters.shoulderWidthMm': 'Schulterbreite',
+  'bodyParameters.hipWidthMm': 'Hüftbreite',
+  'bodyParameters.legLengthMm': 'Beinlänge',
+};
+
 const ContentSchema = z.object({
   measurements: MeasurementsSchema,
   shape: ShapeSchema,
@@ -88,11 +103,13 @@ export function validateProfile(content: ProfileContent): ValidationResult {
   const parsed = ContentSchema.safeParse(content);
   if (!parsed.success) {
     for (const iss of parsed.error.issues) {
+      const path = iss.path.join('.');
+      const label = FIELD_LABELS[path];
       issues.push({
-        path: iss.path.join('.'),
+        path,
         severity: 'error',
         code: 'schema',
-        message: iss.message,
+        message: label ? `${label}: ${iss.message}` : iss.message,
       });
     }
     return finish(issues);

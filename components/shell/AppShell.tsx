@@ -75,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
         <div className="main">
-          <main id="main" tabIndex={-1} style={{ outline: 'none', display: 'contents' }}>
+          <main id="main" tabIndex={-1} className="main-content">
             {!hydrated ? <div className="page" aria-busy="true" /> : ageConfirmed ? children : <AgeGate />}
           </main>
         </div>

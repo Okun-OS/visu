@@ -25,6 +25,10 @@ export function CalibrationTool() {
         Ausweiskarte (ISO/IEC 7810 ID-1, 85,60 mm breit) oder ein Lineal an den Bildschirm und verschiebe den Regler, bis die Breite exakt
         übereinstimmt. Die Kalibrierung wird ungültig, sobald sich Browser-Zoom, Pixelverhältnis oder Bildschirm ändern.
       </p>
+      <p className="small faint">
+        Hinweis: Safari ändert beim Seitenzoom das Pixelverhältnis nicht, deshalb kann ein Zoomwechsel dort nicht automatisch erkannt
+        werden. Vor der 1:1-Darstellung den Zoom auf 100 % stellen.
+      </p>
       <Segmented
         label="Kalibriermethode"
         value={method}

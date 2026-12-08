@@ -131,11 +131,9 @@ export function ParameterPanel({
       </details>
 
       <details className="section" open>
-        <summary>
-          Messprotokoll
-          <InfoTip text="Das Protokoll bestimmt, wie der Längenwert ins Modell übersetzt wird und mit welchen Referenzdaten er vergleichbar ist." />
-        </summary>
+        <summary>Messprotokoll</summary>
         <div className="section-body">
+          <p className="small muted">Das Protokoll bestimmt, wie der Längenwert ins Modell übersetzt wird und mit welchen Referenzdaten er vergleichbar ist.</p>
           <div className="field">
             <span className="field-label">Zustand</span>
             <Segmented

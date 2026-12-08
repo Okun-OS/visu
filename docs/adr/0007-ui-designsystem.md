@@ -4,7 +4,11 @@
 
 ## Entscheidung
 - Design-Tokens als CSS Custom Properties (Farben, Abstände, Radien, Typografie) für Dark/Light.
-- CSS Modules je Komponente, kein CSS-Framework. Das hält die Abhängigkeiten gering und gibt volle Kontrolle.
+- Kein CSS-Framework. Basisklassen (`.card`, `.btn`, `.field`, `.badge` …) und Modul-Layouts liegen gesammelt in
+  `app/globals.css`, nach Abschnitten gegliedert. Bei weiterem Wachstum ist die Aufteilung in CSS Modules je Komponente vorgesehen.
+  *(Revision 2026-12-08: Ursprünglich waren CSS Modules geplant. Für den MVP war eine zentrale Datei übersichtlicher.)*
+- Kontrast: Text-Tokens erfüllen WCAG AA (≥ 4,5:1) auf allen Flächen in beiden Farbschemata. Das wird automatisiert per axe geprüft.
+- Diagrammfarben: validierte kategoriale Palette mit fester Reihenfolge (`rendering/palette.ts`), Text nie in Serienfarbe.
 - Native Bedienelemente (`input[type=range]`, `input`, `select`, `button`, `dialog`) mit eigenem Styling.
   Sie sind von Haus aus per Tastatur und Screenreader bedienbar.
 - Systemschriften, keine Web-Fonts (Datenschutz, Offline).

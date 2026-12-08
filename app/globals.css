@@ -17,7 +17,7 @@
   --border-strong: #364055;
   --text: #e8ecf3;
   --text-muted: #9aa5b8;
-  --text-faint: #6b7689;
+  --text-faint: #8a94a6;
   --accent: #4fd1c5;
   --accent-strong: #2fb8ab;
   --accent-contrast: #062421;
@@ -58,18 +58,18 @@
   --border-strong: #c7d0db;
   --text: #121821;
   --text-muted: #4f5b6d;
-  --text-faint: #7d8899;
-  --accent: #0f8f84;
-  --accent-strong: #0b7469;
+  --text-faint: #5f6b7d;
+  --accent: #0b7a70;
+  --accent-strong: #08665d;
   --accent-contrast: #ffffff;
-  --accent-soft: rgba(15, 143, 132, 0.1);
+  --accent-soft: rgba(11, 122, 112, 0.1);
   --info: #2f5fd0;
   --info-soft: rgba(47, 95, 208, 0.1);
-  --warning: #9a6200;
+  --warning: #8a5700;
   --warning-soft: rgba(201, 132, 0, 0.12);
   --danger: #c0283a;
   --danger-soft: rgba(192, 40, 58, 0.1);
-  --success: #1c7c4a;
+  --success: #16653c;
   --viewer-bg: radial-gradient(120% 90% at 50% 35%, #ffffff 0%, #e8ecf1 75%);
   --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.08);
   --shadow-2: 0 12px 32px rgba(16, 24, 40, 0.12);
@@ -274,6 +274,13 @@ code,
   flex-direction: column;
 }
 
+.main-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  outline: none;
+}
 .topbar {
   position: sticky;
   top: 0;
@@ -803,6 +810,11 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   border: 1px solid var(--border);
   font-size: 13px;
 }
+.callout a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .callout svg {
   flex: none;
   margin-top: 2px;
@@ -831,7 +843,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 .kv {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
   gap: 6px var(--space-3);
   align-items: baseline;
   font-size: 13px;
@@ -845,12 +857,14 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 }
 .kv dd {
   margin: 0;
+  overflow-wrap: anywhere;
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
 .table-wrap {
+  position: relative; /* hält absolut positionierte Inhalte (z. B. .sr-only) im Scrollbereich */
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
