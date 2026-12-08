@@ -201,7 +201,12 @@ function inviteValid(c: Competition, code: string | undefined): boolean {
   return !!inv && !inv.revokedAt;
 }
 
-export function submitEntry(c: Competition, entries: readonly Entry[], draft: EntryDraft, now: Date, id: string): SubmitResult {
+export interface SubmitOptions {
+  /** Lokaler Eintrag der veranstaltenden Person auf dem eigenen Gerät – benötigt keinen Einladungscode. */
+  ownerLocal?: boolean;
+}
+
+export function submitEntry(c: Competition, entries: readonly Entry[], draft: EntryDraft, now: Date, id: string, opts: SubmitOptions = {}): SubmitResult {
   const errors: string[] = [];
   const warnings: string[] = [];
   const phase = competitionPhase(c, now);
@@ -214,7 +219,7 @@ export function submitEntry(c: Competition, entries: readonly Entry[], draft: En
     errors.push('Dieses Pseudonym nimmt bereits teil.');
   }
   if (active.length >= c.participantLimit) errors.push('Das Teilnehmerlimit ist erreicht.');
-  if (!inviteValid(c, draft.inviteCode)) errors.push('Einladungscode fehlt, ist unbekannt oder wurde widerrufen.');
+  if (!opts.ownerLocal && !inviteValid(c, draft.inviteCode)) errors.push('Einladungscode fehlt, ist unbekannt oder wurde widerrufen.');
   const unit = metricUnit(c.metric);
   if (!Number.isFinite(draft.value)) errors.push('Ungültiger Wert.');
   else if (unit !== 'custom' && c.metric.kind !== 'referenceDeviation' && !(draft.value > 0)) errors.push('Der Wert muss größer als 0 sein.');
@@ -264,13 +269,17 @@ export interface RankedEntry {
   tied: boolean;
 }
 
-/** Einträge, die in der Rangliste zählen: nicht zurückgezogen, gültige Einladung, im Zeitraum eingereicht. */
+/**
+ * Einträge, die in der Rangliste zählen: nicht zurückgezogen, im Zeitraum eingereicht und – sofern sie
+ * über einen Einladungscode kamen – mit nicht widerrufenem Code. Einträge ohne Code sind lokale
+ * Einträge der veranstaltenden Person (z. B. synthetische Testteilnehmende).
+ */
 export function rankableEntries(c: Competition, entries: readonly Entry[]): Entry[] {
   const start = Date.parse(c.startAt);
   const end = Date.parse(c.endAt);
   return activeEntries(entries, c.id).filter((e) => {
     const t = Date.parse(e.submittedAt);
-    return t >= start && t < end && inviteValid(c, e.inviteCode);
+    return t >= start && t < end && (!e.inviteCode || inviteValid(c, e.inviteCode));
   });
 }
 
