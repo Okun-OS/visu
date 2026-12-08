@@ -126,6 +126,7 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
             unit={unit}
             oneToOnePxPerMm={pxPerMm}
             fitToken={fitToken}
+            highQuality={settings.highQuality}
             ariaLabel={ariaLabel}
             {...(extra ? { extra } : {})}
             {...(extraBounds ? { extraBounds } : {})}

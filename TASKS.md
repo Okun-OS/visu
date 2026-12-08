@@ -43,6 +43,12 @@ Legende: ✅ erledigt und getestet · 🟡 teilweise · ⏳ offen · ⛔ bewusst
 - ✅ Barrierefreiheit: axe (WCAG 2.1 A/AA, Dark + Light, alle Seiten) ohne schwere/kritische Verstöße, Tastaturbedienung
 - ✅ Mobile Layouts (Pixel-7-Emulation in E2E)
 
+## Realismus-Ausbau (0.2.0) ✅
+- ✅ Realistischer Körper (MakeHuman hm08, CC0): exakte Größe, Bein/Schulter/Hüfte ±1 mm, Altersbild, entspannte Armhaltung
+- ✅ Anatomischer Querschnitt, Frenulum, Meatus, abgeflachte Eichel, Hodensack (Größe/Hängegrad)
+- ✅ Hautshader (Streulicht, Venen, Raphe, Glanz, Fältelung), Umgebungsverdeckung, Körperkontext im Studio
+- ⏳ Fotorealistische Texturqualität (Referenz: texturbasierte Profi-Modelle) – Optionen siehe Backlog
+
 ## Phasen 6/7 ⛔
 - ⛔ Online-Wettbewerbe, Konten, Community, Premium – erst nach Freigabe und Prüfung (siehe `server/README.md`)
 
@@ -72,7 +78,7 @@ Bundle: statischer Export 2,7 MB. Der größte JS-Chunk (Three.js) ist 140 KB gz
 
 | Thema | Status / nächster Schritt |
 |---|---|
-| Realismus | Prozedurale Materialien. Skrotum und Schambereich nicht modelliert. Lizenzierte Texturen/Modelle als spätere Material-Schicht vorgesehen (ADR-0004). |
+| Realismus | Prozedurale Geometrie/Materialien, MakeHuman-Körper (CC0). Für Fotorealismus wie texturbasierte Profi-Modelle: lizenziertes, hochaufgelöstes Basismodell mit maßtreuer Verformung oder prozedural erzeugte Texturkarten (Entscheidung offen). Schamhaar nicht modelliert. |
 | Anatomische Plausibilität | Modellannahmen dokumentiert; fachliche Prüfung vor Veröffentlichung empfohlen |
 | Herbenick 2014 | Standardabweichungen und Messprotokoll am Volltext verifizieren |
 | Browser-Zoom in Safari | Safari ändert das Pixelverhältnis beim Zoom nicht, daher ist die Invalidierung dort nicht zuverlässig erkennbar. Ein Hinweis in den Settings ist vorhanden. |

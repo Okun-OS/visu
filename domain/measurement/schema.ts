@@ -96,6 +96,8 @@ export const BodyParametersSchema = z.object({
   legLengthMm: positive().optional(),
   /** Dicke des suprapubischen Fettpolsters (für Knochen-gedrückte Messung). */
   pubicFatPadMm: finite().optional(),
+  /** Altersbild des Körpermodells in Jahren (nur Darstellung; Modell ab 25 Jahren). */
+  ageYears: finite().optional(),
 });
 export type BodyParameters = z.infer<typeof BodyParametersSchema>;
 
@@ -105,9 +107,23 @@ export type SkinToneId = z.infer<typeof SkinToneIdSchema>;
 export const BodyHairSchema = z.enum(['none', 'light', 'medium', 'dense']);
 export type BodyHair = z.infer<typeof BodyHairSchema>;
 
+export const HeadHairSchema = z.enum(['none', 'buzz']);
+export type HeadHair = z.infer<typeof HeadHairSchema>;
+
+/**
+ * Erscheinung. Felder ab „showScrotum“ wurden nachträglich ergänzt und sind optional
+ * (abwärtskompatibel zu Schema-Version 1, keine Migration nötig).
+ */
 export const AppearanceSchema = z.object({
   skinTone: SkinToneIdSchema,
   bodyHair: BodyHairSchema,
+  /** Hodensack darstellen (nur Darstellung, keine Messgröße). */
+  showScrotum: z.boolean().optional(),
+  /** Relative Größe des Hodensacks (Darstellungsannahme, 1 = Standard). */
+  scrotumScale: finite().optional(),
+  /** Hängegrad des Hodensacks 0 (straff) … 1 (hängend). */
+  scrotumHang: finite().optional(),
+  headHair: HeadHairSchema.optional(),
 });
 export type Appearance = z.infer<typeof AppearanceSchema>;
 

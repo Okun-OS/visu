@@ -25,7 +25,18 @@ export const MODEL = {
   /** Vorhautdicke (Darstellung). */
   foreskinThicknessMm: 1.6,
   /** Meatus: Tiefe der angedeuteten ventralen Rinne an der Spitze. */
-  meatusDepthMm: 0.9,
+  meatusDepthMm: 1.2,
   /** Superellipsen-Exponent der Eichelform. */
   glansShapeExponent: { rounded: 1.65, conical: 1.3, bulbous: 2.4 } as const,
+  /** Frenulum-Kerbe: Verkürzung der ventralen Eichellänge in der Mittellinie (relativ). */
+  frenulumNotch: 0.3,
+  /** Eichel breiter als hoch: zusätzliches Seitenverhältnis in der Eichelzone. */
+  glansFlattening: 0.08,
+  /** Anatomische Querschnittsmodulation (relative Radiusänderung). */
+  section: {
+    dorsalGroove: 0.035,
+    cavernosa: 0.018,
+    spongiosum: 0.055,
+    spongiosumFurrow: 0.02,
+  },
 } as const;

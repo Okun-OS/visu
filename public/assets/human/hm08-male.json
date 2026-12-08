@@ -1,0 +1,342 @@
+{
+ "format": "visu-human",
+ "version": 1,
+ "units": "dm",
+ "axes": "MakeHuman: +Y oben, +Z vorne, +X links (aus Sicht der Person)",
+ "source": "MakeHuman hm08 (CC0)",
+ "binSha256": "d38d7cc26db4ca354266a3b3b9136295efb0dc21b932a5c5d7bb0efa5855475a",
+ "vertexCount": 13556,
+ "renderVertexCount": 13380,
+ "triangleCount": 26756,
+ "positionsOffset": 0,
+ "indicesOffset": 162672,
+ "extras": {
+  "helper-l-eye": {
+   "start": 13380,
+   "count": 72
+  },
+  "helper-r-eye": {
+   "start": 13452,
+   "count": 72
+  },
+  "joint:upperarm01.L____head": {
+   "start": 13524,
+   "count": 8
+  },
+  "joint:upperarm01.R____head": {
+   "start": 13532,
+   "count": 8
+  },
+  "joint:wrist.L____head": {
+   "start": 13540,
+   "count": 8
+  },
+  "joint:wrist.R____head": {
+   "start": 13548,
+   "count": 8
+  }
+ },
+ "landmarks": {
+  "acromionA": 8274,
+  "acromionB": 1602,
+  "hipsLoop": [
+   4341,
+   10968,
+   10969,
+   10971,
+   10970,
+   10967,
+   10928,
+   10927,
+   10925,
+   10926,
+   10923,
+   10924,
+   10868,
+   10875,
+   10861,
+   10862,
+   4228,
+   4227,
+   4226,
+   4242,
+   4234,
+   4294,
+   4293,
+   4296,
+   4295,
+   4297,
+   4298,
+   4342,
+   4345,
+   4346,
+   4344,
+   4343,
+   4361
+  ],
+  "pubicLow": 4347,
+  "pubicHigh": 4341,
+  "crotch": 6431,
+  "nippleL": 8471,
+  "nippleR": 1799
+ },
+ "targets": [
+  {
+   "name": "age-old",
+   "count": 13556,
+   "scale": 0.000014923551133762626,
+   "idxOffset": 323208,
+   "deltaOffset": 350320
+  },
+  {
+   "name": "macrodetails/universal-male-young-minmuscle-minweight",
+   "count": 4725,
+   "scale": 0.00002023377178258614,
+   "idxOffset": 431656,
+   "deltaOffset": 441108
+  },
+  {
+   "name": "macrodetails/universal-male-young-minmuscle-averageweight",
+   "count": 3585,
+   "scale": 0.000012939848017822809,
+   "idxOffset": 469460,
+   "deltaOffset": 476632
+  },
+  {
+   "name": "macrodetails/universal-male-young-minmuscle-maxweight",
+   "count": 7275,
+   "scale": 0.00003445539719840083,
+   "idxOffset": 498144,
+   "deltaOffset": 512696
+  },
+  {
+   "name": "macrodetails/universal-male-young-averagemuscle-minweight",
+   "count": 3627,
+   "scale": 0.00000738547929319132,
+   "idxOffset": 556348,
+   "deltaOffset": 563604
+  },
+  {
+   "name": "macrodetails/universal-male-young-averagemuscle-averageweight",
+   "count": 0,
+   "scale": 3.0518509475997196e-14,
+   "idxOffset": 585368,
+   "deltaOffset": 585368
+  },
+  {
+   "name": "macrodetails/universal-male-young-averagemuscle-maxweight",
+   "count": 3707,
+   "scale": 0.00000717184972685934,
+   "idxOffset": 585368,
+   "deltaOffset": 592784
+  },
+  {
+   "name": "macrodetails/universal-male-young-maxmuscle-minweight",
+   "count": 4029,
+   "scale": 0.000012359996337778863,
+   "idxOffset": 615028,
+   "deltaOffset": 623088
+  },
+  {
+   "name": "macrodetails/universal-male-young-maxmuscle-averageweight",
+   "count": 3911,
+   "scale": 0.000012207403790398877,
+   "idxOffset": 647264,
+   "deltaOffset": 655088
+  },
+  {
+   "name": "macrodetails/universal-male-young-maxmuscle-maxweight",
+   "count": 4667,
+   "scale": 0.000020813623462630086,
+   "idxOffset": 678556,
+   "deltaOffset": 687892
+  },
+  {
+   "name": "macrodetails/universal-male-old-minmuscle-minweight",
+   "count": 4727,
+   "scale": 0.00002023377178258614,
+   "idxOffset": 715896,
+   "deltaOffset": 725352
+  },
+  {
+   "name": "macrodetails/universal-male-old-minmuscle-averageweight",
+   "count": 3535,
+   "scale": 0.0000059205908383434555,
+   "idxOffset": 753716,
+   "deltaOffset": 760788
+  },
+  {
+   "name": "macrodetails/universal-male-old-minmuscle-maxweight",
+   "count": 7275,
+   "scale": 0.00003445539719840083,
+   "idxOffset": 782000,
+   "deltaOffset": 796552
+  },
+  {
+   "name": "macrodetails/universal-male-old-averagemuscle-minweight",
+   "count": 3647,
+   "scale": 0.00000738547929319132,
+   "idxOffset": 840204,
+   "deltaOffset": 847500
+  },
+  {
+   "name": "macrodetails/universal-male-old-averagemuscle-averageweight",
+   "count": 0,
+   "scale": 3.0518509475997196e-14,
+   "idxOffset": 869384,
+   "deltaOffset": 869384
+  },
+  {
+   "name": "macrodetails/universal-male-old-averagemuscle-maxweight",
+   "count": 3705,
+   "scale": 0.000005035554063539537,
+   "idxOffset": 869384,
+   "deltaOffset": 876796
+  },
+  {
+   "name": "macrodetails/universal-male-old-maxmuscle-minweight",
+   "count": 4007,
+   "scale": 0.000012359996337778863,
+   "idxOffset": 899028,
+   "deltaOffset": 907044
+  },
+  {
+   "name": "macrodetails/universal-male-old-maxmuscle-averageweight",
+   "count": 3929,
+   "scale": 0.00001281777397991882,
+   "idxOffset": 931088,
+   "deltaOffset": 938948
+  },
+  {
+   "name": "macrodetails/universal-male-old-maxmuscle-maxweight",
+   "count": 4671,
+   "scale": 0.00002044740134891812,
+   "idxOffset": 962524,
+   "deltaOffset": 971868
+  },
+  {
+   "name": "macrodetails/height/male-young-averagemuscle-averageweight-minheight",
+   "count": 13556,
+   "scale": 0.0001119724112674337,
+   "idxOffset": 999896,
+   "deltaOffset": 1027008
+  },
+  {
+   "name": "macrodetails/height/male-young-averagemuscle-averageweight-maxheight",
+   "count": 13556,
+   "scale": 0.00021979430524613177,
+   "idxOffset": 1108344,
+   "deltaOffset": 1135456
+  },
+  {
+   "name": "macrodetails/height/male-old-averagemuscle-averageweight-minheight",
+   "count": 13556,
+   "scale": 0.0001119724112674337,
+   "idxOffset": 1216792,
+   "deltaOffset": 1243904
+  },
+  {
+   "name": "macrodetails/height/male-old-averagemuscle-averageweight-maxheight",
+   "count": 13556,
+   "scale": 0.00021979430524613177,
+   "idxOffset": 1325240,
+   "deltaOffset": 1352352
+  },
+  {
+   "name": "macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions",
+   "count": 6516,
+   "scale": 0.000011597033600878933,
+   "idxOffset": 1433688,
+   "deltaOffset": 1446720
+  },
+  {
+   "name": "macrodetails/proportions/male-young-averagemuscle-averageweight-uncommonproportions",
+   "count": 6670,
+   "scale": 0.000009491256447035127,
+   "idxOffset": 1485816,
+   "deltaOffset": 1499156
+  },
+  {
+   "name": "macrodetails/proportions/male-old-averagemuscle-averageweight-idealproportions",
+   "count": 6337,
+   "scale": 0.000010528885769219031,
+   "idxOffset": 1539176,
+   "deltaOffset": 1551852
+  },
+  {
+   "name": "macrodetails/proportions/male-old-averagemuscle-averageweight-uncommonproportions",
+   "count": 6692,
+   "scale": 0.000009491256447035127,
+   "idxOffset": 1589876,
+   "deltaOffset": 1603260
+  },
+  {
+   "name": "measure/measure-shoulder-dist-decr",
+   "count": 4722,
+   "scale": 0.000004119998779259621,
+   "idxOffset": 1643412,
+   "deltaOffset": 1652856
+  },
+  {
+   "name": "measure/measure-shoulder-dist-incr",
+   "count": 4548,
+   "scale": 0.000007599108859523301,
+   "idxOffset": 1681188,
+   "deltaOffset": 1690284
+  },
+  {
+   "name": "measure/measure-upperleg-height-decr",
+   "count": 3309,
+   "scale": 0.000022888882106997894,
+   "idxOffset": 1717572,
+   "deltaOffset": 1724192
+  },
+  {
+   "name": "measure/measure-upperleg-height-incr",
+   "count": 3162,
+   "scale": 0.00003164769432660908,
+   "idxOffset": 1744048,
+   "deltaOffset": 1750372
+  },
+  {
+   "name": "measure/measure-lowerleg-height-decr",
+   "count": 2602,
+   "scale": 0.000018005920590838343,
+   "idxOffset": 1769344,
+   "deltaOffset": 1774548
+  },
+  {
+   "name": "measure/measure-lowerleg-height-incr",
+   "count": 2554,
+   "scale": 0.000024719992675557726,
+   "idxOffset": 1790160,
+   "deltaOffset": 1795268
+  },
+  {
+   "name": "measure/measure-hips-circ-decr",
+   "count": 692,
+   "scale": 0.000005310220648823511,
+   "idxOffset": 1810592,
+   "deltaOffset": 1811976
+  },
+  {
+   "name": "measure/measure-hips-circ-incr",
+   "count": 707,
+   "scale": 0.00001065095980712302,
+   "idxOffset": 1816128,
+   "deltaOffset": 1817544
+  }
+ ],
+ "arms": {
+  "L": {
+   "count": 2423,
+   "idxOffset": 1821788,
+   "wOffset": 1826636
+  },
+  "R": {
+   "count": 2423,
+   "idxOffset": 1829060,
+   "wOffset": 1833908
+  }
+ }
+}

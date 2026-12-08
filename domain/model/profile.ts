@@ -37,6 +37,12 @@ export interface ModelProfile {
   equivalentCircumference(s: number, alpha: number): number;
   /** Radialer Versatz (Meatus-Rinne), in mm nach innen. */
   meatusInset(s: number, alpha: number): number;
+  /** Form des Querschnitts an Stelle s (ohne Umfangsskalierung), lokale Koordinaten. */
+  unitShape(s: number, alpha: number): { w: number; u: number };
+  /** Umfang von `unitShape` an Stelle s (numerisch, `samples` Punkte). */
+  shapePerimeter(s: number, samples?: number): number;
+  /** Querschnittspunkt in mm (lokal: w = lateral, u = dorsal), ohne Meatus. */
+  localOffset(s: number, alpha: number): { w: number; u: number };
   surfacePoint(s: number, alpha: number): Vec3;
 }
 
@@ -47,6 +53,29 @@ export function unitEllipseOffset(alpha: number, ratio: number): { w: number; u:
 
 function glansExponent(shape: ResolvedModel['glansShape']): number {
   return MODEL.glansShapeExponent[shape];
+}
+
+/** Kürzester Winkelabstand (rad). */
+export function angleDistance(a: number, b: number): number {
+  const d = Math.abs((((a - b) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+  return d;
+}
+
+const gauss = (d: number, w: number) => Math.exp(-(d / w) * (d / w));
+
+/**
+ * Anatomische Modulation des Schaftquerschnitts (Modellannahme, siehe docs/messprotokoll.md):
+ * dorsal zwei Schwellkörper (Corpora cavernosa) mit flacher Mittelrinne, ventral der
+ * Harnröhrenschwellkörper (Corpus spongiosum) als Wulst mit seitlichen Furchen.
+ */
+export function anatomicalModulation(alpha: number): number {
+  const A = MODEL.section;
+  return (
+    -A.dorsalGroove * gauss(angleDistance(alpha, 0), 0.22) +
+    A.cavernosa * (gauss(angleDistance(alpha, 0.8), 0.5) + gauss(angleDistance(alpha, -0.8), 0.5)) +
+    A.spongiosum * gauss(angleDistance(alpha, Math.PI), 0.33) -
+    A.spongiosumFurrow * (gauss(angleDistance(alpha, Math.PI - 0.62), 0.22) + gauss(angleDistance(alpha, Math.PI + 0.62), 0.22))
+  );
 }
 
 export function createModelProfile(model: ResolvedModel): ModelProfile {
@@ -72,11 +101,40 @@ export function createModelProfile(model: ResolvedModel): ModelProfile {
   const shaftCircumference = (s: number) => shaftInterp(s);
 
   const vf = MODEL.ventralGlansFraction;
-  const glansLengthAt = (alpha: number) => G * (vf + (1 - vf) * (1 + Math.cos(alpha)) * 0.5);
+  // Schräge Korona mit Frenulum-Kerbe (V-förmig zur Spitze hin) auf der ventralen Seite.
+  const glansLengthAt = (alpha: number) =>
+    G * (vf + (1 - vf) * (1 + Math.cos(alpha)) * 0.5) * (1 - MODEL.frenulumNotch * gauss(angleDistance(alpha, Math.PI), 0.24));
   const coronaS = (alpha: number) => L - glansLengthAt(alpha);
   const depth = MODEL.sulcusDepth;
   const rim = MODEL.coronaRimFraction;
   const p = glansExponent(model.glansShape);
+
+  // --- Querschnittsform ---------------------------------------------------------------------
+  // Anatomie-Gewicht: voll im Schaft, ausgeblendet an der Basis und vor der Kranzfurche.
+  const shaftZoneEnd = L - G - sulcusWidth;
+  const anatomyWeight = (s: number) => smoothstep(s / 8) * (1 - smoothstep((s - (shaftZoneEnd - 10)) / 8));
+  // Eichel leicht breiter als hoch (dorsoventral abgeflacht).
+  const glansWeight = (s: number) => smoothstep((s - (L - G - 2)) / (0.25 * G + 2));
+  const unitShape = (s: number, alpha: number) => {
+    const r = ratio * (1 + MODEL.glansFlattening * glansWeight(s));
+    const m = 1 + anatomyWeight(s) * anatomicalModulation(alpha);
+    return { w: r * Math.sin(alpha) * m, u: Math.cos(alpha) * m };
+  };
+  const perimeterCache = new Map<string, number>();
+  const shapePerimeter = (s: number, samples = 256): number => {
+    const key = `${samples}|${s.toFixed(3)}`;
+    const hit = perimeterCache.get(key);
+    if (hit !== undefined) return hit;
+    let per = 0;
+    let prev = unitShape(s, 0);
+    for (let i = 1; i <= samples; i++) {
+      const o = unitShape(s, (i / samples) * Math.PI * 2);
+      per += Math.hypot(o.w - prev.w, o.u - prev.u);
+      prev = o;
+    }
+    perimeterCache.set(key, per);
+    return per;
+  };
 
   // Äquivalenter Umfang mit variabler Rand-Skalierung (für die Lösung des Eichelumfangs).
   const eqC = (s: number, alpha: number, rimC: number): number => {
@@ -96,11 +154,16 @@ export function createModelProfile(model: ResolvedModel): ModelProfile {
     return rimC * Math.pow(1 - Math.pow(v, p), 1 / p);
   };
 
+  const offsetWith = (s: number, alpha: number, rimC: number) => {
+    const k = eqC(s, alpha, rimC) / shapePerimeter(s);
+    const o = unitShape(s, alpha);
+    return { w: k * o.w, u: k * o.u };
+  };
+
   const pointWith = (s: number, alpha: number, rimC: number): Vec3 => {
     const f = centerlineFrame(spec, s);
-    const c = eqC(s, alpha, rimC) / unitPerimeter;
-    const o = unitEllipseOffset(alpha, ratio);
-    return addScaled(addScaled(f.p, f.w, c * o.w), f.u, c * o.u);
+    const o = offsetWith(s, alpha, rimC);
+    return addScaled(addScaled(f.p, f.w, o.w), f.u, o.u);
   };
 
   // Schräger Koronarand: Kurve der Punkte bei u = rim für alle α. Ihr Umfang soll dem
@@ -135,10 +198,12 @@ export function createModelProfile(model: ResolvedModel): ModelProfile {
     const tc = coronaS(alpha);
     if (s <= tc) return 0;
     const u = (s - tc) / gl;
-    // Rinne auf der ventralen Seite (α ≈ π), in den letzten 22 % der Eichel, zur Spitze hin flacher.
-    const along = smoothstep((u - 0.78) / 0.12) * (1 - smoothstep((u - 0.97) / 0.03));
-    const angular = Math.exp(-Math.pow((Math.abs(((alpha % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI)) / 0.16, 2));
-    return MODEL.meatusDepthMm * along * angular;
+    // Senkrechte Öffnung an der Spitze, ventral auslaufend; Tiefe durch den lokalen Radius begrenzt,
+    // sodass die Spitze (Messpunkt) selbst unverändert bleibt.
+    const along = smoothstep((u - 0.8) / 0.1);
+    const angular = gauss(angleDistance(alpha, Math.PI), 0.13);
+    const localR = eqC(s, alpha, rimEquivalentCircumference) / (2 * Math.PI);
+    return Math.min(MODEL.meatusDepthMm, 0.35 * localR) * along * angular;
   };
 
   return {
@@ -156,6 +221,9 @@ export function createModelProfile(model: ResolvedModel): ModelProfile {
     coronaS,
     equivalentCircumference: (s, a) => eqC(s, a, rimEquivalentCircumference),
     meatusInset,
+    unitShape,
+    shapePerimeter,
+    localOffset: (s, a) => offsetWith(s, a, rimEquivalentCircumference),
     surfacePoint: (s, a) => pointWith(s, a, rimEquivalentCircumference),
   };
 }

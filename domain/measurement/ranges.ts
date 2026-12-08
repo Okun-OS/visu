@@ -84,4 +84,10 @@ export const BODY_RANGES = {
   hipWidthMm: { hard: { min: 150, max: 900 }, soft: { min: 250, max: 500 } },
   legLengthMm: { hard: { min: 200, max: 1600 }, soft: { min: 600, max: 1050 } },
   pubicFatPadMm: { hard: { min: 0, max: 150 }, soft: { min: 0, max: 60 } },
+  ageYears: { hard: { min: 18, max: 120 }, soft: { min: 18, max: 90 } },
+} as const;
+
+export const APPEARANCE_RANGES = {
+  scrotumScale: { hard: { min: 0.5, max: 1.6 }, soft: { min: 0.7, max: 1.3 } },
+  scrotumHang: { hard: { min: 0, max: 1 } },
 } as const;

@@ -18,6 +18,10 @@ export function toBufferGeometry(mesh: MeshData, colorA: string, colorB: string)
     colors[i * 3 + 2] = a.b + (b.b - a.b) * t;
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // Oberflächenattribute für den Hautshader (Venen, Raphe, Glanz) – ändern keine Geometrie
+  if (mesh.surf) g.setAttribute('aSurf', new THREE.BufferAttribute(mesh.surf, 2));
+  if (mesh.radius) g.setAttribute('aRadius', new THREE.BufferAttribute(mesh.radius, 1));
+  g.setAttribute('aRegion', new THREE.BufferAttribute(mesh.region, 1));
   g.computeBoundingBox();
   g.computeBoundingSphere();
   return g;

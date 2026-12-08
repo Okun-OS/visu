@@ -6,8 +6,7 @@
 import type { ResolvedModel } from '../measurement/resolve';
 import { chordFromArc, tipDirectionFactors } from '../measurement/resolve';
 import type { ProfileContent } from '../measurement/schema';
-import { ellipseAxesFromPerimeter } from './math';
-import { createModelProfile, coronaRimPerimeter, type ModelProfile, unitEllipseOffset } from './profile';
+import { createModelProfile, coronaRimPerimeter, type ModelProfile } from './profile';
 
 export interface CrossSectionInfo {
   position: 'base' | 'mid' | 'distal';
@@ -43,29 +42,18 @@ export interface ModelMetrics {
   volumeCylinderMm3: number;
 }
 
-/** Fläche eines Rings mit äquivalentem Umfang C(α) (Polygon-Integration in lokalen Koordinaten). */
+/** Fläche eines Querschnitts an Stelle s (Polygon-Integration der tatsächlichen Querschnittsform). */
 export function ringArea(profile: ModelProfile, s: number, samples = 128): number {
   let area = 0;
-  let prevW = 0;
-  let prevU = 0;
-  let firstW = 0;
-  let firstU = 0;
-  for (let i = 0; i < samples; i++) {
-    const a = (i / samples) * Math.PI * 2;
-    const c = profile.equivalentCircumference(s, a) / profile.unitPerimeter;
-    const o = unitEllipseOffset(a, profile.ratio);
-    const w = c * o.w;
-    const u = c * o.u;
-    if (i === 0) {
-      firstW = w;
-      firstU = u;
-    } else {
-      area += prevW * u - w * prevU;
-    }
-    prevW = w;
-    prevU = u;
+  let first = profile.localOffset(s, 0);
+  let prev = first;
+  for (let i = 1; i < samples; i++) {
+    const o = profile.localOffset(s, (i / samples) * Math.PI * 2);
+    area += prev.w * o.u - o.w * prev.u;
+    prev = o;
   }
-  area += prevW * firstU - firstW * prevU;
+  area += prev.w * first.u - first.w * prev.u;
+  first = prev;
   return Math.abs(area) / 2;
 }
 
@@ -96,10 +84,21 @@ export function computeModelMetrics(model: ResolvedModel, profile: ModelProfile 
     ['mid', profile.sMid],
     ['distal', profile.sDistal],
   ] as const;
+  // Breite/Höhe aus der tatsächlichen (anatomischen) Querschnittsform an der Messstelle.
   const crossSections: CrossSectionInfo[] = positions.map(([position, s]) => {
     const c = profile.shaftCircumference(s);
-    const { a, b } = ellipseAxesFromPerimeter(c, model.crossSectionRatio);
-    return { position, sMm: s, circumferenceMm: c, widthMm: 2 * a, heightMm: 2 * b, areaMm2: Math.PI * a * b };
+    let minW = Infinity;
+    let maxW = -Infinity;
+    let minU = Infinity;
+    let maxU = -Infinity;
+    for (let i = 0; i < 360; i++) {
+      const o = profile.localOffset(s, (i / 360) * Math.PI * 2);
+      minW = Math.min(minW, o.w);
+      maxW = Math.max(maxW, o.w);
+      minU = Math.min(minU, o.u);
+      maxU = Math.max(maxU, o.u);
+    }
+    return { position, sMm: s, circumferenceMm: c, widthMm: maxW - minW, heightMm: maxU - minU, areaMm2: ringArea(profile, s, 256) };
   });
 
   const cMid = model.circumferenceMm.mid;

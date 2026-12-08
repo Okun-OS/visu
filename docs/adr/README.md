@@ -13,3 +13,5 @@ Format: Kontext → Entscheidung → Konsequenzen. Status: *akzeptiert*, *ersetz
 | [0007](0007-ui-designsystem.md) | Eigenes schlankes Designsystem mit nativen Bedienelementen | akzeptiert |
 | [0008](0008-statistik-und-referenzdaten.md) | Statistik nur mit belegten Referenzdaten | akzeptiert |
 | [0009](0009-wettbewerbs-engine.md) | Lokale Wettbewerbs-Engine mit Dateiaustausch | akzeptiert |
+| [0010](0010-realistischer-koerper-makehuman.md) | Realistischer Körper auf Basis von MakeHuman (CC0) | akzeptiert |
+| [0011](0011-anatomische-darstellung-und-hautshader.md) | Anatomische Detaillierung und prozeduraler Hautshader | akzeptiert |

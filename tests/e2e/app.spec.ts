@@ -210,6 +210,30 @@ test.describe('Module', () => {
     await expect(p2.getByText(/Kalibrierung ungültig/)).toBeVisible();
   });
 
+  test('Body Studio: realistischer Körper exakt auf eingegebene Größe skaliert', async ({ page }) => {
+    await page.goto('/body/');
+    await expect(page.getByTestId('body-height')).toHaveText('178,0 cm');
+    await expect(page.getByRole('img', { name: 'Realistischer synthetischer Körper' })).toBeVisible();
+    const height = page.locator('label:has-text("Körpergröße") + .field-row input.input').first();
+    await height.click();
+    await height.fill('191,5');
+    await height.blur();
+    await expect(page.getByTestId('body-height')).toHaveText('191,5 cm');
+    await expect(page.getByTestId('fit-notes')).toHaveCount(0);
+  });
+
+  test('Studio: Körperkontext und Hodensack sind schaltbar', async ({ page }) => {
+    await expect(page.getByTestId('btn-body-context')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('btn-body-context').click();
+    await expect(page.getByTestId('btn-body-context')).toHaveAttribute('aria-pressed', 'false');
+    const toggle = page.getByLabel('Hodensack anzeigen (Darstellung)');
+    await expect(toggle).toBeChecked();
+    await toggle.uncheck();
+    await expect(page.getByText('Hängegrad')).toHaveCount(0);
+    // Messwerte bleiben unverändert
+    await expect(page.getByTestId('sum-length')).toHaveText('13,1 cm');
+  });
+
   test('Body Studio: Körperdaten ändern keine Genitalmaße', async ({ page }) => {
     const before = await summaryText(page, 'sum-length');
     await page.goto('/body/');

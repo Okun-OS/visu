@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 – 2026-12-08 (Realismus)
+
+### Hinzugefügt
+- Realistischer, parametrischer Körper (MakeHuman hm08, CC0): exakte Körpergröße, angepasste Beinlänge/Schulter/Hüfte,
+  Altersbild, entspannte Armhaltung, Haut mit Streulicht, Augen, Areola, kurzes Kopfhaar; Gliederpuppe als Ausweichdarstellung
+- Anatomischer Schaftquerschnitt, Frenulum-Kerbe, abgeflachte Eichel, Meatus, Hodensack (Größe, Hängegrad)
+- Hautshader: Subsurface-Näherung, Mikrorelief ohne Flimmern, Venen, Raphe, Glanz der Eichel, Fältelung
+- Körperkontext im Studio (Beckenausschnitt mit weichem Rand), Umgebungsverdeckung (N8AO), Qualitätsschalter
+- ADR-0010, ADR-0011; Tests für Körperkern, Armhaltung, Ansatzpunkt, E2E für Körper und Körperkontext
+
 ## 0.1.0 – 2026-12-08 (erster lokaler MVP)
 
 ### Hinzugefügt

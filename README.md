@@ -12,8 +12,8 @@ Alle Daten bleiben auf dem Gerät. Es gibt keinen Server, kein Tracking und kein
 
 | Modul | Inhalt |
 |---|---|
-| **Studio** | Parametrisches Modell (Länge, 3 Umfänge, Eichelmaße/-form, Querschnitt, Krümmung, Vorhaut, Hautton), Messprotokoll, orthografischer 3D-Viewer (Seite/Front/Oben/frei), Maßlinien, Raster, medizinischer Modus, Messübersicht mit Annahmen, Undo/Redo, Vorlagen, Zufallsgenerator, Druck/SVG in Originalgröße |
-| **Body** | Körperparameter, neutraler Gliederpuppen-Avatar mit dem Modell im Maßstab, Verhältnis zur Körpergröße (keine Ableitung von Genitalmaßen) |
+| **Studio** | Parametrisches, anatomisch detailliertes Modell (Länge, 3 Umfänge, anatomischer Querschnitt, Eichel mit Korona/Frenulum/Meatus, Krümmung, Vorhaut, Hodensack, Hautton), realistischer Hautshader (Streulicht, Venen, Raphe), Körperkontext (Becken), Umgebungsverdeckung, Messprotokoll, orthografischer 3D-Viewer (Seite/Front/Oben/frei), Maßlinien, Raster, medizinischer Modus, Messübersicht mit Annahmen, Undo/Redo, Vorlagen, Zufallsgenerator, Druck/SVG in Originalgröße |
+| **Body** | Realistischer synthetischer Körper (MakeHuman-Basismesh, CC0), exakt auf die Körpergröße skaliert, Beinlänge/Schulter/Hüfte angepasst, Altersbild, entspannte Armhaltung, Modell im Maßstab; Gliederpuppe als Ausweichdarstellung (keine Ableitung von Genitalmaßen) |
 | **Compare** | Bis zu 8 Modelle nebeneinander oder überlagert, gemeinsame Kamera und gemeinsamer Maßstab, Referenzobjekte mit genormten Maßen, Differenzen absolut/prozentual, Protokollwarnungen, gespeicherte Vergleiche, CSV/SVG-Export |
 | **Statistics** | Referenzdaten (Veale 2015, Herbenick 2014) mit Quellen und Limitationen, Einordnung nur bei passendem Protokoll, deskriptive Statistik der eigenen Sammlung (getrennt nach Herkunft), Population Simulator mit Seed |
 | **Competitions** | Private, lokale Wettbewerbe mit Einwilligung, Pseudonymen, Rückzug, widerrufbaren Einladungscodes und Dateiaustausch ohne Server |
@@ -63,7 +63,8 @@ storage/        Dexie/IndexedDB, Migrationen, Export/Import, AES-GCM-Verschlüss
 server/         leer – optionale Online-Funktionen erst nach Freigabe (Anforderungen im README)
 tests/          unit/, integration/, e2e/
 docs/           Plan, ADRs, Messprotokoll, Datenschutz, Quellen
-scripts/        Build-Hilfen (Service-Worker-Generator)
+scripts/        Build-Hilfen (Service-Worker-Generator, Körper-Assets aus MakeHuman-CC0-Daten)
+public/assets/  Körpermodell (abgeleitet aus MakeHuman hm08, CC0) inkl. LICENSE.md
 ```
 
 Wichtige Dokumente:

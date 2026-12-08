@@ -11,6 +11,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { SelectField } from '@/components/ui/SelectField';
 import { IssueMessages } from '@/components/ui/IssueList';
 import { InfoTip } from '@/components/ui/InfoTip';
+import { Switch } from '@/components/ui/Switch';
 import { SKIN_TONES } from '@/rendering/skin';
 import {
   CIRC_POS_LABEL,
@@ -289,6 +290,37 @@ export function ParameterPanel({
             />
           )}
           <IssueMessages issues={iss('shape.foreskinCoverage')} />
+          <Switch
+            label="Hodensack anzeigen (Darstellung)"
+            checked={content.appearance.showScrotum !== false}
+            onChange={(v) => update((c) => void (c.appearance.showScrotum = v), 'appearance.showScrotum')}
+          />
+          {content.appearance.showScrotum !== false && (
+            <div className="grid-2">
+              <NumberField
+                label="Größe (relativ)"
+                help="Darstellungsannahme, keine Messgröße. 1 = Standardgröße relativ zum Basisumfang."
+                value={content.appearance.scrotumScale ?? 1}
+                min={0.7}
+                max={1.3}
+                step={0.01}
+                decimals={2}
+                unit="×"
+                issues={iss('appearance.scrotumScale')}
+                onChange={(v) => v !== undefined && update((c) => void (c.appearance.scrotumScale = v), 'appearance.scrotumScale')}
+              />
+              <NumberField
+                label="Hängegrad"
+                value={Math.round((content.appearance.scrotumHang ?? 0.4) * 100)}
+                min={0}
+                max={100}
+                step={1}
+                decimals={0}
+                unit="%"
+                onChange={(v) => v !== undefined && update((c) => void (c.appearance.scrotumHang = Math.max(0, Math.min(1, v / 100))), 'appearance.scrotumHang')}
+              />
+            </div>
+          )}
           <div className="field">
             <span className="field-label" id="skin-label">
               Hautton

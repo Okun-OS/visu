@@ -92,11 +92,30 @@ Sie sind gestalterische Annahmen für eine plausible Darstellung und stammen **n
 | Kranzfurche: Breite / Tiefe | 12 % der Eichellänge (min. 2 mm) / 7 % Radiusreduktion |
 | Anstieg des Koronarands | 12 % der Eichellänge |
 | Eichelprofil (Superellipsen-Exponent) | abgerundet 1,65 · konisch 1,3 · ausgeprägt 2,4 |
-| Meatus | ventrale Rinne, max. 0,9 mm tief; die Spitze selbst bleibt am Ort |
+| Meatus | senkrechte Öffnung an der Spitze, ventral auslaufend; Tiefe ≤ 1,2 mm und ≤ 35 % des lokalen Radius, die Spitze selbst bleibt am Ort |
+| Querschnitt (Anatomie) | dorsale Mittelrinne −3,5 %, Corpora cavernosa +1,8 %, Corpus spongiosum (ventral) +5,5 %, seitliche Furchen −2 % (relative Radiusänderung, an Basis und vor der Kranzfurche ausgeblendet); jeder Ring auf den Sollumfang normiert |
+| Frenulum | V-förmige Kerbe der Korona in der ventralen Mittellinie (Eichellänge dort −30 %) |
+| Eichelquerschnitt | 8 % breiter als hoch (zusätzlich zum Seitenverhältnis) |
+| Hodensack | separates Netz, Standard 58 × 46 × 52 mm (Breite × Tiefe × Höhe) bei Basisumfang 117 mm, Größe und Hängegrad einstellbar; zwei Hodenwölbungen, Raphe, linke Seite 3 mm tiefer; **keine Messgröße** |
 | Vorhaut | separate Schale, 1,6 mm stark, Bedeckung 0–100 % (Längen beziehen sich immer auf die Eichelspitze) |
 | Pose (Darstellungswinkel) | nur Darstellung, kein Messwert |
 
 Eine fachliche Prüfung der anatomischen Plausibilität vor einer Veröffentlichung wird empfohlen.
+
+**Breite × Höhe** in der Messübersicht werden aus der tatsächlichen (anatomischen) Querschnittsform gemessen.
+
+**Hautshader:** Venen, Raphe, Poren, Glanz und Fältelung sind reine Schattierung (Normalen/Farbe). Sie verändern
+keine Geometrie und damit keine Maße (ADR-0011).
+
+## 4a. Körpermodell (Body Studio, Körperkontext)
+
+- Grundlage: MakeHuman hm08 (CC0), siehe ADR-0010. Die Körpergröße wird **exakt** erreicht (gleichmäßige Skalierung,
+  Scheitel bis Fußsohle).
+- Beinlänge (Schritthöhe), Schulterbreite (Abstand der Akromion-Punkte) und Hüftbreite (größte Breite der Hüftlinie)
+  werden über Mess-Targets innerhalb 1 mm angepasst. Ist ein Wert nicht erreichbar, zeigt die App Soll- und Ist-Wert.
+- Körperform aus Gewicht/BMI, Körperbau, Körperfett, Muskelmasse und Altersbild: **Darstellungsannahme**
+  (Abbildung auf MakeHuman-Formparameter), keine Messung. Altersbild ab 25 Jahren.
+- Ansatz des Penismodells: Mittellinie im Schambereich. Die dorsale Basis liegt auf der Hautoberfläche.
 
 ## 5. Plausibilitätsbereiche (Warnungen, keine Normen)
 

@@ -86,6 +86,10 @@ export function SettingsPage() {
               <Switch label="Maßlinien" checked={s.showDimensions} onChange={() => s.toggle('showDimensions')} />
               <Switch label="Mittellinie" checked={s.showCenterline} onChange={() => s.toggle('showCenterline')} />
             </div>
+            <div className="row" style={{ gap: 20 }}>
+              <Switch label="Körperkontext im Studio" checked={s.showBodyContext} onChange={() => s.toggle('showBodyContext')} />
+              <Switch label="Hohe Darstellungsqualität (Umgebungsverdeckung)" checked={s.highQuality} onChange={() => s.toggle('highQuality')} />
+            </div>
           </div>
         </section>
 

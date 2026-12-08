@@ -1,5 +1,5 @@
 'use client';
-import { Copy, Dices, FilePlus2, Printer, Redo2, RotateCcw, Save, Star, Undo2 } from 'lucide-react';
+import { Copy, Dices, FilePlus2, PersonStanding, Printer, Redo2, RotateCcw, Save, Star, Undo2 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import type { CameraMode } from '@/domain/comparison/comparison';
@@ -13,12 +13,17 @@ import { useEditor, isDirty } from '@/state/editor';
 import { useSettings } from '@/state/settings';
 import { duplicateProfile, getProfile, saveProfile, toggleFavorite } from '@/storage/profiles';
 import { MeasurementSummary } from './MeasurementSummary';
+import { BodyContext } from '@/components/model/BodyContext';
 import { ParameterPanel } from './ParameterPanel';
 import { PrintDialog } from './PrintDialog';
 
 export function StudioPage() {
   const editor = useEditor();
   const unitSystem = useSettings((s) => s.unitSystem);
+  const showBodyContext = useSettings((s) => s.showBodyContext);
+  const realisticMode = useSettings((s) => s.displayMode === 'realistic');
+  const toggleSetting = useSettings((s) => s.toggle);
+  const bodyContextActive = showBodyContext && realisticMode;
   const [view, setView] = useState<CameraMode>('side');
   const [printOpen, setPrintOpen] = useState(false);
   const data = useModelData(editor.content);
@@ -54,10 +59,11 @@ export function StudioPage() {
               metrics: data.metrics,
               skin: editor.content.appearance.skinTone,
               elevationRad: data.model.elevationRad,
+              appearance: editor.content.appearance,
             },
           ]
         : [],
-    [data.meshes, data.metrics, data.model, editor.content.appearance.skinTone],
+    [data.meshes, data.metrics, data.model, editor.content.appearance],
   );
 
   const onSave = async () => {
@@ -222,6 +228,25 @@ export function StudioPage() {
             onViewChange={setView}
             ariaLabel={`Synthetisches Modell, ${view === 'side' ? 'Seitenansicht' : view === 'front' ? 'Frontansicht' : view === 'top' ? 'Draufsicht' : 'freie Ansicht'}`}
             fallback={summary}
+            showBasePlane={!bodyContextActive}
+            extra={
+              bodyContextActive && data.metrics ? (
+                <BodyContext content={editor.content} baseRadiusMm={data.metrics.crossSections[0]!.heightMm / 2} enabled />
+              ) : undefined
+            }
+            toolbarExtra={
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                aria-pressed={showBodyContext}
+                title="Körperkontext (realistischer Beckenausschnitt)"
+                aria-label="Körperkontext anzeigen"
+                onClick={() => toggleSetting('showBodyContext')}
+                data-testid="btn-body-context"
+              >
+                <PersonStanding size={16} />
+              </button>
+            }
             overlay={
               data.metrics ? (
                 <div className="viewer-hud" aria-hidden data-testid="viewer-hud">

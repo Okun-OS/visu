@@ -9,7 +9,7 @@
  * Werte werden niemals verändert (keine stillen Korrekturen).
  */
 import { z } from 'zod';
-import { BODY_RANGES, CIRCUMFERENCE_RANGES, LENGTH_RANGES, SHAPE_RANGES } from './ranges';
+import { APPEARANCE_RANGES, BODY_RANGES, CIRCUMFERENCE_RANGES, LENGTH_RANGES, SHAPE_RANGES } from './ranges';
 import { resolveModel } from './resolve';
 import {
   AppearanceSchema,
@@ -213,6 +213,10 @@ export function validateProfile(content: ProfileContent): ValidationResult {
   checkRange(issues, 'bodyParameters.hipWidthMm', 'Hüftbreite', body.hipWidthMm, BODY_RANGES.hipWidthMm.hard, BODY_RANGES.hipWidthMm.soft, fmtMm);
   checkRange(issues, 'bodyParameters.legLengthMm', 'Beinlänge', body.legLengthMm, BODY_RANGES.legLengthMm.hard, BODY_RANGES.legLengthMm.soft, fmtMm);
   checkRange(issues, 'bodyParameters.pubicFatPadMm', 'Fettpolster', body.pubicFatPadMm, BODY_RANGES.pubicFatPadMm.hard, BODY_RANGES.pubicFatPadMm.soft, fmtMm);
+  checkRange(issues, 'bodyParameters.ageYears', 'Altersbild', body.ageYears, BODY_RANGES.ageYears.hard, BODY_RANGES.ageYears.soft, (v) => `${fmt(v)} Jahre`);
+  const ap = content.appearance;
+  checkRange(issues, 'appearance.scrotumScale', 'Hodensack-Größe', ap.scrotumScale, APPEARANCE_RANGES.scrotumScale.hard, APPEARANCE_RANGES.scrotumScale.soft, plain);
+  checkRange(issues, 'appearance.scrotumHang', 'Hängegrad', ap.scrotumHang, APPEARANCE_RANGES.scrotumHang.hard, undefined, plain);
 
   if (body.heightMm !== undefined) {
     for (const [path, label, v] of [

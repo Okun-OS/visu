@@ -17,11 +17,15 @@ export interface SettingsState {
   showGrid: boolean;
   showDimensions: boolean;
   showCenterline: boolean;
+  /** Realistischer Körperausschnitt (Becken) im Studio. */
+  showBodyContext: boolean;
+  /** Hohe Qualität: Umgebungsverdeckung und Kantenglättung (rechenintensiver). */
+  highQuality: boolean;
   ageConfirmedAt: string | null;
   setUnitSystem: (u: UnitSystem) => void;
   setTheme: (t: ThemePreference) => void;
   setDisplayMode: (m: DisplayMode) => void;
-  toggle: (key: 'showGrid' | 'showDimensions' | 'showCenterline') => void;
+  toggle: (key: 'showGrid' | 'showDimensions' | 'showCenterline' | 'showBodyContext' | 'highQuality') => void;
   confirmAge: () => void;
   resetAll: () => void;
 }
@@ -33,6 +37,8 @@ const DEFAULTS = {
   showGrid: true,
   showDimensions: true,
   showCenterline: false,
+  showBodyContext: true,
+  highQuality: true,
   ageConfirmedAt: null as string | null,
 };
 
@@ -53,13 +59,15 @@ export const useSettings = create<SettingsState>()(
       name: SETTINGS_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ unitSystem, theme, displayMode, showGrid, showDimensions, showCenterline, ageConfirmedAt }) => ({
+      partialize: ({ unitSystem, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, ageConfirmedAt }) => ({
         unitSystem,
         theme,
         displayMode,
         showGrid,
         showDimensions,
         showCenterline,
+        showBodyContext,
+        highQuality,
         ageConfirmedAt,
       }),
     },

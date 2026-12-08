@@ -10,7 +10,7 @@
 import { centerlineFrame } from '@/domain/model/centerline';
 import { MODEL } from '@/domain/measurement/model-constants';
 import { addScaled, smoothstep, sub, normalize, type Vec3 } from '@/domain/model/math';
-import { createModelProfile, type ModelProfile, unitEllipseOffset } from '@/domain/model/profile';
+import { createModelProfile, type ModelProfile } from '@/domain/model/profile';
 import type { ResolvedModel } from '@/domain/measurement/resolve';
 
 export interface MeshData {
@@ -19,6 +19,10 @@ export interface MeshData {
   indices: Uint32Array;
   /** 0 = Schafthaut, 1 = Eichel (für Materialübergang). */
   region: Float32Array;
+  /** Oberflächenkoordinaten für den Hautshader: (Bogenlänge in mm, Umfangswinkel / 2π). */
+  surf?: Float32Array;
+  /** Lokaler mittlerer Radius (mm) für Shader-Details in echten Millimetern. */
+  radius?: Float32Array;
 }
 
 export interface MeasureRing {
@@ -52,16 +56,24 @@ export interface MeshOptions {
   glansRings?: number;
 }
 
-/** Polygonumfang der Einheitsellipse mit `segments` Ecken (b = 1, a = ratio). */
-export function unitPolygonPerimeter(ratio: number, segments: number): number {
+/** Polygonumfang der Querschnittsform an Stelle s mit `segments` Ecken. */
+export function shapePolygonPerimeter(profile: ModelProfile, s: number, segments: number): number {
   let per = 0;
-  let prev = unitEllipseOffset(0, ratio);
+  let prev = profile.unitShape(s, 0);
   for (let i = 1; i <= segments; i++) {
-    const o = unitEllipseOffset((i / segments) * Math.PI * 2, ratio);
+    const o = profile.unitShape(s, (i / segments) * Math.PI * 2);
     per += Math.hypot(o.w - prev.w, o.u - prev.u);
     prev = o;
   }
   return per;
+}
+
+/**
+ * Korrektur der Ring-Skalierung: Das Polygon mit `segments` Ecken erhält exakt den Sollumfang
+ * (statt der feiner abgetasteten Idealform, die minimal größer wäre).
+ */
+function polygonFactor(profile: ModelProfile, s: number, segments: number): number {
+  return profile.shapePerimeter(s) / shapePolygonPerimeter(profile, s, segments);
 }
 
 /** Bogenlängen der Körper-Ringe: Schaft gleichmäßig (inkl. exakter Messstellen), Eichelzone zur Spitze verdichtet. */
@@ -115,31 +127,31 @@ function computeNormals(positions: Float32Array, indices: Uint32Array): Float32A
 
 function buildBody(profile: ModelProfile, opts: Required<MeshOptions>) {
   const M = opts.segments;
-  const ratio = profile.ratio;
-  const polyScale = 1 / unitPolygonPerimeter(ratio, M);
   const stations = bodyRingStations(profile, opts);
   const L = profile.model.visibleLengthMm;
 
   const pos: number[] = [];
   const region: number[] = [];
+  const surf: number[] = [];
+  const radius: number[] = [];
   const rings: { s: number; start: number }[] = [];
 
   for (const s of stations) {
     const f = centerlineFrame(profile.spec, s);
+    const k = polygonFactor(profile, s, M);
     rings.push({ s, start: pos.length / 3 });
     for (let j = 0; j < M; j++) {
       const a = (j / M) * Math.PI * 2;
-      const o = unitEllipseOffset(a, ratio);
-      // Polygon-Skalierung: Der Umfang eines Schaftrings entspricht exakt dem Sollumfang
-      // (statt dem der idealen Ellipse, die bei 96 Ecken ca. 0,02 % größer wäre).
-      const C = profile.equivalentCircumference(s, a);
-      const k = C * polyScale;
+      // Querschnitt der Anatomie; Schaftringe haben als Polygon exakt den Sollumfang.
+      const o = profile.localOffset(s, a);
       let pt = addScaled(addScaled(f.p, f.w, k * o.w), f.u, k * o.u);
       const inset = profile.meatusInset(s, a);
       if (inset > 0) pt = addScaled(pt, normalize(sub(pt, f.p)), -inset);
       pos.push(pt[0], pt[1], pt[2]);
       const tc = profile.coronaS(a);
       region.push(smoothstep((s - tc + 0.4) / 1.2));
+      surf.push(s, j / M);
+      radius.push(profile.equivalentCircumference(s, a) / (2 * Math.PI));
     }
   }
   // Spitze (Apex) und Basismittelpunkt
@@ -147,9 +159,13 @@ function buildBody(profile: ModelProfile, opts: Required<MeshOptions>) {
   const apexIndex = pos.length / 3;
   pos.push(tipFrame.p[0], tipFrame.p[1], tipFrame.p[2]);
   region.push(1);
+  surf.push(L, 0.5);
+  radius.push(0.5);
   const baseIndex = pos.length / 3;
   pos.push(0, 0, 0);
   region.push(0);
+  surf.push(0, 0);
+  radius.push(1);
 
   const idx: number[] = [];
   for (let r = 0; r < rings.length - 1; r++) {
@@ -170,7 +186,14 @@ function buildBody(profile: ModelProfile, opts: Required<MeshOptions>) {
   const positions = new Float32Array(pos);
   const indices = new Uint32Array(idx);
   return {
-    mesh: { positions, normals: computeNormals(positions, indices), indices, region: new Float32Array(region) },
+    mesh: {
+      positions,
+      normals: computeNormals(positions, indices),
+      indices,
+      region: new Float32Array(region),
+      surf: new Float32Array(surf),
+      radius: new Float32Array(radius),
+    },
     rings,
   };
 }
@@ -181,8 +204,6 @@ function buildForeskin(profile: ModelProfile, opts: Required<MeshOptions>): Mesh
   if (m.circumcised) return null;
   const c = Math.min(1, Math.max(0, m.foreskinCoverage));
   const M = opts.segments;
-  const ratio = profile.ratio;
-  const P = profile.unitPerimeter;
   const L = m.visibleLengthMm;
   const t = MODEL.foreskinThicknessMm;
   const ws = profile.sulcusWidth;
@@ -197,6 +218,8 @@ function buildForeskin(profile: ModelProfile, opts: Required<MeshOptions>): Mesh
 
   const pos: number[] = [];
   const region: number[] = [];
+  const surf: number[] = [];
+  const radius: number[] = [];
   // Zeilen: 0..rows-1 äußere Schale, danach 2 Lippenringe (Umkehr nach innen)
   const totalRows = rows + 2;
   for (let r = 0; r < totalRows; r++) {
@@ -224,11 +247,13 @@ function buildForeskin(profile: ModelProfile, opts: Required<MeshOptions>): Mesh
       const extra = s - sc; // jenseits der Spitze entlang der Spitzentangente verlängern
       const base = addScaled(f.p, f.t, extra);
       const C = envelope(s, a) + 2 * Math.PI * thick;
-      const k = C / P;
-      const o = unitEllipseOffset(a, ratio);
+      const k = C / profile.shapePerimeter(sc);
+      const o = profile.unitShape(sc, a);
       const pt = addScaled(addScaled(base, f.w, k * o.w), f.u, k * o.u);
       pos.push(pt[0], pt[1], pt[2]);
       region.push(0);
+      surf.push(sc, j / M);
+      radius.push(C / (2 * Math.PI));
     }
   }
   const idx: number[] = [];
@@ -243,7 +268,14 @@ function buildForeskin(profile: ModelProfile, opts: Required<MeshOptions>): Mesh
   }
   const positions = new Float32Array(pos);
   const indices = new Uint32Array(idx);
-  return { positions, normals: computeNormals(positions, indices), indices, region: new Float32Array(region) };
+  return {
+    positions,
+    normals: computeNormals(positions, indices),
+    indices,
+    region: new Float32Array(region),
+    surf: new Float32Array(surf),
+    radius: new Float32Array(radius),
+  };
 }
 
 function loop(points: Vec3[]): Float32Array {
@@ -261,7 +293,6 @@ export function buildModelMeshes(model: ResolvedModel, options: MeshOptions = {}
   const profile = createModelProfile(model);
   const { mesh: body, rings } = buildBody(profile, opts);
   const M = opts.segments;
-  const polyScale = 1 / unitPolygonPerimeter(profile.ratio, M);
 
   const measureRings: MeasureRing[] = (
     [
@@ -271,10 +302,10 @@ export function buildModelMeshes(model: ResolvedModel, options: MeshOptions = {}
     ] as const
   ).map(([position, s]) => {
     const f = centerlineFrame(profile.spec, s);
-    const k = profile.shaftCircumference(s) * polyScale;
+    const k = profile.shaftCircumference(s) / shapePolygonPerimeter(profile, s, M);
     const pts: Vec3[] = [];
     for (let j = 0; j < M; j++) {
-      const o = unitEllipseOffset((j / M) * Math.PI * 2, profile.ratio);
+      const o = profile.unitShape(s, (j / M) * Math.PI * 2);
       pts.push(addScaled(addScaled(f.p, f.w, k * o.w), f.u, k * o.u));
     }
     return { position, s, points: loop(pts) };

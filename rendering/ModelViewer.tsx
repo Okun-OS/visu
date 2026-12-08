@@ -7,19 +7,23 @@
  * - 1:1-Modus: Zoom = kalibrierte px/mm, Zoomen gesperrt.
  */
 import { OrbitControls } from '@react-three/drei';
+import { EffectComposer, N8AO, ToneMapping } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { CameraMode } from '@/domain/comparison/comparison';
 import type { ReferenceObject } from '@/domain/comparison/references';
-import type { SkinToneId } from '@/domain/measurement/schema';
+import type { Appearance, SkinToneId } from '@/domain/measurement/schema';
 import type { ModelMetrics } from '@/domain/model/metrics';
 import type { LengthUnit } from '@/domain/units';
 import type { ModelMeshes } from './geometry/mesh';
 import { boundingBox } from './geometry/measure';
 import { AnatomicalModel } from './parts/AnatomicalModel';
 import { Dimensions } from './parts/Dimensions';
+import { Scrotum } from './parts/Scrotum';
+import { scrotumDimensions } from './geometry/scrotum';
 import { LabelLayerContext } from './parts/Label';
 import { BasePlane, Lighting, MeasureGrid, ReferenceObject3D, type Bounds } from './parts/Scenery';
 import { skinTone } from './skin';
@@ -36,6 +40,8 @@ export interface ViewerModel {
   showDimensions?: boolean;
   /** Nur Längenbeschriftung (z. B. im Vergleich, um Überlappungen zu vermeiden). */
   compactLabels?: boolean;
+  /** Erscheinung (Hodensack etc.); ohne Angabe Standardwerte. */
+  appearance?: Appearance;
 }
 
 export interface PlacedReference {
@@ -61,6 +67,8 @@ export interface ModelViewerProps {
   /** Zusätzliche Hüllbox (z. B. Avatar) für Einpassung und Raster. */
   extraBounds?: Bounds;
   ariaLabel: string;
+  /** Umgebungsverdeckung (AO) und Tone-Mapping per Postprocessing (realistischer Modus). */
+  highQuality?: boolean;
 }
 
 const VIEW_DIR: Record<CameraMode, { pos: THREE.Vector3; up: THREE.Vector3 }> = {
@@ -93,6 +101,15 @@ function transformedBounds(models: ViewerModel[], refs: PlacedReference[], extra
           add(v.x + off[0], v.y + off[1], v.z + off[2]);
         }
     add(off[0] - m.metrics.hiddenLengthMm, off[1], off[2]);
+    if (!!m.appearance && m.appearance.showScrotum !== false && !m.tint) {
+      const d = scrotumDimensions({
+        baseCircumferenceMm: m.metrics.crossSections[0]!.circumferenceMm,
+        scale: m.appearance?.scrotumScale ?? 1,
+        hang: m.appearance?.scrotumHang ?? 0.4,
+      });
+      add(off[0] + d.center[0] - d.depth / 2, off[1] + d.center[1] - d.height * 0.65, off[2] - d.width / 2);
+      add(off[0] + d.center[0] + d.depth / 2, off[1] + d.center[1] + d.height / 2, off[2] + d.width / 2);
+    }
   }
   for (const r of refs) {
     const d = r.obj.dimensionsMm;
@@ -233,6 +250,13 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
                 <BasePlane radius={baseRadius} medical={medical || !!m.tint} skinColor={skinTone(m.skin).body} />
               </group>
             )}
+            {!!m.appearance && m.appearance.showScrotum !== false && !m.tint && (
+              <Scrotum
+                appearance={m.appearance ?? { skinTone: m.skin, bodyHair: 'none' }}
+                baseCircumferenceMm={m.metrics.crossSections[0]!.circumferenceMm}
+                medical={medical}
+              />
+            )}
             <group rotation={[0, 0, m.elevationRad]}>
               <AnatomicalModel meshes={m.meshes} skin={m.skin} medical={medical} {...(m.tint ? { tint: m.tint } : {})} {...(m.opacity !== undefined ? { opacity: m.opacity } : {})} />
               {showDimensions && m.showDimensions !== false && (
@@ -257,6 +281,13 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
           mouseButtons={{ LEFT: view === 'free' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
         />
         <CameraRig view={view} bounds={bounds} oneToOne={oneToOne} fitToken={fitToken} />
+        {props.highQuality && !medical && (
+          <EffectComposer multisampling={4}>
+            {/* Kontaktschatten in Furchen und Übergängen; Radius in mm (Weltmaßstab) */}
+            <N8AO aoRadius={14} distanceFalloff={1.2} intensity={2.4} quality="medium" halfRes={false} />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          </EffectComposer>
+        )}
         </LabelLayerContext.Provider>
       </Canvas>
     </GLErrorBoundary>

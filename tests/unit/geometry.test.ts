@@ -132,7 +132,8 @@ describe('Invarianzen', () => {
       expect(closedLoopLength(oval.measureRings[i]!.points)).toBeCloseTo(closedLoopLength(round.measureRings[i]!.points), 4);
     }
     const metrics = computeModelMetrics(model((c) => (c.shape.crossSectionRatio = 1.25)));
-    expect(metrics.crossSections[1]!.widthMm / metrics.crossSections[1]!.heightMm).toBeCloseTo(1.25, 9);
+    // Anatomische Querschnittsform (Schwellkörper) verändert Breite/Höhe nur geringfügig gegenüber der Ellipse
+    expect(Math.abs(metrics.crossSections[1]!.widthMm / metrics.crossSections[1]!.heightMm - 1.25)).toBeLessThan(0.08);
   });
 
   it('Vorhautschale existiert nur unbeschnitten', () => {

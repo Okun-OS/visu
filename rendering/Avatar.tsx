@@ -131,7 +131,16 @@ export function Avatar({ d, color, hair, unit, showDimensions, view }: { d: Avat
   );
 }
 
-function BodyDimensions({ d, unit, view }: { d: AvatarDimensions; unit: LengthUnit; view: string }) {
+export interface BodyLineDims {
+  heightMm: number;
+  legLengthMm: number;
+  shoulderWidthMm: number;
+  hipWidthMm: number;
+  shoulderHeightMm: number;
+  pubicHeightMm: number;
+}
+
+export function BodyDimensions({ d, unit, view }: { d: BodyLineDims; unit: LengthUnit; view: string }) {
   const H = d.heightMm;
   const z = Math.max(d.shoulderWidthMm, d.hipWidthMm) / 2 + 0.12 * H;
   const x = 0.2 * H;

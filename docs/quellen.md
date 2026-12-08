@@ -56,6 +56,17 @@ Umfangsprotokoll wurde nicht geprüft und ist daher als „unbekannt“ hinterle
 | 10-Euro-Banknote | 127 × 67 mm | Europäische Zentralbank |
 | DIN A4 | 210 × 297 mm | ISO 216 |
 
+## Körpermodell
+
+| Daten | Lizenz | Quelle |
+|---|---|---|
+| Basismesh hm08, 35 Targets (Makros, Maße) | CC0 („explicitly released as CC0 in september 2020“) | makehumancommunity/makehuman, `makehuman/data` |
+| Standard-Skelett und Gewichte (`default.mhskel`, `default_weights.mhw`) | CC0 (`"license": "CC0"`) | ebenda, `data/rigs` |
+| Lizenzbestätigung | – | https://static.makehumancommunity.org/about/license.html, FAQ „What changed regarding the license in 2020“ |
+
+Formeln der Makrogewichtung nach `apps/human.py` und `apps/humanmodifier.py` (MakeHuman), Messpunkte nach
+`plugins/0_modeling_a_measurement.py`. Prüfsummen aller Quelldateien: `public/assets/human/LICENSE.md`.
+
 ## Historisches Vorbild
 
 thevisualiser.net (Archiv: https://web.archive.org/web/*/thevisualiser.net/*) wurde **nicht** als Quelle
