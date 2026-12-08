@@ -79,6 +79,10 @@ export const ShapeSchema = z.object({
   foreskinCoverage: finite(),
   /** Darstellungswinkel (nur Pose, kein Messwert): Elevation gegenüber der Horizontalen in Grad. */
   elevationDeg: finite(),
+  /** Ausprägung des Eichelkranzes (Kranzfurche/Randkante) 0 … 1, Standard 0,5. Modellannahme. */
+  coronaProminence: finite().optional(),
+  /** Ausprägung des Harnröhrenschwellkörpers an der Unterseite 0 … 1, Standard 0,5. Modellannahme. */
+  ventralRidge: finite().optional(),
 });
 export type Shape = z.infer<typeof ShapeSchema>;
 
@@ -124,6 +128,10 @@ export const AppearanceSchema = z.object({
   /** Hängegrad des Hodensacks 0 (straff) … 1 (hängend). */
   scrotumHang: finite().optional(),
   headHair: HeadHairSchema.optional(),
+  /** Ausprägung der Venenzeichnung 0 (kaum sichtbar) … 1 (sehr ausgeprägt); nur Darstellung. */
+  veinProminence: finite().optional(),
+  /** Farbton der Eichel −1 (blasser) … +1 (kräftiger gerötet); nur Darstellung. */
+  glansTone: finite().optional(),
 });
 export type Appearance = z.infer<typeof AppearanceSchema>;
 

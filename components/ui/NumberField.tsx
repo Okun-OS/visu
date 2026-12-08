@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import type { ValidationIssue } from '@/domain/measurement/validation';
 import { parseDecimal } from '@/domain/units';
+import { useT } from '@/i18n';
 import { InfoTip } from './InfoTip';
 import { IssueMessages } from './IssueList';
 
@@ -24,6 +25,7 @@ export interface NumberFieldProps {
 
 export function NumberField({ label, value, onChange, min, max, step, unit, decimals = 1, optional, help, issues = [], slider = true, disabled }: NumberFieldProps) {
   const id = useId();
+  const t = useT();
   const fmt = (v: number) => String(Number(v.toFixed(decimals))).replace('.', ',');
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
@@ -41,7 +43,7 @@ export function NumberField({ label, value, onChange, min, max, step, unit, deci
         {slider && (
           <input
             type="range"
-            aria-label={`${label} (Regler)`}
+            aria-label={t.common.sliderFor(label)}
             min={min}
             max={max}
             step={step}
@@ -70,17 +72,17 @@ export function NumberField({ label, value, onChange, min, max, step, unit, deci
               setErr(null);
             }}
             onChange={(e) => {
-              const t = e.target.value;
-              setText(t);
-              if (t.trim() === '') {
+              const txt = e.target.value;
+              setText(txt);
+              if (txt.trim() === '') {
                 if (optional) {
                   setErr(null);
                   onChange(undefined);
-                } else setErr('Pflichtfeld.');
+                } else setErr(t.common.requiredShort);
                 return;
               }
-              const n = parseDecimal(t);
-              if (n === null) return setErr('Keine gültige Zahl.');
+              const n = parseDecimal(txt);
+              if (n === null) return setErr(t.common.invalidNumberShort);
               setErr(null);
               onChange(n);
             }}

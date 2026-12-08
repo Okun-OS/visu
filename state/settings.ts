@@ -6,12 +6,18 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { UnitSystem } from '@/domain/units';
+import { detectLocale, type Locale } from '@/domain/i18n/locale';
 
 export type ThemePreference = 'system' | 'dark' | 'light';
 export type DisplayMode = 'realistic' | 'medical';
 
+export type GirthInput = 'circumference' | 'diameter';
+
 export interface SettingsState {
+  language: Locale;
   unitSystem: UnitSystem;
+  /** Breiteneingabe als Umfang oder (umfangsäquivalenter) Durchmesser. */
+  girthInput: GirthInput;
   theme: ThemePreference;
   displayMode: DisplayMode;
   showGrid: boolean;
@@ -22,7 +28,9 @@ export interface SettingsState {
   /** Hohe Qualität: Umgebungsverdeckung und Kantenglättung (rechenintensiver). */
   highQuality: boolean;
   ageConfirmedAt: string | null;
+  setLanguage: (l: Locale) => void;
   setUnitSystem: (u: UnitSystem) => void;
+  setGirthInput: (g: GirthInput) => void;
   setTheme: (t: ThemePreference) => void;
   setDisplayMode: (m: DisplayMode) => void;
   toggle: (key: 'showGrid' | 'showDimensions' | 'showCenterline' | 'showBodyContext' | 'highQuality') => void;
@@ -31,7 +39,9 @@ export interface SettingsState {
 }
 
 const DEFAULTS = {
+  language: (typeof navigator !== 'undefined' ? detectLocale(navigator.languages) : 'de') as Locale,
   unitSystem: 'metric' as UnitSystem,
+  girthInput: 'circumference' as GirthInput,
   theme: 'system' as ThemePreference,
   displayMode: 'realistic' as DisplayMode,
   showGrid: true,
@@ -48,19 +58,24 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       ...DEFAULTS,
+      setLanguage: (language) => set({ language }),
       setUnitSystem: (unitSystem) => set({ unitSystem }),
+      setGirthInput: (girthInput) => set({ girthInput }),
       setTheme: (theme) => set({ theme }),
       setDisplayMode: (displayMode) => set({ displayMode }),
       toggle: (key) => set((s) => ({ [key]: !s[key] }) as Partial<SettingsState>),
       confirmAge: () => set({ ageConfirmedAt: new Date().toISOString() }),
-      resetAll: () => set({ ...DEFAULTS }),
+      // Sprache bleibt beim Zurücksetzen erhalten (sonst wäre die Bestätigung unlesbar).
+      resetAll: () => set((s) => ({ ...DEFAULTS, language: s.language })),
     }),
     {
       name: SETTINGS_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ unitSystem, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, ageConfirmedAt }) => ({
+      partialize: ({ language, unitSystem, girthInput, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, ageConfirmedAt }) => ({
+        language,
         unitSystem,
+        girthInput,
         theme,
         displayMode,
         showGrid,

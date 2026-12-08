@@ -24,6 +24,8 @@ export interface SkinOptions {
   sss?: number;
   hairDensity?: number;
   headHair?: boolean;
+  /** Venenzeichnung 0 … 1 (Standard 0,5). */
+  veins?: number;
   opacity?: number;
   /** Weicher Körperausschnitt (Objektkoordinaten, mm): außerhalb ausgeblendet, am Rand weich verlaufend. */
   crop?: { min: [number, number, number]; max: [number, number, number]; fade: number };
@@ -118,6 +120,7 @@ export function createSkinMaterial(o: SkinOptions): THREE.MeshPhysicalMaterial {
     uHeadFrontX: { value: 0 },
     uHeadBackX: { value: 0 },
     uCrotchY: { value: 0 },
+    uVeins: { value: o.veins ?? 0.5 },
     uCropMin: { value: new THREE.Vector3(...(o.crop?.min ?? [-1e6, -1e6, -1e6])) },
     uCropMax: { value: new THREE.Vector3(...(o.crop?.max ?? [1e6, 1e6, 1e6])) },
     uCropFade: { value: o.crop?.fade ?? 1 },
@@ -173,6 +176,7 @@ uniform float uEyeY;
 uniform float uHeadFrontX;
 uniform float uHeadBackX;
 uniform float uCrotchY;
+uniform float uVeins;
 uniform vec3 uCropMin;
 uniform vec3 uCropMax;
 uniform float uCropFade;
@@ -217,13 +221,15 @@ float skGloss;`,
     float base = ( fk < 2.0 ? ( fk == 0.0 ? 0.55 : -0.62 ) : ( fk == 2.0 ? 1.25 : -1.18 ) );
     float va = base + 0.22 * sin( sMm / ( 13.0 + 4.0 * fk ) + fk * 1.7 ) + 0.08 * sin( sMm / 4.7 + fk );
     float d = abs( atan( sin( a - va ), cos( a - va ) ) ) * vRadius;
-    float w = 0.95 + 0.35 * sin( sMm / 9.0 + fk );
+    float w = ( 0.95 + 0.35 * sin( sMm / 9.0 + fk ) ) * ( 0.75 + 0.6 * uVeins );
     float start = smoothstep( 8.0 + 12.0 * fk, 22.0 + 12.0 * fk, sMm );
     veins = max( veins, exp( -pow( d / w, 2.0 ) ) * start * ( 0.55 + 0.45 * skNoise( vec3( sMm * 0.08, fk, 0.0 ) ) ) );
   }
   veins *= shaft;
-  skDetailHeight += veins * 0.55;
-  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.78, 0.74, 0.92 ), veins * 0.55 );
+  // Ausprägung: 0 = kaum sichtbar, 0,5 = Standard, 1 = sehr ausgeprägt (Relief und Farbe)
+  float vk = uVeins * 2.0;
+  skDetailHeight += veins * 0.55 * vk * ( 0.6 + 0.4 * vk );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.76, 0.72, 0.93 ), clamp( veins * 0.55 * vk, 0.0, 0.85 ) );
   float raphe = exp( -pow( abs( atan( sin( a - 3.14159265 ), cos( a - 3.14159265 ) ) ) * vRadius / 0.7, 2.0 ) ) * shaft;
   diffuseColor.rgb *= 1.0 - 0.1 * raphe;
   skDetailHeight -= raphe * 0.12;

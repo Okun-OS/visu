@@ -290,6 +290,17 @@ export function ParameterPanel({
             />
           )}
           <IssueMessages issues={iss('shape.foreskinCoverage')} />
+          <NumberField
+            label="Venenzeichnung"
+            help="Wie deutlich die Adern hervortreten – von kaum sichtbar bis sehr ausgeprägt. Nur Darstellung, keine Maßänderung."
+            value={Math.round((content.appearance.veinProminence ?? 0.5) * 100)}
+            min={0}
+            max={100}
+            step={1}
+            decimals={0}
+            unit="%"
+            onChange={(v) => v !== undefined && update((c) => void (c.appearance.veinProminence = Math.max(0, Math.min(1, v / 100))), 'appearance.veinProminence')}
+          />
           <Switch
             label="Hodensack anzeigen (Darstellung)"
             checked={content.appearance.showScrotum !== false}

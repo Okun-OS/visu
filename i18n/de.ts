@@ -1,0 +1,99 @@
+/**
+ * Deutsch – Quellsprache der Oberfläche. Englisch und Französisch müssen denselben Aufbau haben
+ * (Typ `Messages`); fehlende Schlüssel sind Typfehler.
+ */
+const common = {
+  save: 'Speichern',
+  cancel: 'Abbrechen',
+  close: 'Schließen',
+  delete: 'Löschen',
+  ok: 'OK',
+  new: 'Neu',
+  duplicate: 'Duplizieren',
+  favorite: 'Favorit',
+  open: 'Öffnen',
+  rename: 'Umbenennen',
+  export: 'Exportieren',
+  import: 'Importieren',
+  undo: 'Rückgängig',
+  redo: 'Wiederholen',
+  reset: 'Zurücksetzen',
+  loading: 'Wird geladen …',
+  name: 'Name',
+  yes: 'ja',
+  no: 'nein',
+  none: 'keine',
+  assumption: 'Annahme',
+  helpFor: (label: string) => `${label}: Erklärung anzeigen`,
+  sliderFor: (label: string) => `${label} (Regler)`,
+  required: 'Pflichtfeld – bitte einen Wert eingeben.',
+  invalidNumber: 'Keine gültige Zahl (Beispiel: 13,5).',
+  invalidNumberShort: 'Keine gültige Zahl.',
+  requiredShort: 'Pflichtfeld.',
+  notGivenAssumption: 'Wert nicht angegeben – Modellannahme',
+  years: 'J.',
+};
+
+const nav = {
+  studio: { label: 'Studio', description: 'Parametrisches Modell mit Maßen' },
+  body: { label: 'Body', description: 'Körperparameter und Proportionen' },
+  compare: { label: 'Compare', description: 'Modelle maßstabsgleich vergleichen' },
+  statistics: { label: 'Statistics', description: 'Referenzdaten und Simulationen' },
+  competitions: { label: 'Competitions', description: 'Private, lokale Wettbewerbe' },
+  library: { label: 'Library', description: 'Profile, Favoriten, Import/Export' },
+  settings: { label: 'Settings', description: 'Sprache, Einheiten, Kalibrierung, Datenschutz' },
+  main: 'Hauptnavigation',
+  mainMobile: 'Hauptnavigation (mobil)',
+};
+
+const shell = {
+  skip: 'Zum Inhalt springen',
+  tagline: 'Arbeitstitel · privat',
+  privacyLocal: 'Lokal',
+  privacyText: 'Daten bleiben auf diesem Gerät',
+  privacyTitle: 'Keine Server, kein Tracking, keine Uploads',
+  unitSystem: 'Einheitensystem',
+  language: 'Sprache',
+  themeDark: 'Dunkles Farbschema',
+  themeLight: 'Helles Farbschema',
+  notFound: 'Seite nicht gefunden',
+  toStudio: 'Zum Studio',
+};
+
+const ageGate = {
+  title: 'Nur für Erwachsene',
+  intro1: 'Diese Anwendung zeigt ',
+  introStrong: 'synthetische, anatomische Modelle',
+  intro2: ' männlicher Genitalien zur maßgetreuen, nicht wertenden Visualisierung. Sie ist ausschließlich für volljährige Personen bestimmt.',
+  privacyStrong: 'Privat by Design:',
+  privacy:
+    ' Alle Eingaben bleiben auf diesem Gerät (IndexedDB). Es gibt keinen Server, kein Tracking und keine automatischen Uploads. Exporte erfolgen nur, wenn du sie selbst auslöst.',
+  noMedical: 'Keine medizinische Beratung oder Diagnose. Modelle sind synthetisch und keine Rekonstruktion realer Personen.',
+  confirm18: 'Ich bin mindestens 18 Jahre alt.',
+  continue: 'Weiter zur Anwendung',
+};
+
+const provenance = {
+  selfReported: { badge: 'Selbstauskunft · unverifiziert', title: 'Eigene Angabe, nicht überprüft', option: 'Eigene Angabe (unverifiziert)' },
+  synthetic: { badge: 'Synthetisch', title: 'Synthetisches Modell – keine reale Person', option: 'Synthetisch' },
+  reference: { badge: 'Referenzwert', title: 'Mittelwerte aus zitierter Quelle', option: 'Referenzwert (Quelle)' },
+};
+
+const enums = {
+  state: { erect: 'erigiert', flaccid: 'schlaff', stretched: 'gestreckt (schlaff)' },
+  stateShort: { erect: 'erigiert', flaccid: 'schlaff', stretched: 'gestreckt' },
+  lengthRef: { bonePressed: 'Knochen-gedrückt (ab Schambein)', skinSurface: 'ab Hautoberfläche', unknown: 'unbekannt' },
+  lengthPath: { straight: 'gerade Strecke (Lineal)', alongCurvature: 'entlang der Krümmung (Maßband)', unknown: 'unbekannt' },
+  circPos: { base: 'Basis', mid: 'Schaftmitte', distal: 'unterhalb der Eichel' },
+  measuredBy: { self: 'selbst gemessen', clinician: 'Fachpersonal', unknown: 'unbekannt' },
+  glansShape: { rounded: 'abgerundet', conical: 'konisch', bulbous: 'ausgeprägt' },
+  circumcision: { circumcised: 'beschnitten', uncircumcised: 'unbeschnitten' },
+  build: { slim: 'schlank', average: 'durchschnittlich', athletic: 'athletisch', broad: 'kräftig' },
+  bodyHair: { none: 'keine', light: 'leicht', medium: 'mittel', dense: 'dicht' },
+  direction: { up: 'oben (dorsal)', right: 'rechts', down: 'unten (ventral)', left: 'links' },
+  directionShort: { up: 'oben', right: 'rechts', down: 'unten', left: 'links' },
+  skinTone: { t1: 'Sehr hell', t2: 'Hell', t3: 'Mittel', t4: 'Oliv/Braun', t5: 'Dunkel', t6: 'Sehr dunkel' },
+};
+
+export const de = { common, nav, shell, ageGate, provenance, enums };
+export type Messages = typeof de;

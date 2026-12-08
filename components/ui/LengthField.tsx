@@ -7,6 +7,7 @@
 import { useId, useState } from 'react';
 import type { ValidationIssue } from '@/domain/measurement/validation';
 import { DISPLAY_DECIMALS, fromMm, INPUT_STEP, LENGTH_UNIT_LABEL, parseDecimal, toMm, type LengthUnit } from '@/domain/units';
+import { useT } from '@/i18n';
 import { InfoTip } from './InfoTip';
 import { IssueMessages } from './IssueList';
 
@@ -32,6 +33,7 @@ const fmtInput = (mm: number, unit: LengthUnit) => {
 
 export function LengthField({ label, valueMm, onChange, unit, sliderMinMm, sliderMaxMm, optional, help, issues = [], assumed, testId }: LengthFieldProps) {
   const id = useId();
+  const t = useT();
   // Während der Eingabe zeigt das Feld den lokalen Text; sonst den formatierten gespeicherten Wert.
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
@@ -50,15 +52,15 @@ export function LengthField({ label, valueMm, onChange, unit, sliderMinMm, slide
         {label}
         {help && <InfoTip text={help} label={label} />}
         {valueMm === undefined && assumed !== undefined && (
-          <span className="badge warning tag" title="Wert nicht angegeben – Modellannahme">
-            Annahme
+          <span className="badge warning tag" title={t.common.notGivenAssumption}>
+            {t.common.assumption}
           </span>
         )}
       </label>
       <div className="field-row">
         <input
           type="range"
-          aria-label={`${label} (Regler)`}
+          aria-label={t.common.sliderFor(label)}
           min={min}
           max={max}
           step={INPUT_STEP[unit]}
@@ -84,18 +86,18 @@ export function LengthField({ label, valueMm, onChange, unit, sliderMinMm, slide
               setParseError(null);
             }}
             onChange={(e) => {
-              const t = e.target.value;
-              setText(t);
-              if (t.trim() === '') {
+              const txt = e.target.value;
+              setText(txt);
+              if (txt.trim() === '') {
                 if (optional) {
                   setParseError(null);
                   onChange(undefined);
-                } else setParseError('Pflichtfeld – bitte einen Wert eingeben.');
+                } else setParseError(t.common.required);
                 return;
               }
-              const n = parseDecimal(t);
+              const n = parseDecimal(txt);
               if (n === null) {
-                setParseError('Keine gültige Zahl (Beispiel: 13,5).');
+                setParseError(t.common.invalidNumber);
                 return;
               }
               setParseError(null);

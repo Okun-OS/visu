@@ -67,6 +67,8 @@ export const SHAPE_RANGES = {
   foreskinCoverage: { hard: { min: 0, max: 1 } },
   elevationDeg: { hard: { min: -90, max: 90 } },
   glansScale: { hard: { min: 0.5, max: 1.6 }, soft: { min: 0.7, max: 1.3 } },
+  coronaProminence: { hard: { min: 0, max: 1 } },
+  ventralRidge: { hard: { min: 0, max: 1 } },
   /** Eichellänge relativ zur Gesamtlänge. */
   glansLengthRatio: { soft: { min: 0.08, max: 0.45 } },
   /** Eichelumfang relativ zum distalen Schaftumfang. */
@@ -90,4 +92,6 @@ export const BODY_RANGES = {
 export const APPEARANCE_RANGES = {
   scrotumScale: { hard: { min: 0.5, max: 1.6 }, soft: { min: 0.7, max: 1.3 } },
   scrotumHang: { hard: { min: 0, max: 1 } },
+  veinProminence: { hard: { min: 0, max: 1 } },
+  glansTone: { hard: { min: -1, max: 1 } },
 } as const;

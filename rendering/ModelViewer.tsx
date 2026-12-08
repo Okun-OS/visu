@@ -258,7 +258,7 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
               />
             )}
             <group rotation={[0, 0, m.elevationRad]}>
-              <AnatomicalModel meshes={m.meshes} skin={m.skin} medical={medical} {...(m.tint ? { tint: m.tint } : {})} {...(m.opacity !== undefined ? { opacity: m.opacity } : {})} />
+              <AnatomicalModel meshes={m.meshes} skin={m.skin} medical={medical} veins={m.appearance?.veinProminence ?? 0.5} glansTone={m.appearance?.glansTone ?? 0} {...(m.tint ? { tint: m.tint } : {})} {...(m.opacity !== undefined ? { opacity: m.opacity } : {})} />
               {showDimensions && m.showDimensions !== false && (
                 <Dimensions meshes={m.meshes} metrics={m.metrics} unit={unit} view={view} showCenterline={showCenterline} compact={!!m.compactLabels} />
               )}

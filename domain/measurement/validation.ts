@@ -217,6 +217,10 @@ export function validateProfile(content: ProfileContent): ValidationResult {
   const ap = content.appearance;
   checkRange(issues, 'appearance.scrotumScale', 'Hodensack-Größe', ap.scrotumScale, APPEARANCE_RANGES.scrotumScale.hard, APPEARANCE_RANGES.scrotumScale.soft, plain);
   checkRange(issues, 'appearance.scrotumHang', 'Hängegrad', ap.scrotumHang, APPEARANCE_RANGES.scrotumHang.hard, undefined, plain);
+  checkRange(issues, 'appearance.veinProminence', 'Venenzeichnung', ap.veinProminence, APPEARANCE_RANGES.veinProminence.hard, undefined, plain);
+  checkRange(issues, 'appearance.glansTone', 'Eichelfarbe', ap.glansTone, APPEARANCE_RANGES.glansTone.hard, undefined, plain);
+  checkRange(issues, 'shape.coronaProminence', 'Kranz-Ausprägung', shape.coronaProminence, SHAPE_RANGES.coronaProminence.hard, undefined, plain);
+  checkRange(issues, 'shape.ventralRidge', 'Unterseitenwulst', shape.ventralRidge, SHAPE_RANGES.ventralRidge.hard, undefined, plain);
 
   if (body.heightMm !== undefined) {
     for (const [path, label, v] of [

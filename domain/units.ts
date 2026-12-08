@@ -55,6 +55,18 @@ export const DISPLAY_DECIMALS: Record<LengthUnit, number> = { mm: 0, cm: 1, in: 
 /** Schrittweite für Eingabeelemente je Einheit (nur Bedienung, keine Rundung der Daten). */
 export const INPUT_STEP: Record<LengthUnit, number> = { mm: 1, cm: 0.1, in: 0.05 };
 
+/**
+ * Standard-Zahlenformat (BCP-47), wird von der Oberfläche bei Sprachwechsel gesetzt.
+ * Betrifft nur die Darstellung, nie gespeicherte Werte.
+ */
+let defaultNumberLocale = 'de-DE';
+export function setDefaultNumberLocale(tag: string): void {
+  defaultNumberLocale = tag;
+}
+export function getDefaultNumberLocale(): string {
+  return defaultNumberLocale;
+}
+
 const numberFormatCache = new Map<string, Intl.NumberFormat>();
 function nf(decimals: number, locale: string): Intl.NumberFormat {
   const key = `${locale}|${decimals}`;
@@ -75,19 +87,19 @@ export interface FormatOptions {
   locale?: string;
 }
 
-export function formatNumber(value: number, decimals = 1, locale = 'de-DE'): string {
+export function formatNumber(value: number, decimals = 1, locale = defaultNumberLocale): string {
   if (!Number.isFinite(value)) return '–';
   return nf(decimals, locale).format(value);
 }
 
 export function formatLength(mm: number, unit: LengthUnit, opts: FormatOptions = {}): string {
-  const { decimals = DISPLAY_DECIMALS[unit], withUnit = true, locale = 'de-DE' } = opts;
+  const { decimals = DISPLAY_DECIMALS[unit], withUnit = true, locale = defaultNumberLocale } = opts;
   const v = formatNumber(fromMm(mm, unit), decimals, locale);
   return withUnit ? `${v} ${LENGTH_UNIT_LABEL[unit]}` : v;
 }
 
 export function formatVolume(mm3: number, system: UnitSystem, opts: FormatOptions = {}): string {
-  const { locale = 'de-DE', withUnit = true } = opts;
+  const { locale = defaultNumberLocale, withUnit = true } = opts;
   if (system === 'imperial') {
     const v = formatNumber(mm3 / MM3_PER_CUBIC_INCH, opts.decimals ?? 2, locale);
     return withUnit ? `${v} in³` : v;
@@ -96,9 +108,10 @@ export function formatVolume(mm3: number, system: UnitSystem, opts: FormatOption
   return withUnit ? `${v} ml` : v;
 }
 
-export function formatPercent(fraction: number, decimals = 1, locale = 'de-DE'): string {
+export function formatPercent(fraction: number, decimals = 1, locale = defaultNumberLocale): string {
   if (!Number.isFinite(fraction)) return '–';
-  return `${formatNumber(fraction * 100, decimals, locale)} %`;
+  // Englisch ohne Leerzeichen vor %, Deutsch/Französisch mit
+  return locale.startsWith('en') ? `${formatNumber(fraction * 100, decimals, locale)}%` : `${formatNumber(fraction * 100, decimals, locale)} %`;
 }
 
 /**

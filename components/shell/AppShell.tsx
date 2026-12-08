@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { Toaster } from '@/components/ui/toast';
+import { LOCALE_TAG } from '@/domain/i18n/locale';
+import { setDefaultNumberLocale } from '@/domain/units';
+import { useT } from '@/i18n';
 import { useSettings } from '@/state/settings';
 import { AgeGate } from './AgeGate';
 import { isActive, NAV } from './nav';
@@ -24,6 +27,16 @@ function useThemeSync() {
   }, [theme]);
 }
 
+/** Sprache: <html lang> und Zahlenformat (13,1 vs. 13.1) synchron halten. */
+function useLanguageSync() {
+  const language = useSettings((s) => s.language);
+  // Zahlenformat sofort setzen (vor dem Rendern der Kinder), damit keine gemischten Formate entstehen
+  setDefaultNumberLocale(LOCALE_TAG[language]);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+}
+
 function useServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
@@ -38,15 +51,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const hydrated = useHydrated();
   const ageConfirmed = useSettings((s) => s.ageConfirmedAt !== null);
   useThemeSync();
+  useLanguageSync();
   useServiceWorker();
+  const t = useT();
 
   return (
     <>
       <a className="skip-link" href="#main">
-        Zum Inhalt springen
+        {t.shell.skip}
       </a>
       <div className="shell">
-        <aside className="sidebar" aria-label="Hauptnavigation">
+        <aside className="sidebar" aria-label={t.nav.main}>
           <Link href="/" className="brand">
             <span className="brand-mark" aria-hidden>
               V
@@ -54,22 +69,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>
               <span className="brand-name">Visu</span>
               <br />
-              <span className="brand-sub">Arbeitstitel · privat</span>
+              <span className="brand-sub">{t.shell.tagline}</span>
             </span>
           </Link>
           <nav className="nav">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="nav-link" aria-current={isActive(pathname, n.href) ? 'page' : undefined} title={n.description}>
+              <Link key={n.href} href={n.href} className="nav-link" aria-current={isActive(pathname, n.href) ? 'page' : undefined} title={t.nav[n.key].description}>
                 <n.icon size={17} aria-hidden />
-                {n.label}
+                {t.nav[n.key].label}
               </Link>
             ))}
           </nav>
           <div className="sidebar-foot">
-            <div className="privacy-pill" title="Keine Server, kein Tracking, keine Uploads">
+            <div className="privacy-pill" title={t.shell.privacyTitle}>
               <Lock size={14} aria-hidden />
               <span>
-                <strong>Lokal</strong> · Daten bleiben auf diesem Gerät
+                <strong>{t.shell.privacyLocal}</strong> · {t.shell.privacyText}
               </span>
             </div>
           </div>
@@ -79,11 +94,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             {!hydrated ? <div className="page" aria-busy="true" /> : ageConfirmed ? children : <AgeGate />}
           </main>
         </div>
-        <nav className="bottom-nav" aria-label="Hauptnavigation (mobil)">
+        <nav className="bottom-nav" aria-label={t.nav.mainMobile}>
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? 'page' : undefined}>
               <n.icon size={19} aria-hidden />
-              <span>{n.label}</span>
+              <span>{t.nav[n.key].label}</span>
             </Link>
           ))}
         </nav>

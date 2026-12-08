@@ -1750,3 +1750,34 @@ figure.chart figcaption {
 .summary .table td.num {
   white-space: nowrap;
 }
+
+/* Sprachauswahl in Kopfzeile und Altersabfrage */
+.lang-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 4px 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.lang-select select {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 2px;
+  cursor: pointer;
+}
+.lang-select select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 4px;
+}
+.lang-select option {
+  color: #111;
+}

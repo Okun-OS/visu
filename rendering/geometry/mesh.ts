@@ -318,7 +318,7 @@ export function buildModelMeshes(model: ResolvedModel, options: MeshOptions = {}
   const rim: Vec3[] = [];
   for (let j = 0; j < M; j++) {
     const a = (j / M) * Math.PI * 2;
-    rim.push(profile.surfacePoint(profile.coronaS(a) + MODEL.coronaRimFraction * profile.glansLengthAt(a), a));
+    rim.push(profile.surfacePoint(profile.coronaS(a) + profile.rimFraction * profile.glansLengthAt(a), a));
   }
 
   return {

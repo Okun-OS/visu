@@ -154,3 +154,29 @@ describe('Invarianzen', () => {
     expect(a.rimEquivalentCircumference).toBe(b.rimEquivalentCircumference);
   });
 });
+
+describe('Formregler (Modellannahmen) erhalten die Maße', () => {
+  it.each([
+    ['Kranz flach', (c: ProfileContent) => (c.shape.coronaProminence = 0)],
+    ['Kranz ausgeprägt', (c: ProfileContent) => (c.shape.coronaProminence = 1)],
+    ['ohne Unterseitenwulst', (c: ProfileContent) => (c.shape.ventralRidge = 0)],
+    ['starker Unterseitenwulst', (c: ProfileContent) => (c.shape.ventralRidge = 1)],
+  ])('%s: Messringe und Eichelumfang exakt', (_n, patch) => {
+    const m = model(patch);
+    const meshes = buildModelMeshes(m);
+    for (const ring of meshes.measureRings) {
+      expect(closedLoopLength(ring.points)).toBeCloseTo(meshes.profile.shaftCircumference(ring.s), 4);
+    }
+    expect(coronaRimPerimeter(meshes.profile)).toBeCloseTo(m.glansCircumferenceMm, 2);
+    expect(Math.hypot(...meshes.tip)).toBeCloseTo(computeModelMetrics(m).visibleChordMm, 6);
+  });
+
+  it('Standardwerte entsprechen dem bisherigen Modell', () => {
+    const a = createModelProfile(model());
+    const b = createModelProfile(model((c) => {
+      c.shape.coronaProminence = 0.5;
+      c.shape.ventralRidge = 0.5;
+    }));
+    expect(a.rimEquivalentCircumference).toBe(b.rimEquivalentCircumference);
+  });
+});

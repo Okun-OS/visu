@@ -36,6 +36,10 @@ export interface ResolvedModel {
   circumcised: boolean;
   foreskinCoverage: number;
   elevationRad: number;
+  /** Kranz-Ausprägung 0 … 1 (Standard 0,5). */
+  coronaProminence: number;
+  /** Unterseitenwulst 0 … 1 (Standard 0,5). */
+  ventralRidge: number;
   assumptions: Assumption[];
 }
 
@@ -227,6 +231,8 @@ export function resolveModel(p: ProfileContent): ResolveResult {
       circumcised: shape.circumcision === 'circumcised',
       foreskinCoverage: shape.circumcision === 'circumcised' ? 0 : shape.foreskinCoverage,
       elevationRad: shape.elevationDeg * DEG,
+      coronaProminence: shape.coronaProminence ?? 0.5,
+      ventralRidge: shape.ventralRidge ?? 0.5,
       assumptions,
     },
   };

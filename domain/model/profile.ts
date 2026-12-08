@@ -31,6 +31,8 @@ export interface ModelProfile {
   readonly sulcusWidth: number;
   /** Äquivalenter Umfang des Koronarands (so skaliert, dass die schräge Randkurve den Eichelumfang hat). */
   readonly rimEquivalentCircumference: number;
+  /** Wirksamer Anteil der Eichellänge, auf dem der Koronarand ansteigt. */
+  readonly rimFraction: number;
   shaftCircumference(s: number): number;
   glansLengthAt(alpha: number): number;
   coronaS(alpha: number): number;
@@ -68,13 +70,14 @@ const gauss = (d: number, w: number) => Math.exp(-(d / w) * (d / w));
  * dorsal zwei Schwellkörper (Corpora cavernosa) mit flacher Mittelrinne, ventral der
  * Harnröhrenschwellkörper (Corpus spongiosum) als Wulst mit seitlichen Furchen.
  */
-export function anatomicalModulation(alpha: number): number {
+export function anatomicalModulation(alpha: number, ventralRidge = 0.5): number {
   const A = MODEL.section;
+  const v = 2 * ventralRidge; // 0,5 = Standard
   return (
     -A.dorsalGroove * gauss(angleDistance(alpha, 0), 0.22) +
     A.cavernosa * (gauss(angleDistance(alpha, 0.8), 0.5) + gauss(angleDistance(alpha, -0.8), 0.5)) +
-    A.spongiosum * gauss(angleDistance(alpha, Math.PI), 0.33) -
-    A.spongiosumFurrow * (gauss(angleDistance(alpha, Math.PI - 0.62), 0.22) + gauss(angleDistance(alpha, Math.PI + 0.62), 0.22))
+    v * A.spongiosum * gauss(angleDistance(alpha, Math.PI), 0.33) -
+    v * A.spongiosumFurrow * (gauss(angleDistance(alpha, Math.PI - 0.62), 0.22) + gauss(angleDistance(alpha, Math.PI + 0.62), 0.22))
   );
 }
 
@@ -105,8 +108,10 @@ export function createModelProfile(model: ResolvedModel): ModelProfile {
   const glansLengthAt = (alpha: number) =>
     G * (vf + (1 - vf) * (1 + Math.cos(alpha)) * 0.5) * (1 - MODEL.frenulumNotch * gauss(angleDistance(alpha, Math.PI), 0.24));
   const coronaS = (alpha: number) => L - glansLengthAt(alpha);
-  const depth = MODEL.sulcusDepth;
-  const rim = MODEL.coronaRimFraction;
+  // Kranz-Ausprägung: 0,5 = Standard (Modellannahmen), höher = tiefere Furche und schärfere Randkante
+  const cp = Math.min(1, Math.max(0, model.coronaProminence));
+  const depth = MODEL.sulcusDepth * (0.3 + 1.4 * cp);
+  const rim = MODEL.coronaRimFraction * (1.5 - cp);
   const p = glansExponent(model.glansShape);
 
   // --- Querschnittsform ---------------------------------------------------------------------
@@ -117,7 +122,7 @@ export function createModelProfile(model: ResolvedModel): ModelProfile {
   const glansWeight = (s: number) => smoothstep((s - (L - G - 2)) / (0.25 * G + 2));
   const unitShape = (s: number, alpha: number) => {
     const r = ratio * (1 + MODEL.glansFlattening * glansWeight(s));
-    const m = 1 + anatomyWeight(s) * anatomicalModulation(alpha);
+    const m = 1 + anatomyWeight(s) * anatomicalModulation(alpha, model.ventralRidge);
     return { w: r * Math.sin(alpha) * m, u: Math.cos(alpha) * m };
   };
   const perimeterCache = new Map<string, number>();
@@ -216,6 +221,7 @@ export function createModelProfile(model: ResolvedModel): ModelProfile {
     sDistal,
     sulcusWidth,
     rimEquivalentCircumference,
+    rimFraction: rim,
     shaftCircumference,
     glansLengthAt,
     coronaS,
@@ -235,7 +241,7 @@ export function coronaRimPerimeter(profile: ModelProfile, samples = 720): number
   let first: Vec3 | null = null;
   for (let i = 0; i < samples; i++) {
     const a = (i / samples) * Math.PI * 2;
-    const s = profile.coronaS(a) + MODEL.coronaRimFraction * profile.glansLengthAt(a);
+    const s = profile.coronaS(a) + profile.rimFraction * profile.glansLengthAt(a);
     const pt = profile.surfacePoint(s, a);
     if (prev) per += distance(prev, pt);
     else first = pt;
