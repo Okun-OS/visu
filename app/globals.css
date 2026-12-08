@@ -1740,3 +1740,13 @@ figure.chart figcaption {
     grid-template-columns: 1fr;
   }
 }
+
+/* Kompakte Tabelle in der schmalen Messübersicht */
+.summary .table th,
+.summary .table td {
+  padding: 6px 8px;
+  white-space: normal;
+}
+.summary .table td.num {
+  white-space: nowrap;
+}
