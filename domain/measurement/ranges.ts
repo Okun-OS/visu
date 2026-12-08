@@ -1,0 +1,87 @@
+/**
+ * Plausibilitäts- und Darstellungsbereiche.
+ *
+ * - `hard`: technische/physikalische Grenzen der Anwendung → Fehler, Modell wird nicht erzeugt.
+ * - `soft`: dokumentierte Plausibilitätsbereiche → nur Warnung, Wert bleibt unverändert.
+ *
+ * Herleitung der weichen Bereiche (siehe docs/messprotokoll.md):
+ * - Erigiert: berichtete Spannweite der Selbstmessungen bei Herbenick et al. 2014
+ *   (Länge 4–26 cm, Umfang 3–19 cm).
+ * - Schlaff / gestreckt: Mittelwert ± 4 SD der klinischen Daten von Veale et al. 2015,
+ *   auf 5 mm gerundet.
+ * Das sind keine medizinischen Normbereiche und keine Bewertungen.
+ */
+import type { PenileState } from './schema';
+
+export interface Range {
+  min: number;
+  max: number;
+}
+
+export interface FieldRange {
+  hard: Range;
+  soft: Range;
+  rationale: string;
+}
+
+export const LENGTH_RANGES: Record<PenileState, FieldRange> = {
+  erect: {
+    hard: { min: 10, max: 400 },
+    soft: { min: 40, max: 260 },
+    rationale: 'Spannweite Selbstmessung Herbenick et al. 2014 (4–26 cm)',
+  },
+  flaccid: {
+    hard: { min: 10, max: 400 },
+    soft: { min: 30, max: 155 },
+    rationale: 'Mittelwert ± 4 SD, Veale et al. 2015 (9,16 ± 1,57 cm)',
+  },
+  stretched: {
+    hard: { min: 10, max: 400 },
+    soft: { min: 55, max: 210 },
+    rationale: 'Mittelwert ± 4 SD, Veale et al. 2015 (13,24 ± 1,89 cm)',
+  },
+};
+
+export const CIRCUMFERENCE_RANGES: Record<PenileState, FieldRange> = {
+  erect: {
+    hard: { min: 15, max: 400 },
+    soft: { min: 30, max: 190 },
+    rationale: 'Spannweite Selbstmessung Herbenick et al. 2014 (3–19 cm)',
+  },
+  flaccid: {
+    hard: { min: 15, max: 400 },
+    soft: { min: 55, max: 130 },
+    rationale: 'Mittelwert ± 4 SD, Veale et al. 2015 (9,31 ± 0,90 cm)',
+  },
+  stretched: {
+    hard: { min: 15, max: 400 },
+    soft: { min: 55, max: 130 },
+    rationale: 'wie schlaff (Umfang wird gestreckt nicht gesondert berichtet)',
+  },
+};
+
+export const SHAPE_RANGES = {
+  curvatureDeg: { hard: { min: 0, max: 120 }, soft: { min: 0, max: 60 } },
+  curvatureDirectionDeg: { hard: { min: 0, max: 360 } },
+  crossSectionRatio: { hard: { min: 0.5, max: 2 }, soft: { min: 0.8, max: 1.3 } },
+  foreskinCoverage: { hard: { min: 0, max: 1 } },
+  elevationDeg: { hard: { min: -90, max: 90 } },
+  glansScale: { hard: { min: 0.5, max: 1.6 }, soft: { min: 0.7, max: 1.3 } },
+  /** Eichellänge relativ zur Gesamtlänge. */
+  glansLengthRatio: { soft: { min: 0.08, max: 0.45 } },
+  /** Eichelumfang relativ zum distalen Schaftumfang. */
+  glansCircumferenceRatio: { soft: { min: 0.8, max: 1.4 } },
+  /** Max/Min-Verhältnis der Schaftumfänge. */
+  shaftCircumferenceSpread: { soft: { min: 1, max: 1.6 } },
+} as const;
+
+export const BODY_RANGES = {
+  heightMm: { hard: { min: 500, max: 2800 }, soft: { min: 1400, max: 2200 } },
+  weightKg: { hard: { min: 10, max: 400 }, soft: { min: 40, max: 200 } },
+  bodyFatPct: { hard: { min: 0, max: 100 }, soft: { min: 3, max: 60 } },
+  muscleMassKg: { hard: { min: 1, max: 150 }, soft: { min: 15, max: 80 } },
+  shoulderWidthMm: { hard: { min: 150, max: 900 }, soft: { min: 300, max: 550 } },
+  hipWidthMm: { hard: { min: 150, max: 900 }, soft: { min: 250, max: 500 } },
+  legLengthMm: { hard: { min: 200, max: 1600 }, soft: { min: 600, max: 1050 } },
+  pubicFatPadMm: { hard: { min: 0, max: 150 }, soft: { min: 0, max: 60 } },
+} as const;

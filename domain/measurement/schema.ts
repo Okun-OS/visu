@@ -1,0 +1,138 @@
+/**
+ * Messdatenmodell (Schema-Version 1).
+ *
+ * Alle Längen in Millimetern, Winkel in Grad, Massen in Kilogramm.
+ * Die Zod-Schemas prüfen **Struktur und Typen** an Systemgrenzen (Import, Speicherung).
+ * Die fachliche Plausibilitätsprüfung erfolgt getrennt in `validation.ts`, damit
+ * Warnungen nicht zum Datenverlust führen (keine stillen Korrekturen).
+ */
+import { z } from 'zod';
+
+export const CURRENT_SCHEMA_VERSION = 1 as const;
+
+const finite = () => z.number().refine(Number.isFinite, { message: 'Zahl erwartet' });
+const positive = () => finite().refine((v) => v > 0, { message: 'Wert muss größer als 0 sein' });
+
+/** Zustand während der Messung. */
+export const PenileStateSchema = z.enum(['erect', 'flaccid', 'stretched']);
+export type PenileState = z.infer<typeof PenileStateSchema>;
+
+/** Bezugspunkt der Längenmessung an der Basis. */
+/** `unknown`: Messweise nicht bekannt – wird wie Hautoberfläche behandelt und als Annahme markiert. */
+export const LengthReferenceSchema = z.enum(['bonePressed', 'skinSurface', 'unknown']);
+export type LengthReference = z.infer<typeof LengthReferenceSchema>;
+
+/** Messpfad der Länge. */
+/** `unknown`: wird wie gerade Strecke behandelt und als Annahme markiert. */
+export const LengthPathSchema = z.enum(['straight', 'alongCurvature', 'unknown']);
+export type LengthPath = z.infer<typeof LengthPathSchema>;
+
+export const CircumferencePositionSchema = z.enum(['base', 'mid', 'distal']);
+export type CircumferencePosition = z.infer<typeof CircumferencePositionSchema>;
+
+/** Wer hat gemessen? Wichtig für die Trennung klinisch/Selbstauskunft. */
+export const MeasuredBySchema = z.enum(['self', 'clinician', 'unknown']);
+export type MeasuredBy = z.infer<typeof MeasuredBySchema>;
+
+export const MeasurementProtocolSchema = z.object({
+  state: PenileStateSchema,
+  lengthReference: LengthReferenceSchema,
+  lengthPath: LengthPathSchema,
+  /** Position, an der der primäre Umfang gemessen wurde (für Statistik-Kompatibilität). */
+  primaryCircumference: CircumferencePositionSchema,
+  measuredBy: MeasuredBySchema,
+  notes: z.string().max(500).optional(),
+});
+export type MeasurementProtocol = z.infer<typeof MeasurementProtocolSchema>;
+
+export const MeasurementsSchema = z.object({
+  /** Länge gemäß Protokoll (Bezug + Pfad). */
+  lengthMm: positive(),
+  circumferenceBaseMm: positive().optional(),
+  circumferenceMidMm: positive().optional(),
+  circumferenceDistalMm: positive().optional(),
+  /** Eichellänge dorsal (Korona bis Spitze). */
+  glansLengthMm: positive().optional(),
+  /** Maximaler Eichelumfang an der Korona. */
+  glansCircumferenceMm: positive().optional(),
+});
+export type Measurements = z.infer<typeof MeasurementsSchema>;
+
+export const GlansShapeSchema = z.enum(['rounded', 'conical', 'bulbous']);
+export type GlansShape = z.infer<typeof GlansShapeSchema>;
+
+export const CircumcisionSchema = z.enum(['circumcised', 'uncircumcised']);
+export type Circumcision = z.infer<typeof CircumcisionSchema>;
+
+export const ShapeSchema = z.object({
+  glansShape: GlansShapeSchema,
+  /** Relative Größe der Eichel, nur wenn keine Eichelmaße angegeben sind (Modellannahme). */
+  glansScale: finite(),
+  /** Querschnitt Breite/Höhe (1 = rund). */
+  crossSectionRatio: finite(),
+  /** Gesamtkrümmung: Winkel zwischen Tangente an Basis und Spitze (Grad). */
+  curvatureDeg: finite(),
+  /** Richtung der Krümmung: 0 = dorsal (oben), 90 = rechts, 180 = ventral (unten), 270 = links. */
+  curvatureDirectionDeg: finite(),
+  circumcision: CircumcisionSchema,
+  /** Vorhaut-Bedeckung der Eichel: 0 = zurückgezogen, 1 = vollständig bedeckt. */
+  foreskinCoverage: finite(),
+  /** Darstellungswinkel (nur Pose, kein Messwert): Elevation gegenüber der Horizontalen in Grad. */
+  elevationDeg: finite(),
+});
+export type Shape = z.infer<typeof ShapeSchema>;
+
+export const BuildSchema = z.enum(['slim', 'average', 'athletic', 'broad']);
+export type Build = z.infer<typeof BuildSchema>;
+
+export const BodyParametersSchema = z.object({
+  heightMm: positive().optional(),
+  weightKg: positive().optional(),
+  build: BuildSchema.optional(),
+  bodyFatPct: finite().optional(),
+  muscleMassKg: finite().optional(),
+  shoulderWidthMm: positive().optional(),
+  hipWidthMm: positive().optional(),
+  legLengthMm: positive().optional(),
+  /** Dicke des suprapubischen Fettpolsters (für Knochen-gedrückte Messung). */
+  pubicFatPadMm: finite().optional(),
+});
+export type BodyParameters = z.infer<typeof BodyParametersSchema>;
+
+export const SkinToneIdSchema = z.enum(['t1', 't2', 't3', 't4', 't5', 't6']);
+export type SkinToneId = z.infer<typeof SkinToneIdSchema>;
+
+export const BodyHairSchema = z.enum(['none', 'light', 'medium', 'dense']);
+export type BodyHair = z.infer<typeof BodyHairSchema>;
+
+export const AppearanceSchema = z.object({
+  skinTone: SkinToneIdSchema,
+  bodyHair: BodyHairSchema,
+});
+export type Appearance = z.infer<typeof AppearanceSchema>;
+
+export const ProvenanceSchema = z.enum(['selfReported', 'synthetic', 'reference']);
+export type Provenance = z.infer<typeof ProvenanceSchema>;
+
+export const ProfileSchema = z.object({
+  id: z.string().min(1),
+  alias: z.string().trim().min(1, 'Alias erforderlich').max(60),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+  measurements: MeasurementsSchema,
+  shape: ShapeSchema,
+  measurementProtocol: MeasurementProtocolSchema,
+  bodyParameters: BodyParametersSchema,
+  appearance: AppearanceSchema,
+  provenance: ProvenanceSchema,
+  favorite: z.boolean(),
+  tags: z.array(z.string().max(30)).max(20),
+});
+export type Profile = z.infer<typeof ProfileSchema>;
+
+/** Bearbeitbarer Teil eines Profils (ohne Metadaten). */
+export type ProfileContent = Pick<
+  Profile,
+  'measurements' | 'shape' | 'measurementProtocol' | 'bodyParameters' | 'appearance' | 'provenance'
+>;

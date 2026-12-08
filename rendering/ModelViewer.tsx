@@ -1,0 +1,248 @@
+'use client';
+/**
+ * Anatomischer Viewer (React Three Fiber).
+ *
+ * - Orthografische Kamera: keine perspektivische Verzerrung, Maßstab = Zoom (CSS-px pro mm).
+ * - Ansichten: Seite, Front, Drauf, frei (Orbit). Kamerawechsel verändert keine Messdaten.
+ * - 1:1-Modus: Zoom = kalibrierte px/mm, Zoomen gesperrt.
+ */
+import { OrbitControls } from '@react-three/drei';
+import { Canvas, useThree } from '@react-three/fiber';
+import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import * as THREE from 'three';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import type { CameraMode } from '@/domain/comparison/comparison';
+import type { ReferenceObject } from '@/domain/comparison/references';
+import type { SkinToneId } from '@/domain/measurement/schema';
+import type { ModelMetrics } from '@/domain/model/metrics';
+import type { LengthUnit } from '@/domain/units';
+import type { ModelMeshes } from './geometry/mesh';
+import { boundingBox } from './geometry/measure';
+import { AnatomicalModel } from './parts/AnatomicalModel';
+import { Dimensions } from './parts/Dimensions';
+import { BasePlane, Lighting, MeasureGrid, ReferenceObject3D, type Bounds } from './parts/Scenery';
+import { skinTone } from './skin';
+
+export interface ViewerModel {
+  key: string;
+  meshes: ModelMeshes;
+  metrics: ModelMetrics;
+  skin: SkinToneId;
+  elevationRad: number;
+  offset?: [number, number, number];
+  tint?: string;
+  opacity?: number;
+  showDimensions?: boolean;
+}
+
+export interface PlacedReference {
+  obj: ReferenceObject;
+  position: [number, number, number];
+}
+
+export interface ModelViewerProps {
+  models: ViewerModel[];
+  view: CameraMode;
+  medical: boolean;
+  showGrid: boolean;
+  showDimensions: boolean;
+  showCenterline: boolean;
+  showBasePlane?: boolean;
+  unit: LengthUnit;
+  /** 1:1-Darstellung mit kalibrierten px/mm (null = Einpassen). */
+  oneToOnePxPerMm?: number | null;
+  references?: PlacedReference[];
+  /** Erhöhen, um die Kamera neu einzupassen. */
+  fitToken?: number;
+  extra?: ReactNode;
+  ariaLabel: string;
+}
+
+const VIEW_DIR: Record<CameraMode, { pos: THREE.Vector3; up: THREE.Vector3 }> = {
+  side: { pos: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0) },
+  front: { pos: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) },
+  top: { pos: new THREE.Vector3(0, 1, 0), up: new THREE.Vector3(0, 0, -1) },
+  free: { pos: new THREE.Vector3(0.75, 0.45, 0.9).normalize(), up: new THREE.Vector3(0, 1, 0) },
+};
+
+function transformedBounds(models: ViewerModel[], refs: PlacedReference[]): Bounds {
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  const v = new THREE.Vector3();
+  const add = (x: number, y: number, z: number) => {
+    min[0] = Math.min(min[0], x);
+    min[1] = Math.min(min[1], y);
+    min[2] = Math.min(min[2], z);
+    max[0] = Math.max(max[0], x);
+    max[1] = Math.max(max[1], y);
+    max[2] = Math.max(max[2], z);
+  };
+  for (const m of models) {
+    const bb = boundingBox(m.meshes.body.positions);
+    const rot = new THREE.Matrix4().makeRotationZ(m.elevationRad);
+    const off = m.offset ?? [0, 0, 0];
+    for (const x of [bb.min[0], bb.max[0]])
+      for (const y of [bb.min[1], bb.max[1]])
+        for (const z of [bb.min[2], bb.max[2]]) {
+          v.set(x, y, z).applyMatrix4(rot);
+          add(v.x + off[0], v.y + off[1], v.z + off[2]);
+        }
+    add(off[0] - m.metrics.hiddenLengthMm, off[1], off[2]);
+  }
+  for (const r of refs) {
+    const d = r.obj.dimensionsMm;
+    const half = Math.max(d[1] ?? d[0]!, d[0]!) / 2;
+    add(r.position[0], r.position[1] - half, r.position[2] - half);
+    add(r.position[0] + d[0]!, r.position[1] + half, r.position[2] + half);
+  }
+  if (!Number.isFinite(min[0])) return { min: [-50, -50, -50], max: [50, 50, 50] };
+  return { min, max };
+}
+
+function CameraRig({ view, bounds, oneToOne, fitToken }: { view: CameraMode; bounds: Bounds; oneToOne: number | null; fitToken: number }) {
+  // Kamera und Controls werden innerhalb der Effekte über `get()` gelesen und dort verändert
+  // (Three.js-Objekte sind veränderlich; React-State bleibt unberührt).
+  const get = useThree((s) => s.get);
+  const width = useThree((s) => s.size.width);
+  const height = useThree((s) => s.size.height);
+  const controls = useThree((s) => s.controls);
+  const userMoved = useRef(false);
+  const prevView = useRef<CameraMode | null>(null);
+  const boundsKey = bounds.min.map((x) => Math.round(x)).join(',') + '|' + bounds.max.map((x) => Math.round(x)).join(',');
+
+  useEffect(() => {
+    const c = get().controls as unknown as OrbitControlsImpl | null;
+    if (!c) return;
+    const onStart = () => {
+      userMoved.current = true;
+    };
+    c.addEventListener('start', onStart);
+    return () => c.removeEventListener('start', onStart);
+  }, [controls, get]);
+
+  useEffect(() => {
+    const viewChanged = prevView.current !== view;
+    prevView.current = view;
+    if (!viewChanged && userMoved.current && !oneToOne) return;
+    userMoved.current = false;
+    const state = get();
+    fitCamera(state.camera as THREE.OrthographicCamera, state.controls as unknown as OrbitControlsImpl | null, view, bounds, width, height, oneToOne);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, boundsKey, width, height, oneToOne, fitToken, controls, get]);
+  return null;
+}
+
+/** Positioniert die orthografische Kamera für eine Ansicht und passt den Zoom ein (oder setzt 1:1). */
+function fitCamera(
+  cam: THREE.OrthographicCamera,
+  controls: OrbitControlsImpl | null,
+  view: CameraMode,
+  bounds: Bounds,
+  width: number,
+  height: number,
+  oneToOne: number | null,
+): void {
+  const center = new THREE.Vector3((bounds.min[0] + bounds.max[0]) / 2, (bounds.min[1] + bounds.max[1]) / 2, (bounds.min[2] + bounds.max[2]) / 2);
+  const dir = VIEW_DIR[view];
+  cam.up.copy(dir.up);
+  cam.position.copy(center).addScaledVector(dir.pos, 2000);
+  cam.near = 1;
+  cam.far = 6000;
+  cam.lookAt(center);
+  // Exakte Einpassung: Ecken der Hüllbox auf die Bildschirmachsen projizieren.
+  const right = new THREE.Vector3().crossVectors(dir.up, dir.pos).normalize();
+  const up = new THREE.Vector3().crossVectors(dir.pos, right).normalize();
+  let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity;
+  const corner = new THREE.Vector3();
+  for (const x of [bounds.min[0], bounds.max[0]])
+    for (const y of [bounds.min[1], bounds.max[1]])
+      for (const z of [bounds.min[2], bounds.max[2]]) {
+        corner.set(x, y, z).sub(center);
+        const r = corner.dot(right);
+        const u = corner.dot(up);
+        minR = Math.min(minR, r);
+        maxR = Math.max(maxR, r);
+        minU = Math.min(minU, u);
+        maxU = Math.max(maxU, u);
+      }
+  const w = 2 * Math.max(Math.abs(minR), Math.abs(maxR));
+  const h = 2 * Math.max(Math.abs(minU), Math.abs(maxU));
+  const fit = Math.min(width / Math.max(w + 90, 1), height / Math.max(h + 90, 1));
+  cam.zoom = oneToOne ?? Math.max(0.2, fit);
+  cam.updateProjectionMatrix();
+  if (controls) {
+    controls.target.copy(center);
+    controls.update();
+  }
+}
+
+class GLErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
+  const { models, view, medical, showGrid, showDimensions, showCenterline, unit, references = [], fitToken = 0, extra, ariaLabel, fallback } = props;
+  const oneToOne = props.oneToOnePxPerMm ?? null;
+  const bounds = useMemo(() => transformedBounds(models, references), [models, references]);
+  const baseRadius = useMemo(
+    () => Math.max(30, ...models.map((m) => Math.max(...m.metrics.crossSections.map((c) => Math.max(c.widthMm, c.heightMm))) * 1.2)),
+    [models],
+  );
+
+  return (
+    <GLErrorBoundary fallback={fallback}>
+      <Canvas
+        orthographic
+        dpr={[1, 2]}
+        gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
+        camera={{ position: [0, 0, 2000], zoom: 2, near: 1, far: 6000 }}
+        aria-label={ariaLabel}
+        role="img"
+        onCreated={({ gl }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.05;
+        }}
+      >
+        <Lighting medical={medical} />
+        {showGrid && <MeasureGrid view={view} bounds={bounds} unit={unit} />}
+        {models.map((m) => (
+          <group key={m.key} position={m.offset ?? [0, 0, 0]}>
+            {props.showBasePlane !== false && (
+              <group rotation={[0, 0, m.elevationRad]}>
+                <BasePlane radius={baseRadius} medical={medical || !!m.tint} skinColor={skinTone(m.skin).body} />
+              </group>
+            )}
+            <group rotation={[0, 0, m.elevationRad]}>
+              <AnatomicalModel meshes={m.meshes} skin={m.skin} medical={medical} {...(m.tint ? { tint: m.tint } : {})} {...(m.opacity !== undefined ? { opacity: m.opacity } : {})} />
+              {showDimensions && m.showDimensions !== false && (
+                <Dimensions meshes={m.meshes} metrics={m.metrics} unit={unit} view={view} showCenterline={showCenterline} />
+              )}
+            </group>
+          </group>
+        ))}
+        {references.map((r) => (
+          <group key={r.obj.id} position={r.position}>
+            <ReferenceObject3D obj={r.obj} unit={unit} />
+          </group>
+        ))}
+        {extra}
+        <OrbitControls
+          makeDefault
+          enableRotate={view === 'free'}
+          enableZoom={!oneToOne}
+          enablePan
+          enableDamping={false}
+          zoomToCursor
+          mouseButtons={{ LEFT: view === 'free' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
+        />
+        <CameraRig view={view} bounds={bounds} oneToOne={oneToOne} fitToken={fitToken} />
+      </Canvas>
+    </GLErrorBoundary>
+  );
+}
