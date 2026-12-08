@@ -1538,3 +1538,149 @@ fieldset.refs {
   min-width: 0;
   text-align: left;
 }
+
+/* ---------------------------------------------------------- Statistics -- */
+.placements {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--space-4);
+}
+.placement {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.reasons {
+  margin: 0;
+  padding-left: 16px;
+}
+.datasets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-3);
+}
+.dataset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface-2);
+}
+.dataset header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dataset details ul {
+  margin: 4px 0;
+  padding-left: 16px;
+}
+.cite a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.sim-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+.sim-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-4);
+}
+figure.chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+figure.chart figcaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chart-title {
+  font-weight: 650;
+  font-size: 13px;
+}
+.chart-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.chart-body {
+  position: relative;
+  width: 100%;
+}
+.chart-body svg {
+  display: block;
+  overflow: visible;
+}
+.chart-body .axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.chart-body .grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.chart-body .tick {
+  fill: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-body .tick.strong {
+  fill: var(--text);
+  font-weight: 600;
+}
+.chart-body .ref-line {
+  stroke: var(--text-faint);
+  stroke-width: 1;
+}
+.chart-body .marker-line {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.chart-body .crosshair {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+.chart-body .highlight-dot {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.chart-tip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-2);
+  font-size: 12px;
+  min-width: 170px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sources ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
