@@ -3,7 +3,8 @@
  * Maßlinien und Messringe. Alle Positionen stammen aus derselben Geometrie wie das Modell,
  * Beschriftungen aus den Modellkennzahlen. Die Darstellung verändert keine Messwerte.
  */
-import { Html, Line } from '@react-three/drei';
+import { Label } from './Label';
+import { Line } from '@react-three/drei';
 import { useMemo } from 'react';
 import type { ModelMetrics } from '@/domain/model/metrics';
 import { formatLength, type LengthUnit } from '@/domain/units';
@@ -27,6 +28,7 @@ export function Dimensions({
   view,
   showCenterline,
   labels = true,
+  compact = false,
 }: {
   meshes: ModelMeshes;
   metrics: ModelMetrics;
@@ -34,6 +36,7 @@ export function Dimensions({
   view: CameraMode;
   showCenterline: boolean;
   labels?: boolean;
+  compact?: boolean;
 }) {
   const tip = meshes.tip;
   const maxR = Math.max(...metrics.crossSections.map((c) => Math.max(c.widthMm, c.heightMm)), metrics.glansCircumferenceMm / Math.PI) / 2;
@@ -83,33 +86,34 @@ export function Dimensions({
       )}
       {labels && (
         <>
-          <Html position={lengthLine.mid} center zIndexRange={[20, 0]}>
+          <Label position={lengthLine.mid}>
             <div className="dim-label" data-testid="dim-length">
               {formatLength(metrics.visibleChordMm, unit)}
               <span>gerade</span>
             </div>
-          </Html>
+          </Label>
           {view !== 'front' &&
+            !compact &&
             rings.map((r) => {
               // Beschriftung unterhalb des Rings (ventral bzw. in der Draufsicht seitlich), damit sie die Länge nicht verdeckt.
               const p = view === 'top' ? r.pts.reduce((a, b) => (b[2] > a[2] ? b : a)) : r.pts.reduce((a, b) => (b[1] < a[1] ? b : a));
               const pos: [number, number, number] = view === 'top' ? [p[0], p[1], p[2] + 10] : [p[0], p[1] - 10, p[2]];
               return (
-                <Html key={r.position} position={pos} center zIndexRange={[20, 0]}>
+                <Label key={r.position} position={pos}>
                   <div className="dim-label ring" style={{ borderColor: RING_COLORS[r.position] }}>
                     {formatLength(metrics.crossSections.find((c) => c.position === r.position)!.circumferenceMm, unit)}
                     <span>Umfang {RING_LABEL[r.position]}</span>
                   </div>
-                </Html>
+                </Label>
               );
             })}
           {hidden > 0 && (
-            <Html position={[-hidden / 2, -8, 0]} center zIndexRange={[20, 0]}>
+            <Label position={[-hidden / 2, -8, 0]}>
               <div className="dim-label hidden-part">
                 {formatLength(hidden, unit)}
                 <span>Fettpolster</span>
               </div>
-            </Html>
+            </Label>
           )}
         </>
       )}

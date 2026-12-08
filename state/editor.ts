@@ -32,6 +32,8 @@ export interface EditorState {
   redo: () => void;
   reset: () => void;
   newDraft: () => void;
+  /** Neuer, ungespeicherter Entwurf mit vorgegebenem Inhalt (z. B. Referenzvorlage). */
+  startDraft: (content: ProfileContent, alias: string) => void;
   load: (p: Profile) => void;
   markSaved: (p: Profile) => void;
   setAlias: (alias: string) => void;
@@ -93,6 +95,16 @@ export const useEditor = create<EditorState>()(
             profileId: null,
             alias: 'Neues Modell',
             content: defaultContent(),
+            savedSnapshot: null,
+            past: [],
+            future: [],
+            lastKey: null,
+          }),
+        startDraft: (content, alias) =>
+          set({
+            profileId: null,
+            alias,
+            content: structuredClone(content),
             savedSnapshot: null,
             past: [],
             future: [],

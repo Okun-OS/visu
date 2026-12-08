@@ -20,6 +20,7 @@ import type { ModelMeshes } from './geometry/mesh';
 import { boundingBox } from './geometry/measure';
 import { AnatomicalModel } from './parts/AnatomicalModel';
 import { Dimensions } from './parts/Dimensions';
+import { LabelLayerContext } from './parts/Label';
 import { BasePlane, Lighting, MeasureGrid, ReferenceObject3D, type Bounds } from './parts/Scenery';
 import { skinTone } from './skin';
 
@@ -33,6 +34,8 @@ export interface ViewerModel {
   tint?: string;
   opacity?: number;
   showDimensions?: boolean;
+  /** Nur Längenbeschriftung (z. B. im Vergleich, um Überlappungen zu vermeiden). */
+  compactLabels?: boolean;
 }
 
 export interface PlacedReference {
@@ -55,6 +58,8 @@ export interface ModelViewerProps {
   /** Erhöhen, um die Kamera neu einzupassen. */
   fitToken?: number;
   extra?: ReactNode;
+  /** Zusätzliche Hüllbox (z. B. Avatar) für Einpassung und Raster. */
+  extraBounds?: Bounds;
   ariaLabel: string;
 }
 
@@ -65,7 +70,7 @@ const VIEW_DIR: Record<CameraMode, { pos: THREE.Vector3; up: THREE.Vector3 }> = 
   free: { pos: new THREE.Vector3(0.75, 0.45, 0.9).normalize(), up: new THREE.Vector3(0, 1, 0) },
 };
 
-function transformedBounds(models: ViewerModel[], refs: PlacedReference[]): Bounds {
+function transformedBounds(models: ViewerModel[], refs: PlacedReference[], extra?: Bounds): Bounds {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   const v = new THREE.Vector3();
@@ -94,6 +99,10 @@ function transformedBounds(models: ViewerModel[], refs: PlacedReference[]): Boun
     const half = Math.max(d[1] ?? d[0]!, d[0]!) / 2;
     add(r.position[0], r.position[1] - half, r.position[2] - half);
     add(r.position[0] + d[0]!, r.position[1] + half, r.position[2] + half);
+  }
+  if (extra) {
+    add(...extra.min);
+    add(...extra.max);
   }
   if (!Number.isFinite(min[0])) return { min: [-50, -50, -50], max: [50, 50, 50] };
   return { min, max };
@@ -189,14 +198,18 @@ class GLErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNo
 export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
   const { models, view, medical, showGrid, showDimensions, showCenterline, unit, references = [], fitToken = 0, extra, ariaLabel, fallback } = props;
   const oneToOne = props.oneToOnePxPerMm ?? null;
-  const bounds = useMemo(() => transformedBounds(models, references), [models, references]);
+  const extraBounds = props.extraBounds;
+  const bounds = useMemo(() => transformedBounds(models, references, extraBounds), [models, references, extraBounds]);
   const baseRadius = useMemo(
     () => Math.max(30, ...models.map((m) => Math.max(...m.metrics.crossSections.map((c) => Math.max(c.widthMm, c.heightMm))) * 1.2)),
     [models],
   );
 
+  const labelLayer = useRef<HTMLDivElement>(null);
+
   return (
     <GLErrorBoundary fallback={fallback}>
+      <div ref={labelLayer} className="label-layer" />
       <Canvas
         orthographic
         dpr={[1, 2]}
@@ -204,11 +217,13 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
         camera={{ position: [0, 0, 2000], zoom: 2, near: 1, far: 6000 }}
         aria-label={ariaLabel}
         role="img"
+        style={{ position: 'absolute', inset: 0 }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
         }}
       >
+        <LabelLayerContext.Provider value={labelLayer}>
         <Lighting medical={medical} />
         {showGrid && <MeasureGrid view={view} bounds={bounds} unit={unit} />}
         {models.map((m) => (
@@ -221,7 +236,7 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
             <group rotation={[0, 0, m.elevationRad]}>
               <AnatomicalModel meshes={m.meshes} skin={m.skin} medical={medical} {...(m.tint ? { tint: m.tint } : {})} {...(m.opacity !== undefined ? { opacity: m.opacity } : {})} />
               {showDimensions && m.showDimensions !== false && (
-                <Dimensions meshes={m.meshes} metrics={m.metrics} unit={unit} view={view} showCenterline={showCenterline} />
+                <Dimensions meshes={m.meshes} metrics={m.metrics} unit={unit} view={view} showCenterline={showCenterline} compact={!!m.compactLabels} />
               )}
             </group>
           </group>
@@ -242,6 +257,7 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
           mouseButtons={{ LEFT: view === 'free' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
         />
         <CameraRig view={view} bounds={bounds} oneToOne={oneToOne} fitToken={fitToken} />
+        </LabelLayerContext.Provider>
       </Canvas>
     </GLErrorBoundary>
   );

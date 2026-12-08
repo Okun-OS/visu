@@ -34,10 +34,12 @@ export interface ViewerPanelProps {
   overlay?: ReactNode;
   showBasePlane?: boolean;
   height?: string;
+  extra?: ModelViewerProps['extra'];
+  extraBounds?: ModelViewerProps['extraBounds'];
 }
 
 /** Viewer mit Werkzeugleiste (Ansicht, Darstellung, Raster, Maße, Einpassen, 1:1) und WebGL-Fallback. */
-export function ViewerPanel({ models, references, view, onViewChange, fallback, ariaLabel, toolbarExtra, overlay, showBasePlane, height }: ViewerPanelProps) {
+export function ViewerPanel({ models, references, view, onViewChange, fallback, ariaLabel, toolbarExtra, overlay, showBasePlane, height, extra, extraBounds }: ViewerPanelProps) {
   const settings = useSettings();
   const unit = lengthUnitFor(settings.unitSystem);
   const [fitToken, setFitToken] = useState(0);
@@ -125,6 +127,8 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
             oneToOnePxPerMm={pxPerMm}
             fitToken={fitToken}
             ariaLabel={ariaLabel}
+            {...(extra ? { extra } : {})}
+            {...(extraBounds ? { extraBounds } : {})}
             fallback={<div className="viewer-fallback">{fallback}</div>}
           />
         ) : null}

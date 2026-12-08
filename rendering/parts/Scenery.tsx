@@ -1,5 +1,6 @@
 'use client';
-import { Environment, Html, Lightformer, Line } from '@react-three/drei';
+import { Label } from './Label';
+import { Environment, Lightformer, Line } from '@react-three/drei';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import type { CameraMode } from '@/domain/comparison/comparison';
@@ -35,8 +36,10 @@ export function Lighting({ medical }: { medical: boolean }) {
 export function MeasureGrid({ view, bounds, unit }: { view: CameraMode; bounds: Bounds; unit: LengthUnit }) {
   const { minor, major, labels } = useMemo(() => {
     const pad = 40;
-    const step = unit === 'in' ? 25.4 / 4 : 10;
-    const majorEvery = unit === 'in' ? 4 : 5;
+    // Rasterweite passend zur Szenengröße (Körperansicht vs. Modellansicht)
+    const span = Math.max(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]);
+    const step = unit === 'in' ? (span > 600 ? 25.4 * 2 : 25.4 / 4) : span > 1200 ? 50 : span > 500 ? 20 : 10;
+    const majorEvery = unit === 'in' ? (span > 600 ? 6 : 4) : span > 1200 ? 4 : 5;
     // Ebene: Achsen (u,v) und feste Koordinate w
     const axes: { u: 0 | 1 | 2; v: 0 | 1 | 2; w: 0 | 1 | 2; wVal: number } =
       view === 'front'
@@ -71,6 +74,7 @@ export function MeasureGrid({ view, bounds, unit }: { view: CameraMode; bounds: 
         p[axes.v] = vMin + 4;
         p[axes.w] = axes.wVal;
         lbl.push({ pos: p, text: formatLength(u, unit === 'in' ? 'in' : 'cm', { decimals: 0 }) });
+        if (lbl.length > 30) break;
       }
     }
     for (let v = vMin; v <= vMax + 1e-6; v += step) {
@@ -95,9 +99,9 @@ export function MeasureGrid({ view, bounds, unit }: { view: CameraMode; bounds: 
         <lineBasicMaterial color="#9aa5b8" transparent opacity={0.32} depthWrite={false} />
       </lineSegments>
       {labels.map((l) => (
-        <Html key={l.text + l.pos.join(',')} position={l.pos} center zIndexRange={[10, 0]}>
+        <Label key={l.text + l.pos.join(',')} position={l.pos}>
           <div className="grid-label">{l.text}</div>
-        </Html>
+        </Label>
       ))}
     </group>
   );
@@ -177,12 +181,12 @@ export function ReferenceObject3D({ obj, unit }: { obj: ReferenceObject; unit: L
           <meshStandardMaterial color={obj.color} roughness={0.5} />
         </mesh>
       )}
-      <Html position={[Math.max(d[0]!, 10) / 2, -(Math.max(d[1] ?? d[0]!, d[0]!) / 2) - 8, 0]} center zIndexRange={[20, 0]}>
+      <Label position={[Math.max(d[0]!, 10) / 2, -((obj.kind === 'box' || obj.kind === 'ruler' ? d[1]! : d[0]!) / 2) - 9, 0]}>
         <div className="dim-label ref">
           {obj.label}
           <span>{label}</span>
         </div>
-      </Html>
+      </Label>
     </group>
   );
 }
