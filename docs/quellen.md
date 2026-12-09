@@ -64,6 +64,32 @@ ebenda, rechte Hand, Messschieber). Verwendung: Veranschaulichung
 „Wie viele Handbreiten?“ im Studio und im Vergleich – eine greifende Hand bedeckt näherungsweise eine Handbreite.
 Limitationen: Militärpersonal der USA (gesund, jung, ausgewählt), nicht repräsentativ für die Allgemeinbevölkerung.
 
+### ANSUR II – Körpermaße der Männer (Prüfstatus: Rohdaten selbst ausgewertet)
+
+Gleiche Quelle und Datei wie oben (`ANSUR_II_MALE_Public.csv`, SHA-256 siehe oben), Auswertung am 2026-12-09.
+Verwendung: Referenzverteilungen in der Statistik (`domain/statistics/anthropometry.ts`) – **empirische** Perzentile
+P0–P100 (lineare Interpolation zwischen Rangwerten) und Histogramme, keine Normalverteilungsannahme.
+
+| Messgröße (Spalte) | Mittelwert | SD | P5 | P50 | P95 | Bereich |
+|---|---|---|---|---|---|---|
+| Körpergröße (`stature`), mm | 1 756,2 | 68,6 | 1 648 | 1 755 | 1 870 | 1 491–1 993 |
+| Innenbeinlänge/Schritthöhe (`crotchheight`), mm | 845,9 | 46,5 | 771 | 845 | 925 | 702–1 031 |
+| Hüfthöhe (`trochanterionheight`), mm | 900,9 | 49,2 | 824 | 899 | 985 | 731–1 095 |
+| Fußlänge (`footlength`), mm | 271,2 | 13,1 | 250 | 271 | 293 | 216–323 |
+| Gewicht (`weightkg`, in 0,1 kg erfasst), kg | 85,5 | 14,2 | 64,4 | 84,6 | 110,7 | 39,3–144,2 |
+
+Abgeleitet für Darstellungen (keine Messung): mittleres Verhältnis Fußlänge/Körpergröße 0,154 (Fußlänge der
+synthetischen Beispielpersonen), Hüfthöhe/Körpergröße 0,513 (passt zur Höhe der Hüftschleife des MakeHuman-Modells,
+0,514 bei 178 cm). Population: 4 082 Männer der US-Armee, 17–58 Jahre, Erhebung 2010–2012 – nicht repräsentativ für
+die Allgemeinbevölkerung anderer Länder.
+
+### Schuhgröße ↔ Fußlänge (Näherung, keine Datenquelle)
+
+Schuhgrößen bezeichnen die Leistenlänge. Umrechnung in `domain/body/feet.ts`: EU (Pariser Stich 2/3 cm) Größe =
+1,5 × Leistenlänge in cm; UK Herren: Leistenlänge in Zoll = (Größe + 25)/3; US Herren = UK + 1; Fußlänge = Leistenlänge
+− 15 mm (pauschale Zehenfreiheit, Annahme). Hersteller weichen ab; die Oberfläche kennzeichnet umgerechnete Werte als
+Näherung. Gemessene Fußlänge hat Vorrang.
+
 ### Beispielpersonen (synthetisch)
 
 Zehn konstruierte Personen in der Bibliothek (`domain/measurement/examples.ts`): Körpergrößen 160/170/180/190/200 cm
