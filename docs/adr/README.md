@@ -20,3 +20,4 @@ Format: Kontext → Entscheidung → Konsequenzen. Status: *akzeptiert*, *ersetz
 | [0014](0014-oberflaechendetail-eigene-erzeugung.md) | Oberflächendetail aus eigener Erzeugung: Venen als Geometrie, Vorhautwulst, Hodensack (Variante B) | akzeptiert |
 | [0015](0015-hauttexturen-koerper.md) | Hauttexturen für den Körper (MakeHuman-Community, CC0) | akzeptiert |
 | [0016](0016-vergleichsarten-und-groessenverhaeltnis.md) | Vergleichsarten, Größenverhältnis „reicht bis“, Handbreiten, Beispielpersonen | akzeptiert |
+| [0017](0017-wettbewerbsformate.md) | Wettbewerbsformate (K.-o.-Duelle, Schätz-Duell mit Verpflichtung), Ziele, Größenklassen, Teams, Aufstellung | akzeptiert |

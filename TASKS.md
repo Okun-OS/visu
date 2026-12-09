@@ -37,6 +37,9 @@ Legende: ✅ erledigt und getestet · 🟡 teilweise · ⏳ offen · ⛔ bewusst
 - ✅ Einwilligung, Pseudonyme, Kennzeichnung „unverifiziert“/„synthetisch“
 - ✅ Dateiaustausch: Einladungspaket, Teilnahme-Datei (genau ein Wert, keine Profildaten)
 - ✅ Synthetische Testteilnehmende
+- ✅ Formate (ADR-0017): Ziel wählbar, Kriterium Körpergröße, K.-o.-Duelle (Setzung, Freilose, Gleichstand),
+  Schätz-Duell mit SHA-256-Verpflichtung und Auflösungs-Datei, „am nächsten am Durchschnitt“ (nur passende Datensätze),
+  Größenklassen, Team-Wertung, 3D-Aufstellung
 
 ## Querschnitt ✅
 - ✅ PWA: Manifest, generierter Service Worker, Offline-Test

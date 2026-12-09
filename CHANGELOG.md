@@ -20,6 +20,23 @@
 - Handbreiten nur noch als Ringe (ohne Füllung); Ratemodus mit echter Haut statt dunkler Silhouetten
 - Am ganzen Körper gilt immer die echte Pose (schlaff hängend)
 
+### Wettbewerbe (hinzugefügt)
+- Format wählbar – Rangliste, K.-o.-Duelle (Turnierbaum mit Setzung nach Wert oder per Seed, Freilose,
+  Gleichstand nach Gleichstandsregel), Schätz-Duell (verdeckter Zielwert, kleinster Abstand gewinnt)
+- Ziel als eigene Auswahl („größter Wert“/„kleinster Wert“); neues Kriterium Körpergröße (aus Profil oder eingegeben)
+- „Am nächsten am Durchschnitt“ mit Quelle (Veale et al. 2015 u. a.); nur Datensätze mit passendem Messprotokoll wählbar;
+  bei Eingabe wird der Messwert eingegeben und nur die Abweichung übermittelt
+- Schätz-Duell: Einladung enthält nur einen gesalzenen SHA-256-Fingerabdruck; nach dem Ende Auflösungs-Datei mit Prüfung
+- Größenklassen nach Körpergröße (Standard < 170, 170–< 185, ≥ 185 cm; editierbar) mit Rangliste je Klasse
+- Team-Wertung (Mittelwert, n, Mindestgröße; Team-Namen ohne Beachtung der Groß-/Kleinschreibung)
+- Körpergröße und Team als optionale, einzeln freigegebene Zusatzangaben (nur wenn der Wettbewerb sie nutzt)
+- 3D-Aufstellung der ersten 12 nach Rang (Länge/Umfang), beschriftet „nicht eingereichte Maße sind Standardwerte“
+- ADR-0017, Tests für Turnierbaum (2/3/5/8 Einträge, Freilose, Gleichstand, Determinismus), Klassen, Teams,
+  Verpflichtung (inkl. manipulierter Auflösung), Körpergröße und Abwärtskompatibilität
+
+### Wettbewerbe (geändert)
+- Austauschdateien mit neuen Feldern tragen `formatVersion: 2`; Dateien ohne neue Felder bleiben Version 1
+
 ## 0.7.0 – 2026-12-09 (Hauttexturen, neue Vergleichsarten, Beispielpersonen)
 
 ### Hinzugefügt

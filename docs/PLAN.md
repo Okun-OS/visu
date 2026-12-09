@@ -124,8 +124,10 @@ Comparison { id, name, profileIds, cameraMode, displayMode, layout, referenceObj
 Calibration { id, pixelsPerMm, method, deviceContext{dpr, screenW, screenH, viewportScale}, timestamp }
 ReferenceDataset { id, sourceUrl, citation, population, sampleSize, protocol, distribution, limitations, license, version, verification }
 Competition { id, ownerId, title, metric, direction, unit, protocol, visibility, participantLimit,
-              startAt, endAt, tiePolicy, status, inviteCodes[] }
-Entry { id, competitionId, pseudonym, consentAt, submittedValue, provenance, submittedAt, withdrawnAt?, inviteCode? }
+              startAt, endAt, tiePolicy, status, inviteCodes[],
+              format?, knockout?, guess?, heightClasses?, teams? }   // optional seit ADR-0017
+Entry { id, competitionId, pseudonym, consentAt, submittedValue, provenance, submittedAt, withdrawnAt?, inviteCode?,
+        bodyHeightMm?, team? }                                     // nur bei Bedarf und mit Freigabe (ADR-0017)
 HistoryEvent { id, kind, refId, at }   // Verlauf (Profile geöffnet/verglichen)
 ```
 

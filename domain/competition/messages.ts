@@ -5,7 +5,7 @@
  */
 import type { Locale } from '../i18n/locale';
 import type { CircumferencePosition } from '../measurement/schema';
-import type { CompetitionPhase } from './competition';
+import type { CompetitionFormat, CompetitionPhase } from './competition';
 
 const de = {
   phase: { draft: 'Entwurf', scheduled: 'geplant', open: 'offen', closed: 'beendet', archived: 'archiviert' } as Record<CompetitionPhase, string>,
@@ -16,7 +16,9 @@ const de = {
     volume: 'Geschätztes Volumen (Modell)',
     heightRatio: 'Verhältnis zur Körpergröße',
     referenceDeviation: (dataset: string) => `Abweichung vom Referenzmittelwert (${dataset})`,
+    bodyHeight: 'Körpergröße',
   },
+  format: { ranking: 'Rangliste', knockout: 'K.-o.-Duelle', guess: 'Schätz-Duell' } as Record<CompetitionFormat, string>,
   // --- Konfiguration ---
   field: {
     title: 'Titel',
@@ -31,6 +33,15 @@ const de = {
   endBeforeStart: 'Das Ende muss nach dem Start liegen.',
   unknownDataset: 'Unbekannter Referenzdatensatz.',
   deviationNeedsAsc: 'Bei „geringste Abweichung“ muss aufsteigend sortiert werden.',
+  datasetIncompatible: (details: string) => `Der Referenzdatensatz passt nicht zum Messprotokoll: ${details}`,
+  teamMinSizeRange: (min: number, max: number) => `Mindestgröße eines Teams: ganze Zahl von ${min} bis ${max}.`,
+  seedRange: (min: number, max: number) => `Seed: ganze Zahl von ${min} bis ${max}.`,
+  classBoundariesCount: (min: number, max: number) => `Größenklassen: ${min} bis ${max} Grenzen angeben.`,
+  classBoundariesRange: (minCm: number, maxCm: number) => `Größenklassen: Grenzen zwischen ${minCm} und ${maxCm} cm angeben.`,
+  classBoundariesOrder: 'Größenklassen: Die Grenzen müssen streng aufsteigend sein.',
+  knockoutNoGroups: 'K.-o.-Duelle lassen sich nicht mit Größenklassen oder Team-Wertung kombinieren.',
+  guessTargetMissing: 'Schätz-Duell: Zielwert fehlt.',
+  guessNoDeviation: 'Schätz-Duell: „Am nächsten am Durchschnitt“ ist als Kriterium nicht möglich.',
   // --- Teilnahme ---
   notOpen: (phase: string) => `Der Wettbewerb ist nicht offen (Status: ${phase}).`,
   consentRequired: 'Ohne ausdrückliche Einwilligung ist keine Teilnahme möglich.',
@@ -43,10 +54,22 @@ const de = {
   deviationNegative: 'Die Abweichung kann nicht negativ sein.',
   protocolMismatch: (details: string) => `Messprotokoll passt nicht: ${details}`,
   protocolNote: (details: string) => `Protokollhinweis: ${details}`,
+  bodyHeightRange: (minCm: number, maxCm: number) => `Körpergröße außerhalb des zulässigen Bereichs (${minCm}–${maxCm} cm).`,
+  extra: { bodyHeight: 'Körpergröße', team: 'Team' },
+  extraNotNeeded: (label: string) => `${label} wird in diesem Wettbewerb nicht benötigt und wird deshalb nicht übernommen – bitte entfernen.`,
+  extraConsentRequired: (label: string) => `${label}: Ohne ausdrückliche Freigabe wird diese Angabe nicht übermittelt.`,
+  teamInvalid: 'Team: 1–40 Zeichen.',
   // --- Dateiaustausch ---
   invalidEntryFile: 'Die Datei ist keine gültige Teilnahme-Datei.',
   otherCompetition: 'Die Teilnahme gehört zu einem anderen Wettbewerb.',
   alreadyImported: 'Diese Teilnahme wurde bereits importiert.',
+  // --- Auflösung des Schätz-Duells ---
+  invalidResultFile: 'Die Datei ist keine gültige Auflösungs-Datei.',
+  resultOtherCompetition: 'Die Auflösung gehört zu einem anderen Wettbewerb.',
+  notGuess: 'Dieser Wettbewerb ist kein Schätz-Duell.',
+  resultNotClosed: 'Die Auflösung ist erst nach dem Ende des Wettbewerbs möglich.',
+  commitmentMismatch: 'Der Fingerabdruck der Auflösung weicht von dem der Einladung ab.',
+  revealTampered: 'Zielwert oder Salz passen nicht zum Fingerabdruck – die Auflösung wurde verändert.',
 };
 
 export type CompetitionMessages = typeof de;
@@ -60,7 +83,9 @@ const en: CompetitionMessages = {
     volume: 'Estimated volume (model)',
     heightRatio: 'Ratio to body height',
     referenceDeviation: (dataset) => `Deviation from the reference mean (${dataset})`,
+    bodyHeight: 'Body height',
   },
+  format: { ranking: 'Ranking', knockout: 'Knockout duels', guess: 'Guessing duel' },
   field: {
     title: 'Title',
     description: 'Description',
@@ -74,6 +99,15 @@ const en: CompetitionMessages = {
   endBeforeStart: 'The end must be after the start.',
   unknownDataset: 'Unknown reference dataset.',
   deviationNeedsAsc: 'With “smallest deviation”, sorting must be ascending.',
+  datasetIncompatible: (details) => `The reference dataset does not match the measurement protocol: ${details}`,
+  teamMinSizeRange: (min, max) => `Minimum team size: whole number from ${min} to ${max}.`,
+  seedRange: (min, max) => `Seed: whole number from ${min} to ${max}.`,
+  classBoundariesCount: (min, max) => `Height classes: enter ${min} to ${max} boundaries.`,
+  classBoundariesRange: (minCm, maxCm) => `Height classes: boundaries must be between ${minCm} and ${maxCm} cm.`,
+  classBoundariesOrder: 'Height classes: boundaries must be strictly ascending.',
+  knockoutNoGroups: 'Knockout duels cannot be combined with height classes or team scoring.',
+  guessTargetMissing: 'Guessing duel: target value missing.',
+  guessNoDeviation: 'Guessing duel: “closest to the average” is not possible as a criterion.',
   notOpen: (phase) => `The competition is not open (status: ${phase}).`,
   consentRequired: 'Participation is not possible without explicit consent.',
   pseudonymRequired: 'Pseudonym (1–40 characters) required.',
@@ -85,9 +119,20 @@ const en: CompetitionMessages = {
   deviationNegative: 'The deviation cannot be negative.',
   protocolMismatch: (details) => `Measurement protocol does not match: ${details}`,
   protocolNote: (details) => `Protocol note: ${details}`,
+  bodyHeightRange: (minCm, maxCm) => `Body height outside the permitted range (${minCm}–${maxCm} cm).`,
+  extra: { bodyHeight: 'Body height', team: 'Team' },
+  extraNotNeeded: (label) => `${label} is not needed in this competition and is therefore not accepted – please remove it.`,
+  extraConsentRequired: (label) => `${label}: this information is not shared without explicit release.`,
+  teamInvalid: 'Team: 1–40 characters.',
   invalidEntryFile: 'The file is not a valid entry file.',
   otherCompetition: 'This entry belongs to a different competition.',
   alreadyImported: 'This entry has already been imported.',
+  invalidResultFile: 'The file is not a valid result file.',
+  resultOtherCompetition: 'This result belongs to a different competition.',
+  notGuess: 'This competition is not a guessing duel.',
+  resultNotClosed: 'The result can only be revealed after the competition has ended.',
+  commitmentMismatch: 'The fingerprint of the result differs from the one in the invitation.',
+  revealTampered: 'Target value or salt do not match the fingerprint – the result has been altered.',
 };
 
 const fr: CompetitionMessages = {
@@ -99,7 +144,9 @@ const fr: CompetitionMessages = {
     volume: 'Volume estimé (modèle)',
     heightRatio: 'Rapport à la taille',
     referenceDeviation: (dataset) => `Écart par rapport à la moyenne de référence (${dataset})`,
+    bodyHeight: 'Taille',
   },
+  format: { ranking: 'Classement', knockout: 'Duels à élimination directe', guess: 'Duel d’estimation' },
   field: {
     title: 'Titre',
     description: 'Description',
@@ -113,6 +160,15 @@ const fr: CompetitionMessages = {
   endBeforeStart: 'La fin doit être postérieure au début.',
   unknownDataset: 'Jeu de données de référence inconnu.',
   deviationNeedsAsc: 'Avec « plus petit écart », le tri doit être croissant.',
+  datasetIncompatible: (details) => `Le jeu de données de référence ne correspond pas au protocole de mesure : ${details}`,
+  teamMinSizeRange: (min, max) => `Taille minimale d’une équipe : nombre entier de ${min} à ${max}.`,
+  seedRange: (min, max) => `Graine : nombre entier de ${min} à ${max}.`,
+  classBoundariesCount: (min, max) => `Catégories de taille : indiquer de ${min} à ${max} limites.`,
+  classBoundariesRange: (minCm, maxCm) => `Catégories de taille : les limites doivent être comprises entre ${minCm} et ${maxCm} cm.`,
+  classBoundariesOrder: 'Catégories de taille : les limites doivent être strictement croissantes.',
+  knockoutNoGroups: 'Les duels à élimination directe ne peuvent pas être combinés avec des catégories de taille ou un classement par équipes.',
+  guessTargetMissing: 'Duel d’estimation : valeur cible manquante.',
+  guessNoDeviation: 'Duel d’estimation : « le plus proche de la moyenne » n’est pas possible comme critère.',
   notOpen: (phase) => `La compétition n’est pas ouverte (statut : ${phase}).`,
   consentRequired: 'La participation n’est pas possible sans consentement explicite.',
   pseudonymRequired: 'Pseudonyme (1 à 40 caractères) requis.',
@@ -124,9 +180,20 @@ const fr: CompetitionMessages = {
   deviationNegative: 'L’écart ne peut pas être négatif.',
   protocolMismatch: (details) => `Le protocole de mesure ne correspond pas : ${details}`,
   protocolNote: (details) => `Remarque sur le protocole : ${details}`,
+  bodyHeightRange: (minCm, maxCm) => `Taille en dehors de la plage autorisée (${minCm}–${maxCm} cm).`,
+  extra: { bodyHeight: 'Taille', team: 'Équipe' },
+  extraNotNeeded: (label) => `${label} : information non requise dans cette compétition, elle n’est donc pas acceptée – veuillez la retirer.`,
+  extraConsentRequired: (label) => `${label} : cette information n’est pas transmise sans autorisation explicite.`,
+  teamInvalid: 'Équipe : 1 à 40 caractères.',
   invalidEntryFile: 'Le fichier n’est pas un fichier de participation valide.',
   otherCompetition: 'Cette participation appartient à une autre compétition.',
   alreadyImported: 'Cette participation a déjà été importée.',
+  invalidResultFile: 'Le fichier n’est pas un fichier de résultat valide.',
+  resultOtherCompetition: 'Ce résultat appartient à une autre compétition.',
+  notGuess: 'Cette compétition n’est pas un duel d’estimation.',
+  resultNotClosed: 'Le résultat ne peut être dévoilé qu’après la fin de la compétition.',
+  commitmentMismatch: 'L’empreinte du résultat diffère de celle de l’invitation.',
+  revealTampered: 'La valeur cible ou le sel ne correspondent pas à l’empreinte – le résultat a été modifié.',
 };
 
 export const COMPETITION_MESSAGES: Record<Locale, CompetitionMessages> = { de, en, fr };

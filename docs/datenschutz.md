@@ -21,7 +21,7 @@ Stand: 2026-12-08 · gilt für den lokalen MVP (Phasen 1–5)
 | Profile | IndexedDB `visu` → `profiles` | Alias, Messwerte, Protokoll, Körper- und Darstellungsparameter |
 | Vergleiche | IndexedDB → `comparisons` | Profil-IDs, Ansicht, Referenzobjekte |
 | Kalibrierungen | IndexedDB → `calibrations` | px/mm, Pixelverhältnis, Bildschirmgröße |
-| Wettbewerbe, Einträge | IndexedDB → `competitions`, `entries` | Regeln, Pseudonym, **ein** freigegebener Wert, Einwilligungszeitpunkt |
+| Wettbewerbe, Einträge | IndexedDB → `competitions`, `entries` | Regeln, Pseudonym, **ein** freigegebener Wert, Einwilligungszeitpunkt; nur falls benötigt und ausdrücklich freigegeben: Körpergröße (Größenklassen), Team-Name; beim Schätz-Duell lokal Zielwert + Salz der veranstaltenden Person |
 | Verlauf | IndexedDB → `history` | max. 200 Ereignisse (geöffnet/gespeichert) |
 | Lokale Besitzer-ID | IndexedDB → `meta` | zufällige ID für eigene Wettbewerbe |
 | Einstellungen | localStorage `visu-settings` | Einheiten, Farbschema, Altersbestätigung (Zeitpunkt) |
@@ -34,7 +34,11 @@ Stand: 2026-12-08 · gilt für den lokalen MVP (Phasen 1–5)
 Wettbewerbseinträge sind in einer eigenen Tabelle gespeichert und enthalten **keine** Profil-ID. Bei der Teilnahme
 wird genau ein Wert angezeigt und erst nach ausdrücklicher Einwilligung übernommen. Teilnahme-Dateien enthalten nur
 Wettbewerbs-ID, Pseudonym, Wert, Protokoll, Herkunft und Zeitstempel (Test: `tests/unit/competition.test.ts`).
-Einladungspakete enthalten weder die Besitzer-ID noch andere Einladungscodes.
+Körpergröße bzw. Team-Name stehen nur darin, wenn der Wettbewerb Größenklassen bzw. Team-Wertung nutzt und die Angabe
+einzeln freigegeben wurde; andernfalls wird der Eintrag mit Meldung abgelehnt (ADR-0017).
+Einladungspakete enthalten weder die Besitzer-ID noch andere Einladungscodes. Beim Schätz-Duell enthalten sie nur einen
+gesalzenen SHA-256-Fingerabdruck des Zielwerts; die Auflösungs-Datei nach dem Ende enthält Zielwert und Salz, aber keine
+Teilnahmen.
 
 ## Löschung und Aufbewahrung
 
