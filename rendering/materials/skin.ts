@@ -6,7 +6,8 @@
  * - Mikrostruktur (Poren/Feinrelief) als Bump-Shading,
  * - Modus „genital“: Venen, ventrale Raphe, glänzendere Eichel (über Vertex-Attribute),
  * - Modus „scrotum“: Fältelung (Rugae) und Raphe,
- * - Modus „body“: Areola, kurzes Kopfhaar (optional), Körperbehaarung als feine Schattierung.
+ * - Modus „body“: Areola, kurzes Kopfhaar (optional), Körperbehaarung als feine Schattierung;
+ *   optional mit Hauttextur (MakeHuman-Community, CC0, ADR-0015): Farbe/Relief aus der Textur, Hautton per Farbfaktor.
  *
  * Wichtig: Alle Effekte verändern nur die Schattierung (Normalen/Farbe), **nie die Geometrie**.
  * Maße bleiben dadurch unverändert (Briefing: „Geometrie und Maße dürfen nicht durch Material verändert werden“).
@@ -29,6 +30,8 @@ export interface SkinOptions {
   opacity?: number;
   /** Weicher Körperausschnitt (Objektkoordinaten, mm): außerhalb ausgeblendet, am Rand weich verlaufend. */
   crop?: { min: [number, number, number]; max: [number, number, number]; fade: number };
+  /** Nur Modus „body“: Hauttextur (UV des Körpernetzes) mit Farbfaktor (linear) für den gewählten Hautton. */
+  textures?: { map: THREE.Texture; normalMap: THREE.Texture | null; tint: [number, number, number] };
 }
 
 const ANCHOR_DIRECT = 'vec3 irradiance = dotNL * directLight.color;';
@@ -91,8 +94,9 @@ vec3 skPerturb( vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDirection )
 export function createSkinMaterial(o: SkinOptions): THREE.MeshPhysicalMaterial {
   const base = new THREE.Color(o.color);
   const accent = new THREE.Color(o.accent ?? o.color);
+  const tex = o.mode === 'body' ? o.textures : undefined;
   const mat = new THREE.MeshPhysicalMaterial({
-    color: o.mode === 'genital' ? '#ffffff' : base,
+    color: o.mode === 'genital' ? '#ffffff' : tex ? new THREE.Color().setRGB(...tex.tint, THREE.LinearSRGBColorSpace) : base,
     vertexColors: o.mode === 'genital',
     roughness: o.mode === 'scrotum' ? 0.62 : 0.5,
     metalness: 0,
@@ -106,6 +110,13 @@ export function createSkinMaterial(o: SkinOptions): THREE.MeshPhysicalMaterial {
     depthWrite: (o.opacity ?? 1) >= 1,
     side: THREE.FrontSide,
   });
+  if (tex) {
+    mat.map = tex.map;
+    if (tex.normalMap) {
+      mat.normalMap = tex.normalMap;
+      mat.normalScale = new THREE.Vector2(0.7, 0.7);
+    }
+  }
   const uniforms = {
     uSkinWrap: { value: 0.45 },
     uSkinSSS: { value: o.sss ?? 0.65 },
@@ -133,10 +144,11 @@ export function createSkinMaterial(o: SkinOptions): THREE.MeshPhysicalMaterial {
   mat.userData.skinUniforms = uniforms;
   const mode = o.mode === 'genital' ? 1 : o.mode === 'scrotum' ? 2 : 0;
   const crop = o.crop ? 1 : 0;
-  mat.customProgramCacheKey = () => `skin-${mode}-${crop}`;
+  const textured = tex ? 1 : 0;
+  mat.customProgramCacheKey = () => `skin-${mode}-${crop}-${textured}`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.defines = { ...(shader.defines ?? {}), SKIN_MODE: mode, SKIN_CROP: crop };
+    shader.defines = { ...(shader.defines ?? {}), SKIN_MODE: mode, SKIN_CROP: crop, SKIN_TEX: textured };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -208,9 +220,14 @@ float skGloss;`,
   float fine = skNoise( p * 6.0 );
   float mid = skFbm( p * 0.22 );
   skDetailHeight = pores * 0.22 * wPore + fine * 0.06 * wFine + mid * 0.35 * wMid;
-  // großflächige Farbvariation (±5 %)
+#if SKIN_TEX == 0
+  // großflächige Farbvariation (±5 %) – bei Hauttextur kommt sie aus der Textur
   float tone = skFbm( p * 0.035 );
   diffuseColor.rgb *= 0.95 + 0.1 * tone;
+#else
+  // Textur trägt Relief/Poren bis ca. 1 mm; prozedurales Feinrelief nur noch für Nahansichten, schwächer
+  skDetailHeight *= 0.45;
+#endif
   skHairMask = 0.0;
   skGloss = 0.0;
 #if SKIN_MODE == 1
@@ -254,12 +271,14 @@ float skGloss;`,
   skDetailHeight -= sr * 0.3;
   diffuseColor.rgb *= 0.95 - 0.12 * rug - 0.06 * sr;
 #else
-  // Körper: Areola
+#if SKIN_TEX == 0
+  // Körper: Areola (bei Hauttextur Teil der Textur)
   float dl = distance( p, uNippleL );
   float dr = distance( p, uNippleR );
   float ar = 1.0 - smoothstep( uAreola * 0.75, uAreola, min( dl, dr ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, uAccent, ar * 0.85 );
   skDetailHeight += ar * skNoise( p * 2.5 ) * 0.25 + ( 1.0 - smoothstep( 2.0, 4.5, min( dl, dr ) ) ) * 0.6;
+#endif
   // Kurzes Kopfhaar (Buzz Cut) oberhalb eines schrägen Haaransatzes
   float front = smoothstep( uHeadBackX, uHeadFrontX, p.x );
   float hairline = uEyeY + mix( -35.0, 48.0, front );

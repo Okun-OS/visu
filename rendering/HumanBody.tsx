@@ -1,12 +1,15 @@
 'use client';
 /**
- * Realistischer Körper (MakeHuman hm08, CC0) mit prozeduraler Haut, Augen und optionalem Kopfhaar.
+ * Realistischer Körper (MakeHuman hm08, CC0) mit Hauttextur (MakeHuman-Community, CC0; ADR-0015), Augen
+ * und optionalem Kopfhaar. Ohne Textur (Laden fehlgeschlagen) prozedurale Haut.
  * Geometrie kommt vollständig aus `fitHuman` (Maße exakt), das Material verändert keine Maße.
  */
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
-import type { FittedHuman } from './human/humanModel';
+import { expandForUV, type FittedHuman } from './human/humanModel';
+import { pickSkinTexture } from './human/skinTextures';
+import { useBodySkinSet, useSkinManifest } from './bodySkinTextures';
 import { createSkinMaterial, setBodySkinLandmarks } from './materials/skin';
 
 export interface HumanBodyProps {
@@ -22,6 +25,8 @@ export interface HumanBodyProps {
   crop?: { min: [number, number, number]; max: [number, number, number]; fade: number };
   /** Augen anzeigen (im Ausschnitt nicht nötig). */
   showEyes?: boolean;
+  /** Hauttextur verwenden (Standard: ja); sonst prozedurale Haut. */
+  textured?: boolean;
 }
 
 let eyeTexture: THREE.Texture | null = null;
@@ -64,25 +69,41 @@ function getEyeTexture(): THREE.Texture {
   return eyeTexture;
 }
 
-export function HumanBody({ human, skinColor, areolaColor, hairDensity, headHair, medical, clippingPlanes, crop, showEyes = true }: HumanBodyProps) {
+export function HumanBody({ human, skinColor, areolaColor, hairDensity, headHair, medical, clippingPlanes, crop, showEyes = true, textured = true }: HumanBodyProps) {
   const geometry = useMemo(() => {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(human.positions, 3));
-    g.setIndex(new THREE.BufferAttribute(human.indices, 1));
-    g.computeVertexNormals();
+    const uv = expandForUV(human);
+    if (uv) {
+      // Render-Vertices je (Vertex, UV); Normalen vom ungeteilten Netz → keine sichtbaren Nähte
+      g.setAttribute('position', new THREE.BufferAttribute(uv.positions, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(uv.normals, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uv.uvs, 2));
+      g.setIndex(new THREE.BufferAttribute(uv.indices, 1));
+    } else {
+      g.setAttribute('position', new THREE.BufferAttribute(human.positions, 3));
+      g.setIndex(new THREE.BufferAttribute(human.indices, 1));
+      g.computeVertexNormals();
+    }
     g.computeBoundingSphere();
     return g;
   }, [human]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
+  const useTex = textured && !medical && !!human.uv;
+  const manifest = useSkinManifest(useTex);
+  const pick = useMemo(() => (manifest ? pickSkinTexture(skinColor, manifest.skins) : null), [manifest, skinColor]);
+  const skinSet = useBodySkinSet(pick?.skin ?? null);
+  const tint = pick?.tint;
+
   const material = useMemo(() => {
+    const textures = useTex && skinSet && tint ? { map: skinSet.map, normalMap: skinSet.normalMap, tint } : undefined;
     const m: THREE.Material = medical
       ? new THREE.MeshStandardMaterial({ color: '#b9c4d2', roughness: 0.8 })
-      : createSkinMaterial({ mode: 'body', color: skinColor, accent: areolaColor, hairDensity, headHair, sss: 0.55, ...(crop ? { crop } : {}) });
+      : createSkinMaterial({ mode: 'body', color: skinColor, accent: areolaColor, hairDensity, headHair, sss: 0.55, ...(crop ? { crop } : {}), ...(textures ? { textures } : {}) });
     m.clippingPlanes = clippingPlanes ?? null;
     m.clipShadows = true;
     return m;
-  }, [medical, skinColor, areolaColor, hairDensity, headHair, clippingPlanes, crop]);
+  }, [medical, skinColor, areolaColor, hairDensity, headHair, clippingPlanes, crop, useTex, skinSet, tint]);
   useEffect(() => () => material.dispose(), [material]);
 
   const invalidate = useThree((st) => st.invalidate);

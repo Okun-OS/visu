@@ -59,3 +59,8 @@ Targets auf Körper-Vertices reduziert und int16-quantisiert (scripts/build-huma
 - `targets/measure/measure-hips-circ-incr.target` e4294db231dd3283680e6be4b9d3d8d81aa7c575a32f937f8d0751b1ec3d6512
 - `rigs/default.mhskel` 99f179bce0aa850b45d4191a1d0d234c5851f881c057439470ded3bddf729a24
 - `rigs/default_weights.mhw` 0f3641d651ae3d00ad6b4ccee43142edb109d3bd909d27d9e4139ef1beed8625
+
+## Hauttexturen
+
+Siehe `skins/LICENSE.md`: Texturen der MakeHuman-Community (Asset-Paket „skins02“), je Asset als CC0 ausgewiesen.
+Erzeugt mit `scripts/build-human-skins.py`; Geometrie zusätzlich mit Texturkoordinaten aus `3dobjs/base.obj` (CC0).

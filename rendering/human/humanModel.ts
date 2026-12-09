@@ -41,6 +41,8 @@ export interface HumanManifest {
   targets: SparseTargetMeta[];
   /** Skinning-Gewichte der Arme (Standard-Rig, CC0) für die entspannte Armhaltung. */
   arms?: Record<'L' | 'R', { count: number; idxOffset: number; wOffset: number }>;
+  /** Texturkoordinaten (optional): Render-Vertices je (Vertex, UV), Dreiecke darauf. */
+  uv?: { renderVertexCount: number; triangleCount: number; baseIndexOffset: number; uvOffset: number; indicesOffset: number };
 }
 
 export interface ArmWeights {
@@ -60,6 +62,7 @@ export interface HumanAsset {
   indices: Uint16Array;
   targets: Map<string, SparseTarget>;
   arms: Partial<Record<'L' | 'R', ArmWeights>>;
+  uv: HumanUV | null;
 }
 
 export function parseHumanAsset(manifest: HumanManifest, buf: ArrayBuffer): HumanAsset {
@@ -79,7 +82,15 @@ export function parseHumanAsset(manifest: HumanManifest, buf: ArrayBuffer): Huma
     const a = manifest.arms?.[side];
     if (a) arms[side] = { idx: new Uint16Array(buf, a.idxOffset, a.count), w: new Uint8Array(buf, a.wOffset, a.count) };
   }
-  return { manifest, base, indices, targets, arms };
+  const u = manifest.uv;
+  const uv: HumanUV | null = u
+    ? {
+        base: new Uint16Array(buf, u.baseIndexOffset, u.renderVertexCount),
+        uvs: new Float32Array(buf, u.uvOffset, u.renderVertexCount * 2),
+        indices: new Uint16Array(buf, u.indicesOffset, u.triangleCount * 3),
+      }
+    : null;
+  return { manifest, base, indices, targets, arms, uv };
 }
 
 // ------------------------------------------------------------------------------------ Makros --
@@ -210,11 +221,22 @@ export interface FitNote {
   achievedMm: number;
 }
 
+export interface HumanUV {
+  /** Körper-Vertex je Render-Vertex. */
+  base: Uint16Array;
+  /** u, v je Render-Vertex. */
+  uvs: Float32Array;
+  /** Dreiecke über Render-Vertices. */
+  indices: Uint16Array;
+}
+
 export interface FittedHuman {
   /** Positionen in mm, App-Achsen (+X vorne, +Y oben, +Z rechts), Boden bei y = 0. */
   positions: Float32Array;
   indices: Uint16Array;
   renderVertexCount: number;
+  /** Texturkoordinaten, falls im Asset vorhanden. */
+  uv: HumanUV | null;
   achieved: Achieved;
   notes: FitNote[];
   fit: FitWeights;
@@ -326,6 +348,7 @@ export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
     positions: out,
     indices: asset.indices,
     renderVertexCount: asset.manifest.renderVertexCount,
+    uv: asset.uv,
     achieved,
     notes,
     fit,
@@ -471,3 +494,59 @@ export function penisAnchor(f: FittedHuman, baseRadiusMm: number): [number, numb
   const x = frontSurfaceX(f, y + baseRadiusMm * 0.9) ?? a[0] + (c[0] - a[0]) * 0.45;
   return [x, y, 0];
 }
+
+/** Glatte Vertex-Normalen auf dem ungeteilten Körpernetz (für nahtlose Schattierung trotz UV-Nähten). */
+export function bodyNormals(positions: Float32Array, indices: Uint16Array, vertexCount: number): Float32Array {
+  const n = new Float32Array(vertexCount * 3);
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i]! * 3;
+    const b = indices[i + 1]! * 3;
+    const c = indices[i + 2]! * 3;
+    const ux = positions[b]! - positions[a]!;
+    const uy = positions[b + 1]! - positions[a + 1]!;
+    const uz = positions[b + 2]! - positions[a + 2]!;
+    const vx = positions[c]! - positions[a]!;
+    const vy = positions[c + 1]! - positions[a + 1]!;
+    const vz = positions[c + 2]! - positions[a + 2]!;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    for (const k of [a, b, c]) {
+      n[k] = n[k]! + nx;
+      n[k + 1] = n[k + 1]! + ny;
+      n[k + 2] = n[k + 2]! + nz;
+    }
+  }
+  for (let i = 0; i < n.length; i += 3) {
+    const l = Math.hypot(n[i]!, n[i + 1]!, n[i + 2]!) || 1;
+    n[i] = n[i]! / l;
+    n[i + 1] = n[i + 1]! / l;
+    n[i + 2] = n[i + 2]! / l;
+  }
+  return n;
+}
+
+/** Render-Geometrie mit Texturkoordinaten: Positionen und Normalen je Render-Vertex vom Körper-Vertex übernommen. */
+export function expandForUV(h: Pick<FittedHuman, 'positions' | 'indices' | 'renderVertexCount' | 'uv'>): {
+  positions: Float32Array;
+  normals: Float32Array;
+  uvs: Float32Array;
+  indices: Uint16Array;
+} | null {
+  if (!h.uv) return null;
+  const nBase = bodyNormals(h.positions, h.indices, h.renderVertexCount);
+  const R = h.uv.base.length;
+  const positions = new Float32Array(R * 3);
+  const normals = new Float32Array(R * 3);
+  for (let r = 0; r < R; r++) {
+    const b = h.uv.base[r]! * 3;
+    positions[r * 3] = h.positions[b]!;
+    positions[r * 3 + 1] = h.positions[b + 1]!;
+    positions[r * 3 + 2] = h.positions[b + 2]!;
+    normals[r * 3] = nBase[b]!;
+    normals[r * 3 + 1] = nBase[b + 1]!;
+    normals[r * 3 + 2] = nBase[b + 2]!;
+  }
+  return { positions, normals, uvs: h.uv.uvs, indices: h.uv.indices };
+}
+

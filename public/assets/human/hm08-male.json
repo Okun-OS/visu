@@ -4,10 +4,17 @@
  "units": "dm",
  "axes": "MakeHuman: +Y oben, +Z vorne, +X links (aus Sicht der Person)",
  "source": "MakeHuman hm08 (CC0)",
- "binSha256": "d38d7cc26db4ca354266a3b3b9136295efb0dc21b932a5c5d7bb0efa5855475a",
+ "binSha256": "ca6c4d91de9a42b926c7cc7e326d5a01d28195716074868f10b236091dcdd432",
  "vertexCount": 13556,
  "renderVertexCount": 13380,
  "triangleCount": 26756,
+ "uv": {
+  "renderVertexCount": 14517,
+  "triangleCount": 26756,
+  "baseIndexOffset": 1821788,
+  "uvOffset": 1850824,
+  "indicesOffset": 1966960
+ },
  "positionsOffset": 0,
  "indicesOffset": 162672,
  "extras": {
@@ -330,13 +337,13 @@
  "arms": {
   "L": {
    "count": 2423,
-   "idxOffset": 1821788,
-   "wOffset": 1826636
+   "idxOffset": 2127496,
+   "wOffset": 2132344
   },
   "R": {
    "count": 2423,
-   "idxOffset": 1829060,
-   "wOffset": 1833908
+   "idxOffset": 2134768,
+   "wOffset": 2139616
   }
  }
 }

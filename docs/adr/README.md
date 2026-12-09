@@ -18,3 +18,4 @@ Format: Kontext → Entscheidung → Konsequenzen. Status: *akzeptiert*, *ersetz
 | [0012](0012-mehrsprachigkeit.md) | Mehrsprachigkeit (Deutsch, Englisch, Französisch) | akzeptiert |
 | [0013](0013-lizenzierte-vorlage-masstreu.md) | Lizenziertes Vorlagenmodell, maßtreu verformt (optional, nie im Repository) | akzeptiert |
 | [0014](0014-oberflaechendetail-eigene-erzeugung.md) | Oberflächendetail aus eigener Erzeugung: Venen als Geometrie, Vorhautwulst, Hodensack (Variante B) | akzeptiert |
+| [0015](0015-hauttexturen-koerper.md) | Hauttexturen für den Körper (MakeHuman-Community, CC0) | akzeptiert |

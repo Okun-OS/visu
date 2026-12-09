@@ -1,0 +1,66 @@
+{
+  "pack": "skins02 (MakeHuman Community)",
+  "url": "https://files.makehumancommunity.org/asset_packs/skins02/skins02_cc0.zip",
+  "skins": [
+    {
+      "id": "light",
+      "sources": [
+        {
+          "kind": "albedo",
+          "asset": "toigo_light_skin_male_freckles",
+          "file": "young_lightskinned_male_diffuse_Freckles.png",
+          "author": "MargaretToigo",
+          "license": "CC0",
+          "source": "http://www.makehumancommunity.org/node/1137",
+          "sha256": "32d33fab52bda1b6bc8cd134bb34f2980a77d2b51c9f048e8ea00c861b4da604"
+        },
+        {
+          "kind": "normal",
+          "asset": "mindfront_aksel_skin",
+          "file": "Aksel_Skin_NRM.png",
+          "author": "Mindfront",
+          "license": "CC0",
+          "source": "http://www.makehumancommunity.org/node/850",
+          "sha256": "2bf3632a4bfb1631d9ae15568c7de5c7254c780e5168f1546827f32d50f5212d"
+        }
+      ],
+      "albedo": "light-albedo.jpg",
+      "meanSrgb": [
+        0.9045,
+        0.7083,
+        0.6014
+      ],
+      "normal": "light-normal.jpg"
+    },
+    {
+      "id": "dark",
+      "sources": [
+        {
+          "kind": "albedo",
+          "asset": "mindfront_skin_male_african_middleage",
+          "file": "skin_male_african_middleage.png",
+          "author": "Mindfront",
+          "license": "CC0",
+          "source": "http://www.makehumancommunity.org/node/526",
+          "sha256": "5130c59aa53fa92044030c6b1c94d8627cddc4fc2512608cbe0bc4380f5198b9"
+        },
+        {
+          "kind": "normal",
+          "asset": "mindfront_skin_male_african_middleage",
+          "file": "skin_male_african_middleage_NRM.png",
+          "author": "Mindfront",
+          "license": "CC0",
+          "source": "http://www.makehumancommunity.org/node/526",
+          "sha256": "5b7e90353022b38cd8f59606f39ca4a5c2af51de3589240ad8592748b58bf102"
+        }
+      ],
+      "albedo": "dark-albedo.jpg",
+      "meanSrgb": [
+        0.5748,
+        0.3661,
+        0.2564
+      ],
+      "normal": "dark-normal.jpg"
+    }
+  ]
+}

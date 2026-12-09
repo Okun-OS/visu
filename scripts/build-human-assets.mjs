@@ -45,20 +45,29 @@ function assertCC0(rel, text) {
 
 function parseObj(text) {
   const v = [];
+  const vt = [];
   const groups = new Map();
+  const uvGroups = new Map();
   let cur = 'default';
   for (const line of text.split('\n')) {
     if (line.startsWith('v ')) {
       const [, x, y, z] = line.trim().split(/\s+/);
       v.push([+x, +y, +z]);
+    } else if (line.startsWith('vt ')) {
+      const [, u, w] = line.trim().split(/\s+/);
+      vt.push([+u, +w]);
     } else if (line.startsWith('g ')) cur = line.trim().split(/\s+/)[1];
     else if (line.startsWith('f ')) {
-      const idx = line.trim().split(/\s+/).slice(1).map((t) => parseInt(t.split('/')[0], 10) - 1);
+      const parts = line.trim().split(/\s+/).slice(1);
+      const idx = parts.map((t) => parseInt(t.split('/')[0], 10) - 1);
+      const tidx = parts.map((t) => parseInt(t.split('/')[1] ?? '0', 10) - 1);
       if (!groups.has(cur)) groups.set(cur, []);
+      if (!uvGroups.has(cur)) uvGroups.set(cur, []);
       groups.get(cur).push(idx);
+      uvGroups.get(cur).push(tidx);
     }
   }
-  return { v, groups };
+  return { v, vt, groups, uvGroups };
 }
 
 function parseTarget(text) {
@@ -88,8 +97,9 @@ for (const f of RIG_FILES) {
 const skel = JSON.parse(texts.get('rigs/default.mhskel'));
 const rigWeights = JSON.parse(texts.get('rigs/default_weights.mhw')).weights;
 
-const { v: baseV, groups } = parseObj(texts.get('3dobjs/base.obj'));
+const { v: baseV, vt: baseVT, groups, uvGroups } = parseObj(texts.get('3dobjs/base.obj'));
 const bodyFaces = groups.get('body');
+const bodyFaceUVs = uvGroups.get('body');
 const bodySet = [...new Set(bodyFaces.flat())].sort((a, b) => a - b);
 // Zusatz-Vertices (nicht gerendert, aber mitgemorpht): Augapfel-Helfer für Augenposition/-größe
 const extraGroups = ['helper-l-eye', 'helper-r-eye'];
@@ -191,6 +201,31 @@ for (const f of bodyFaces) {
   tris.push(q[0], q[1], q[2], q[0], q[2], q[3]);
 }
 
+// Texturkoordinaten: Render-Vertices je (Vertex, UV)-Paar; an UV-Nähten wird ein Vertex dupliziert.
+// Positionen/Normalen kommen zur Laufzeit vom Körper-Vertex (`renderBase`), damit Nähte unsichtbar bleiben.
+const renderKey = new Map();
+const renderBase = [];
+const renderUV = [];
+const renderTris = [];
+bodyFaces.forEach((f, fi) => {
+  const t = bodyFaceUVs[fi];
+  const r = f.map((vi, c) => {
+    const ti = t[c];
+    if (!(ti >= 0) || !baseVT[ti]) throw new Error('Körper-Fläche ohne Texturkoordinate');
+    const key = vi * 65536 + ti;
+    let k = renderKey.get(key);
+    if (k === undefined) {
+      k = renderBase.length;
+      renderBase.push(remap.get(vi));
+      renderUV.push(baseVT[ti][0], baseVT[ti][1]);
+      renderKey.set(key, k);
+    }
+    return k;
+  });
+  renderTris.push(r[0], r[1], r[2], r[0], r[2], r[3]);
+});
+if (renderBase.length > 65535) throw new Error('Zu viele Render-Vertices für Uint16');
+
 // Spiegelpartner der Schulter-Messpunkte (MakeHuman-Ruler nutzt eine Körperseite)
 const findMirror = (orig) => {
   const [x, y, z] = baseV[orig];
@@ -243,6 +278,13 @@ const positionsOffset = push(posArr);
 const indexArr = new Uint16Array(tris);
 const indicesOffset = push(indexArr);
 const targetsMeta = packed.map((t) => ({ name: t.name, count: t.count, scale: t.scale, idxOffset: push(t.idx), deltaOffset: push(t.d) }));
+const uvMeta = {
+  renderVertexCount: renderBase.length,
+  triangleCount: renderTris.length / 3,
+  baseIndexOffset: push(new Uint16Array(renderBase)),
+  uvOffset: push(new Float32Array(renderUV)),
+  indicesOffset: push(new Uint16Array(renderTris)),
+};
 const armMeta = Object.fromEntries(
   Object.entries(armWeights).map(([side, a]) => [side, { count: a.idx.length, idxOffset: push(a.idx), wOffset: push(a.w) }]),
 );
@@ -260,6 +302,7 @@ const manifest = {
   vertexCount: N,
   renderVertexCount: bodySet.length,
   triangleCount: tris.length / 3,
+  uv: uvMeta,
   positionsOffset,
   indicesOffset,
   extras,
