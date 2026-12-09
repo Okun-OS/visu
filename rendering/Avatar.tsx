@@ -12,6 +12,7 @@ import { formatLength, type LengthUnit } from '@/domain/units';
 import type { Bounds } from './parts/Scenery';
 import { Label } from './parts/Label';
 import { useT } from '@/i18n';
+import { currentTheme } from './palette';
 
 type V3 = [number, number, number];
 
@@ -143,6 +144,7 @@ export interface BodyLineDims {
 
 export function BodyDimensions({ d, unit, view }: { d: BodyLineDims; unit: LengthUnit; view: string }) {
   const tv = useT().studio.viewer;
+  const light = currentTheme() === 'light';
   const H = d.heightMm;
   const z = Math.max(d.shoulderWidthMm, d.hipWidthMm) / 2 + 0.12 * H;
   const x = 0.2 * H;
@@ -153,24 +155,24 @@ export function BodyDimensions({ d, unit, view }: { d: BodyLineDims; unit: Lengt
   const mid = (l: V3[]): V3 => [(l[0]![0] + l[1]![0]) / 2, (l[0]![1] + l[1]![1]) / 2, (l[0]![2] + l[1]![2]) / 2];
   return (
     <group>
-      <Line points={lineH} color="#e8ecf3" lineWidth={1.4} />
+      <Line points={lineH} color={light ? '#3c4657' : '#e8ecf3'} lineWidth={1.4} />
       <Label position={mid(lineH)}>
         <div className="dim-label">
           {formatLength(H, unit)}
           <span>{tv.height}</span>
         </div>
       </Label>
-      <Line points={leg} color="#7aa7ff" lineWidth={1.2} />
+      <Line points={leg} color={light ? '#2f5fd0' : '#7aa7ff'} lineWidth={1.2} />
       <Label position={mid(leg)}>
         <div className="dim-label">
           {formatLength(d.legLengthMm, unit)}
           <span>{tv.legLength}</span>
         </div>
       </Label>
-      <Line points={pub} color="#f2b84b" lineWidth={1} dashed dashSize={10} gapSize={8} />
+      <Line points={pub} color={light ? '#a86a00' : '#f2b84b'} lineWidth={1} dashed dashSize={10} gapSize={8} />
       {view !== 'side' && (
         <>
-          <Line points={sh} color="#4fd1c5" lineWidth={1.2} />
+          <Line points={sh} color={light ? '#0b7a70' : '#4fd1c5'} lineWidth={1.2} />
           <Label position={[0.15 * H, d.shoulderHeightMm + 0.06 * H, 0]}>
             <div className="dim-label">
               {formatLength(d.shoulderWidthMm, unit)}

@@ -64,8 +64,8 @@ export function PersonBar({ onSave }: { onSave: () => Promise<boolean> }) {
                 <UserRound size={15} />
               </span>
               <span className="person-text">
-                <strong>{alias.trim() || tp.draftPerson}</strong>
-                {alias.trim() && <small>{tp.draftPerson}</small>}
+                <strong>{alias.trim() || tp.newPerson}</strong>
+                <small>{tp.statusDraft}</small>
               </span>
             </span>
           </li>

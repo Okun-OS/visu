@@ -2329,3 +2329,193 @@ blockquote.excerpt {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   Auffrischung 2026-12 – lebendigere Oberfläche (Farbverläufe, Tiefe, Bewegung).
+   Nur Darstellung; Kontraste der Texte bleiben auf den bisherigen Token-Farben.
+   ========================================================================== */
+
+:root {
+  --accent-2: #a78bfa;
+  --accent-2-soft: rgba(167, 139, 250, 0.14);
+  --grad-accent: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 45%, var(--accent-2)) 100%);
+  --glow-accent: 0 6px 22px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+  --viewer-bg: radial-gradient(120% 90% at 50% 28%, #1e2740 0%, #111726 45%, #0b0f17 78%);
+  --page-glow: radial-gradient(1100px 560px at 88% -12%, rgba(167, 139, 250, 0.09), transparent 62%),
+    radial-gradient(900px 520px at -8% 108%, rgba(79, 209, 197, 0.07), transparent 60%);
+  --radius-l: 16px;
+}
+[data-theme='light'] {
+  --accent-2: #6d4fd8;
+  --accent-2-soft: rgba(109, 79, 216, 0.1);
+  --viewer-bg: radial-gradient(120% 90% at 50% 30%, #ffffff 0%, #eef1f7 60%, #e3e8f1 100%);
+  --page-glow: radial-gradient(1100px 560px at 88% -12%, rgba(109, 79, 216, 0.06), transparent 62%),
+    radial-gradient(900px 520px at -8% 108%, rgba(11, 122, 112, 0.05), transparent 60%);
+}
+
+body {
+  background: var(--page-glow), var(--bg);
+  background-attachment: fixed;
+}
+
+/* Seitenleiste */
+.sidebar {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-2) 7%, transparent) 0%, transparent 38%),
+    var(--bg-elevated);
+}
+.brand-mark {
+  background: linear-gradient(140deg, var(--accent) 0%, #3b82f6 55%, var(--accent-2) 100%);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent-2) 80%, transparent);
+}
+.nav-link {
+  position: relative;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+.nav-link:hover {
+  transform: translateX(2px);
+}
+.nav-link[aria-current='page'] {
+  background: linear-gradient(90deg, var(--accent-soft), color-mix(in srgb, var(--accent-2-soft) 60%, transparent));
+}
+.nav-link[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--grad-accent);
+}
+
+/* Kopfzeile mit Verlaufslinie */
+.topbar {
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, var(--border) 0%, color-mix(in srgb, var(--accent) 55%, var(--border)) 35%, color-mix(in srgb, var(--accent-2) 55%, var(--border)) 65%, var(--border) 100%) 1;
+}
+
+/* Karten mit etwas Tiefe */
+.card {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--text) 2.5%, transparent) 0%, transparent 120px),
+    var(--surface);
+  transition:
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+.card:hover {
+  border-color: var(--border-strong);
+}
+.card-head h2::before,
+.card-head h3::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: 2px;
+  background: var(--grad-accent);
+}
+
+/* Schaltflächen */
+.btn {
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn-primary {
+  background: var(--grad-accent);
+  border-color: transparent;
+  box-shadow: var(--glow-accent);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--grad-accent);
+  border-color: transparent;
+  filter: brightness(1.08) saturate(1.05);
+  transform: translateY(-1px);
+}
+
+/* Umschalter: aktive Wahl mit Akzent */
+.segmented button {
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.segmented button[aria-pressed='true'],
+.segmented button[aria-checked='true'] {
+  background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 88%, var(--accent)));
+  box-shadow:
+    var(--shadow-1),
+    0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent) inset;
+}
+
+/* Eingaben: weicher Fokus-Schein */
+.input:focus-visible,
+.select:focus-visible {
+  box-shadow:
+    var(--focus),
+    0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Abschnitte im Panel */
+.section > summary {
+  transition: background 0.15s ease;
+}
+.section > summary:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+/* Viewer: Bühne mit Vignette */
+.viewer-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(130% 100% at 50% 40%, transparent 60%, rgba(0, 0, 0, 0.18) 100%);
+}
+[data-theme='light'] .viewer-stage::after {
+  background: radial-gradient(130% 100% at 50% 40%, transparent 65%, rgba(16, 24, 40, 0.06) 100%);
+}
+
+/* Seitenwechsel: sanftes Einblenden */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.main-content > .page {
+  animation: page-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link,
+  .btn,
+  .segmented button,
+  .card {
+    transition: none;
+  }
+  .nav-link:hover,
+  .btn-primary:hover:not(:disabled) {
+    transform: none;
+  }
+  .main-content > .page {
+    animation: none;
+  }
+}
