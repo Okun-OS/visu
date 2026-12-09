@@ -629,6 +629,7 @@ const de = {
     ],
     vol: [(p: VolSumP) => `Zusammen ${p.vol} Volumen (${p.state}) – ${p.cmp}. Prost!`],
     closestNeutral: (p: ClosestP) => `Am nächsten beieinander (${p.state}): ${p.a} und ${p.b} mit ${p.d} Unterschied.`,
+    closestSame: (p: ClosestP) => `Gleich lang (${p.state}): ${p.a} und ${p.b} – kein messbarer Unterschied (unter ${p.d}).`,
     closestPhoto: [(p: ClosestP) => `Fotofinish der Runde: ${p.a} und ${p.b} trennen ${p.state} nur ${p.d}.`],
     closest: [
       (p: ClosestP) => `Engstes Duo der Runde (${p.state}): ${p.a} und ${p.b}, gerade mal ${p.d} auseinander.`,
@@ -888,6 +889,7 @@ const en: CommentaryTexts = {
     ],
     vol: [(p) => `Together: ${p.vol} of volume (${p.state}) – ${p.cmp}. Cheers!`],
     closestNeutral: (p) => `Closest pair (${p.state}): ${p.a} and ${p.b}, ${p.d} apart.`,
+    closestSame: (p) => `Same length (${p.state}): ${p.a} and ${p.b} – no measurable difference (under ${p.d}).`,
     closestPhoto: [(p) => `Photo finish of the round: ${p.state}, only ${p.d} separates ${p.a} and ${p.b}.`],
     closest: [
       (p) => `Tightest duo of the round (${p.state}): ${p.a} and ${p.b}, just ${p.d} apart.`,
@@ -1156,6 +1158,7 @@ const fr: CommentaryTexts = {
     ],
     vol: [(p) => `Ensemble : ${p.vol} de volume (${p.state}) – ${p.cmp}. Tchin-tchin !`],
     closestNeutral: (p) => `Duo le plus proche (${p.state}) : ${p.a} et ${p.b}, ${p.d} d’écart.`,
+    closestSame: (p) => `Même longueur (${p.state}) : ${p.a} et ${p.b} – aucune différence mesurable (moins de ${p.d}).`,
     closestPhoto: [(p) => `Photo-finish de la bande : ${p.state}, seulement ${p.d} entre ${p.a} et ${p.b}.`],
     closest: [
       (p) => `Duo le plus serré de la bande (${p.state}) : ${p.a} et ${p.b}, à peine ${p.d} d’écart.`,
@@ -1170,7 +1173,20 @@ export const COMMENTARY_TEXTS: Record<Locale, CommentaryTexts> = { de, en, fr };
 /** Beschriftungen der Karte „Vergleich in Worten“. */
 export const COMMENTARY_UI: Record<
   Locale,
-  { title: string; tone: string; neutral: string; playful: string; reshuffle: string; hide: string; show: string; empty: string; hintNeutral: string; hintPlayful: string }
+  {
+    title: string;
+    tone: string;
+    neutral: string;
+    playful: string;
+    reshuffle: string;
+    hide: string;
+    show: string;
+    empty: string;
+    hintNeutral: string;
+    hintPlayful: string;
+    showAll: (n: number) => string;
+    showLess: string;
+  }
 > = {
   de: {
     title: 'Vergleich in Worten',
@@ -1183,6 +1199,8 @@ export const COMMENTARY_UI: Record<
     empty: 'Wähle Modelle mit Maßen aus – dann gibt es hier etwas zu erzählen.',
     hintNeutral: 'Nur die Zahlen, sachlich formuliert.',
     hintPlayful: 'Mit Augenzwinkern – die Zahlen bleiben exakt.',
+    showAll: (n) => `Alle ${n} Sätze zeigen`,
+    showLess: 'Weniger zeigen',
   },
   en: {
     title: 'The comparison in words',
@@ -1195,6 +1213,8 @@ export const COMMENTARY_UI: Record<
     empty: 'Select models with measurements – then there’s something to tell here.',
     hintNeutral: 'Just the numbers, put plainly.',
     hintPlayful: 'With a wink – the numbers stay exact.',
+    showAll: (n) => `Show all ${n} sentences`,
+    showLess: 'Show fewer',
   },
   fr: {
     title: 'La comparaison en mots',
@@ -1207,6 +1227,8 @@ export const COMMENTARY_UI: Record<
     empty: 'Choisissez des modèles avec des mesures – il y aura alors de quoi raconter.',
     hintNeutral: 'Rien que les chiffres, formulés sobrement.',
     hintPlayful: 'Avec un clin d’œil – les chiffres restent exacts.',
+    showAll: (n) => `Afficher les ${n} phrases`,
+    showLess: 'Afficher moins',
   },
 };
 
@@ -1565,9 +1587,11 @@ function groupLines(c: Ctx, persons: readonly CommentaryPerson[], baseId: string
   }
   if (best && best.a.id !== baseId && best.b.id !== baseId) {
     const id = 'group-closest';
-    const p = { a: best.a.alias, b: best.b.alias, state: t.state[best.a.penis!.state], d: c.len(best.d) };
+    const same = best.d < SAME_LENGTH_MM;
+    const p = { a: best.a.alias, b: best.b.alias, state: t.state[best.a.penis!.state], d: c.len(same ? SAME_LENGTH_MM : best.d) };
     const pool = best.d < PHOTO_FINISH_MM ? [...t.group.closestPhoto, ...t.group.closest] : t.group.closest;
-    out.push({ id, kind: 'group', text: c.playful ? c.pick(pool, id)(p) : t.group.closestNeutral(p), emoji: '⏱️', personIds: [best.a.id, best.b.id] });
+    const text = same ? t.group.closestSame(p) : c.playful ? c.pick(pool, id)(p) : t.group.closestNeutral(p);
+    out.push({ id, kind: 'group', text, emoji: same ? '🟰' : '⏱️', personIds: [best.a.id, best.b.id] });
   }
   return out;
 }

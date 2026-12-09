@@ -199,6 +199,40 @@ test.describe('Module', () => {
     await expect(page.getByTestId('hand-band-label').first()).toBeVisible();
   });
 
+  test('Vergleich: viele Personen, Reihenfolge, Füße und Vergleich in Worten', async ({ page }) => {
+    test.slow();
+    await page.goto('/compare/');
+    await page.getByTestId('compare-examples').locator('summary').click();
+    await page.getByTestId('examples-add-all').click();
+    await expect(page.getByTestId('person-count')).toContainText('11');
+    // Vergleich in Worten: sachlich mit Zahlen, verspielt umschaltbar
+    const card = page.getByTestId('commentary-card');
+    await expect(card).toBeVisible();
+    await card.getByTestId('commentary-tone').getByRole('radio', { name: 'Sachlich' }).click();
+    await expect(card.getByTestId('commentary-line')).toHaveCount(8);
+    await card.getByTestId('commentary-more').click();
+    await expect(card).toContainText(/größer als/);
+    await expect(card).not.toContainText(/^\s*\(Entwurf\)/);
+    await expect(card).toContainText('Neue Person (Entwurf)');
+    await card.getByTestId('commentary-tone').getByRole('radio', { name: 'Verspielt' }).click();
+    await expect(card.getByTestId('commentary-line').first()).toContainText(/\d/);
+    // Ganzer Körper: Reihe nach Körpergröße ordnen, ◀ ▶ verschieben
+    await page.getByRole('radio', { name: 'Ganzer Körper' }).first().click();
+    await expect(page.getByTestId('person-label')).toHaveCount(11, { timeout: 60_000 });
+    await page.getByTestId('order-height').click();
+    const list = page.getByTestId('person-list').locator('li');
+    await expect(list.first()).toContainText('160 cm');
+    const first = (await list.first().textContent()) ?? '';
+    await list.first().getByRole('button', { name: /rechts/ }).click();
+    await expect(list.nth(1)).toHaveText(first);
+    // Füße: Fußlängen (Beispielpersonen: konstruierte Werte) und Unterschiede
+    await page.getByTestId('scene-feet').click();
+    const feet = page.getByTestId('feet-card');
+    await expect(feet).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('feet-table')).toContainText('30,8 cm');
+    await expect(page.getByTestId('feet-table')).toContainText('24,6 cm');
+  });
+
   test('Vergleich: aufrecht am Boden, schlaff/erigiert, Überblenden, Querschnitt, Ratemodus', async ({ page }) => {
     test.slow();
     await page.goto('/library/');

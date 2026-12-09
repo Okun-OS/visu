@@ -19,6 +19,9 @@ import { useFittedPeople, usePeopleScene, type FittedPerson, type PeopleLayout, 
 import { FeetBodies, FeetCard, useFeetScene } from './FeetScene';
 import { PersonList, PersonSources } from './PersonPicker';
 import { LineupControls, type LineupOrder } from './LineupControls';
+import { CommentaryCard } from './CommentaryCard';
+import type { CommentaryPerson } from '@/domain/comparison/commentary';
+import { effectiveFootLength } from '@/domain/body/feet';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
 import { templateFits } from '@/rendering/template/format';
 import { ReferencePicker } from '@/components/model/ReferencePicker';
@@ -96,6 +99,7 @@ export function ComparePage() {
   const unit = lengthUnitFor(unitSystem);
   const t = useT();
   const tc = t.compare;
+  const newPersonLabel = t.studio.page.newPerson;
   const locale = useLocale();
   const referenceList = referenceObjects(locale);
   // Startansicht passend zur gespeicherten Szene (nebeneinander von vorne, Füße von oben)
@@ -127,7 +131,7 @@ export function ComparePage() {
   const items: Item[] = useMemo(() => {
     const sources: { id: string; alias: string; content: ProfileContent }[] = [];
     if (sel.includeDraft && !(draftProfileId && sel.ids.includes(draftProfileId))) {
-      sources.push({ id: DRAFT_ID, alias: tc.draftAlias(draftAlias), content: draftContent });
+      sources.push({ id: DRAFT_ID, alias: tc.draftAlias(draftAlias.trim() || newPersonLabel), content: draftContent });
     }
     for (const id of sel.ids) {
       if (isExampleId(id)) {
@@ -147,7 +151,7 @@ export function ComparePage() {
       if (!data.metrics || !data.meshes) return [];
       return [{ id: s.id, alias: s.alias, content, stored: s.content, metrics: data.metrics, data, color: seriesColor(i, theme), provenance: content.provenance, stateMissing: !switched }];
     });
-  }, [sel.ids, sel.includeDraft, sel.stateView, sel.stateOverrides, profiles, draftContent, draftAlias, draftProfileId, theme, tc, locale, unit]);
+  }, [sel.ids, sel.includeDraft, sel.stateView, sel.stateOverrides, profiles, draftContent, draftAlias, draftProfileId, theme, tc, locale, unit, newPersonLabel]);
 
   const baselineId = items.some((i) => i.id === baseline) ? baseline : (items[0]?.id ?? '');
   const diffs = useMemo(() => computeDifferences(items, baselineId, locale), [items, baselineId, locale]);
@@ -185,6 +189,32 @@ export function ComparePage() {
   const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder);
   const peopleLoading = scene !== 'models' && items.length > 0 && fitted.length === 0;
   const canDrag = scene === 'people' && peopleArr === 'sideBySide';
+  // „Vergleich in Worten“: Maße im gezeigten Zustand; Körperpunkte und Modellfüße nur, wenn Körper angepasst sind
+  const commentaryPersons: CommentaryPerson[] = useMemo(
+    () =>
+      items.map((it) => {
+        const f = fitted.find((x) => x.id === it.id);
+        const b = it.content.bodyParameters;
+        const foot = effectiveFootLength(b);
+        return {
+          id: it.id,
+          alias: it.alias,
+          // Ohne Angabe: Standardgröße wie am Körpermodell, als Annahme gekennzeichnet
+          heightMm: f ? f.heightMm : (b.heightMm ?? DEFAULT_HEIGHT_MM),
+          heightAssumed: b.heightMm === undefined,
+          penis: {
+            state: it.content.measurementProtocol.state,
+            lengthMm: it.content.measurements.lengthMm,
+            girthMm: it.metrics.crossSections[1]?.circumferenceMm ?? null,
+            volumeMm3: it.metrics.volumeModelMm3,
+          },
+          footLengthMm: foot ? foot.mm : f ? f.human.achieved.footLengthMm : null,
+          footSource: foot ? foot.source : f ? 'model' : null,
+          ...(f ? { levels: f.levels } : {}),
+        };
+      }),
+    [items, fitted],
+  );
   const lineupApplies = scene === 'feet' || canDrag;
   const orderRow = (o: LineupOrder) => {
     if (o === 'selection') return sel.setPersonOrder([]);
@@ -722,6 +752,7 @@ export function ComparePage() {
             )}
             {peopleLoading && <p className="small muted">{tc.loadingBodies}</p>}
             {scene === 'feet' && <FeetCard persons={feet.persons} items={items} baselineId={baselineId} unit={unit} unitSystem={unitSystem} />}
+            {!masked && items.length > 0 && <CommentaryCard persons={commentaryPersons} baselineId={baselineId} />}
             {blendInfo && blendInfo.data.metrics && (
               <p className="small" data-testid="blend-info">
                 {tc.blendInfo(

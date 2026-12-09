@@ -33,6 +33,9 @@ function formatLongLength(mm: number, system: UnitSystem, tag: string): string {
   return mm >= 1000 ? `${formatNumber(mm / 1000, 2, tag)} m` : formatLength(mm, 'cm', { locale: tag });
 }
 
+/** Sichtbare Sätze, bevor „Alle zeigen“ gewählt wird. */
+const COLLAPSED_LINES = 8;
+
 export function CommentaryCard({ persons, baselineId }: { persons: CommentaryPerson[]; baselineId: string }) {
   const locale = useLocale();
   const hydrated = useHydrated();
@@ -49,10 +52,11 @@ export function CommentaryCard({ persons, baselineId }: { persons: CommentaryPer
   const bodyId = useId();
   const ui = COMMENTARY_UI[locale];
 
+  const [expanded, setExpanded] = useState(false);
   const lines = useMemo(() => {
     const tag = LOCALE_TAG[locale];
     const unit = lengthUnitFor(unitSystem);
-    return commentary({
+    const all = commentary({
       persons,
       baselineId,
       tone,
@@ -62,7 +66,10 @@ export function CommentaryCard({ persons, baselineId }: { persons: CommentaryPer
       formatLongLength: (mm) => formatLongLength(mm, unitSystem, tag),
       formatVolume: (mm3) => formatVolume(mm3, unitSystem, { locale: tag }),
     });
+    // Viele Personen: Gruppensätze (Reihenfolge, Summe, knappstes Paar) zuerst, dann die Einzelheiten
+    return persons.length > 3 ? [...all.filter((l) => l.kind === 'group'), ...all.filter((l) => l.kind !== 'group')] : all;
   }, [persons, baselineId, tone, locale, seed, unitSystem]);
+  const shown = expanded ? lines : lines.slice(0, COLLAPSED_LINES);
 
   return (
     <section className="card commentary-card" data-testid="commentary-card" data-tone={tone} aria-labelledby={titleId}>
@@ -108,7 +115,7 @@ export function CommentaryCard({ persons, baselineId }: { persons: CommentaryPer
           </p>
         ) : (
           <ul className="commentary-list" aria-live="polite" data-testid="commentary-list">
-            {lines.map((l, i) => {
+            {shown.map((l, i) => {
               const Icon = KIND_ICON[l.kind];
               return (
                 // Neuer Schlüssel bei neuem Text: geänderte Sätze blenden sanft ein, unveränderte bleiben stehen.
@@ -124,6 +131,11 @@ export function CommentaryCard({ persons, baselineId }: { persons: CommentaryPer
               );
             })}
           </ul>
+        )}
+        {lines.length > COLLAPSED_LINES && (
+          <button type="button" className="btn btn-sm btn-ghost commentary-more no-print" data-testid="commentary-more" onClick={() => setExpanded((x) => !x)}>
+            {expanded ? ui.showLess : ui.showAll(lines.length)}
+          </button>
         )}
       </div>
     </section>

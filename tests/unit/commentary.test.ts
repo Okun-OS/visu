@@ -289,7 +289,7 @@ describe('Determinismus und Sprachen', () => {
       Array.isArray(o) ? o.length : typeof o === 'object' && o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, shape(v)])) : typeof o;
     expect(shape(COMMENTARY_TEXTS.en)).toEqual(shape(COMMENTARY_TEXTS.de));
     expect(shape(COMMENTARY_TEXTS.fr)).toEqual(shape(COMMENTARY_TEXTS.de));
-    for (const l of LOCALES) for (const v of Object.values(COMMENTARY_UI[l])) expect(v.trim().length).toBeGreaterThan(1);
+    for (const l of LOCALES) for (const v of Object.values(COMMENTARY_UI[l])) expect((typeof v === 'function' ? v(3) : v).trim().length).toBeGreaterThan(1);
   });
 });
 
