@@ -14,3 +14,6 @@ next-env.d.ts
 
 # Lizenzierte Vorlagenmodelle (ADR-0013): niemals einchecken – das Repository ist öffentlich.
 assets-private/
+
+# Temporäre Arbeitskopien paralleler Agenten (git worktrees) – nie einchecken
+.claude/worktrees/
