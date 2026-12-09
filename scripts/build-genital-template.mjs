@@ -27,7 +27,8 @@ const cfgPath = join(SRC, 'template.config.json');
 if (!existsSync(cfgPath)) fail(`${cfgPath} fehlt. Anleitung: docs/vorlagenmodell.md`);
 const cfg = JSON.parse(await readFile(cfgPath, 'utf8'));
 
-const problems = checkLicense(cfg.license);
+const preview = process.argv.includes('--preview');
+const problems = checkLicense(cfg.license, { preview });
 if (problems.length) fail(`Lizenzangaben unvollständig – es wird nichts gebaut:\n  - ${problems.join('\n  - ')}`);
 
 const modelFile = join(SRC, cfg.model ?? '');
@@ -66,15 +67,41 @@ for (const kind of ['albedo', 'normal', 'roughness']) {
 }
 if (!mesh.uvs && images.length) fail('Das Netz hat keine Texturkoordinaten, aber Texturen wurden angegeben.');
 
+// Optionale Eichelmaske (1 Byte je Vertex in OBJ-Reihenfolge): macht die Erkennung des Kranzes robust
+let glansMask = null;
+if (cfg.glansMask) {
+  const p = join(SRC, cfg.glansMask);
+  if (!existsSync(p)) fail(`Eichelmaske fehlt: ${p}`);
+  glansMask = new Uint8Array(await readFile(p));
+  if (glansMask.length !== mesh.positions.length / 3) fail(`Eichelmaske hat ${glansMask.length} Einträge, das Netz ${mesh.positions.length / 3} Vertices.`);
+}
+
+// Zusatzteile (z. B. „scrotum“): eigene OBJ-Dateien, gleiche Texturen
+const extraParts = {};
+for (const [name, file] of Object.entries(cfg.parts ?? {})) {
+  const p = join(SRC, file);
+  if (!existsSync(p)) fail(`Teil „${name}“ fehlt: ${p}`);
+  extraParts[name] = parseObj(await readFile(p, 'utf8'));
+}
+
 const sourceHash = createHash('sha256').update(raw).digest('hex');
 const { manifest, bin } = packTemplate({
   positions: mesh.positions,
   uvs: mesh.uvs,
   indices: mesh.indices,
   images,
-  hints: { base: h.base, tip: h.tip, dorsal: h.dorsal, ...(Number.isFinite(h.coronaDorsalFraction) ? { coronaDorsalFraction: h.coronaDorsalFraction } : {}) },
+  hints: {
+    base: h.base,
+    tip: h.tip,
+    dorsal: h.dorsal,
+    ...(vec(h.up) ? { up: h.up } : {}),
+    ...(Number.isFinite(h.coronaDorsalFraction) ? { coronaDorsalFraction: h.coronaDorsalFraction } : {}),
+  },
   license: cfg.license,
   variant: cfg.circumcision,
+  parts: extraParts,
+  preview,
+  glansMask,
   source: { file: cfg.model, sha256: sourceHash },
 });
 await mkdir(OUT, { recursive: true });
@@ -82,5 +109,5 @@ await writeFile(join(OUT, 'template.bin'), bin);
 await writeFile(join(OUT, 'template.json'), JSON.stringify(manifest, null, 2));
 process.stdout.write(
   `✓ Vorlage gebaut: ${manifest.vertexCount} Vertices, ${manifest.indexCount / 3} Dreiecke, ${images.length} Texturen, ` +
-    `${(bin.byteLength / 1048576).toFixed(1)} MB → ${OUT}/ (nicht einchecken)\n`,
+    `${(bin.byteLength / 1048576).toFixed(1)} MB → ${OUT}/ (nicht einchecken)${preview ? ' · VORSCHAU: Lizenz/Herkunft nicht vollständig bestätigt' : ''}\n`,
 );

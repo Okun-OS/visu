@@ -82,6 +82,27 @@ Alle Punkte müssen mit „ja“ beantwortet sein. Bei Zweifeln den Anbieter um 
 Claude kann die Schritte 2 bis 5 übernehmen, wenn die Dateien in der Arbeitsumgebung liegen (z. B. hochgeladen) und die
 Lizenzangaben vorliegen. Die Dateien werden dabei nicht eingecheckt.
 
+## 3a. Vorschau, Zusatzteile, Eichelmaske
+
+- **Vorschau:** Stehen Angaben noch nicht fest (z. B. Lizenz nur aus zweiter Hand, Herkunft „Skulptur, kein Scan“ unbestätigt),
+  werden sie in `license.unverified` aufgeführt. Gebaut wird dann nur mit `--preview`. Die App zeigt einen deutlichen
+  Hinweis „Vorschau – nicht veröffentlichen“. Ohne Vorschau-Kennzeichen lehnt die App solche Vorlagen ab.
+- **Hodensack als eigenes Teil:** `"parts": { "scrotum": "scrotum.obj" }`. Er wird nicht verformt, sondern starr an der
+  Basis angesetzt (am Schaftrahmen ausgerichtet), mit dem Basisumfang und dem Größenregler skaliert; der Hängegrad streckt
+  ihn nach unten. Ist er vorhanden, ersetzt er den parametrischen Hodensack.
+- **Eichelmaske:** `"glansMask": "penis.glans.bin"` (1 Byte je Vertex, 1 = Eichel). Damit wird der Eichelkranz auch dann
+  sicher erkannt, wenn der Schaft breiter ist als die Eichel.
+- **Blender-Dateien:** `scripts/blender/export-template.py` öffnet die Datei ohne eingebettete Skripte, wertet das Netz mit
+  allen Modifikatoren aus und schreibt die Dateien oben (bisher für „Realistic Penis Rigged“ von ThineCrawler eingerichtet).
+
+### Aktueller Kandidat (Stand 2026-12-09)
+
+„Realistic Penis Rigged“ von **ThineCrawler** (öffentliches Archiv des Künstlers). Die Referenzseite peniscomparator.com
+nennt in ihrem Impressum (Abschnitt 8) für ihr Penismodell den Urheber ThineCrawler und die Lizenz **CC BY-SA 4.0**.
+**Noch offen:** eine Lizenzangabe des Urhebers selbst und die Bestätigung, dass es eine Skulptur und kein Scan einer realen
+Person ist. Bis dahin nur als lokale Vorschau. Unter CC BY-SA 4.0 dürfte die angepasste Vorlage mit Namensnennung und unter
+gleicher Lizenz auch veröffentlicht werden.
+
 ## 4. Was maßtreu ist und was von der Vorlage kommt
 
 | Aus den Eingaben (exakt) | Aus der Vorlage |

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 – 2026-12-09 (Vorlage aus dem Archiv des Künstlers, Vorschau)
+
+### Hinzugefügt
+- Vorlagen-Pipeline: Vorschaumodus für noch unbestätigte Lizenz/Herkunft (deutlicher Hinweis in der App),
+  Hodensack als starres Zusatzteil, Eichelmaske, Blender-Export ohne eingebettete Skripte (`scripts/blender/export-template.py`)
+- Studio: Knopf „Auf ‚unbeschnitten‘ umstellen“, wenn die Vorlage nur diese Variante hat
+- Tests: Vorschaumodus, Zusatzteil, Eichelmaske, starre Platzierung
+
+### Behoben
+- Körperkontext: ausgeblendete Körperteile (z. B. die Hand in der freien Ansicht) verdecken nichts mehr
+
 ## 0.5.0 – 2026-12-09 (Variante B: Realismus aus eigener Erzeugung)
 
 ### Hinzugefügt

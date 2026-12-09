@@ -23,7 +23,7 @@ export function loadGenitalTemplate(): Promise<LoadedTemplate | null> {
       const asset = parseTemplateAsset(manifest, await bRes.arrayBuffer());
       // Einmalige Parametrisierung (je nach Auflösung einige hundert Millisekunden)
       await new Promise((r) => setTimeout(r, 0));
-      const param = parameterizeTemplate({ positions: asset.positions, indices: asset.indices }, asset.manifest.hints);
+      const param = parameterizeTemplate({ positions: asset.positions, indices: asset.indices }, asset.manifest.hints, { glansMask: asset.glansMask });
       return { asset, param };
     })().catch(() => null);
   }

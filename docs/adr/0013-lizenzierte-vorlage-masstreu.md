@@ -58,3 +58,13 @@ Das Repository ist öffentlich. Ein gekauftes Modell darf deshalb nie eingecheck
 - Deployment: Die Vorlage gehört zum gebauten `out/`, nie ins Repository. Wer aus dem Repository baut, erhält die App
   ohne Vorlage.
 - Anleitung für Auswahl, Lizenzprüfung und Einbindung: `docs/vorlagenmodell.md`.
+
+## Nachtrag (2026-12-09): Vorschau, Zusatzteile, Eichelmaske
+
+- Unbestätigte Lizenz-/Herkunftsangaben sind nur in einer gekennzeichneten lokalen Vorschau zulässig (`--preview`,
+  `license.unverified`); die App zeigt den Status sichtbar an und lehnt solche Vorlagen ohne Kennzeichen ab.
+- Zusatzteil Hodensack: starr am Schaftrahmen der Basis, skaliert mit dem Basisumfang; ersetzt den parametrischen Hodensack.
+- Eichelmaske des Urhebers für eine robuste Kranz-Erkennung.
+- Erster echter Kandidat: „Realistic Penis Rigged“ (ThineCrawler), Lizenz laut Referenzseite CC BY-SA 4.0 – Bestätigung durch
+  den Urheber und Herkunft (Skulptur, kein Scan) stehen aus.
+

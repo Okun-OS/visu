@@ -15,15 +15,36 @@ export interface TemplateLicense {
   license: string;
   licenseUrl?: string;
   acquired: string;
-  allowsModification: true;
-  allowsDistributionInApp: true;
-  isScanOfRealPerson: false;
-  adultContentAllowed: true;
+  allowsModification: boolean;
+  allowsDistributionInApp: boolean;
+  isScanOfRealPerson: boolean;
+  adultContentAllowed: boolean;
+  /** Noch nicht bestätigte Angaben (nur lokale Vorschau zulässig). */
+  unverified?: string[];
   attributionRequired?: boolean;
   attributionText?: string;
 }
 
 export type TextureKind = 'albedo' | 'normal' | 'roughness';
+
+interface BufferRef {
+  byteOffset: number;
+  byteLength: number;
+}
+
+export interface TemplatePartRef {
+  vertexCount: number;
+  indexCount: number;
+  positions: BufferRef;
+  uvs: BufferRef | null;
+  indices: BufferRef;
+}
+
+export interface TemplatePart {
+  positions: Float32Array;
+  uvs: Float32Array | null;
+  indices: Uint32Array;
+}
 
 export interface TemplateManifest {
   format: typeof TEMPLATE_FORMAT;
@@ -39,8 +60,14 @@ export interface TemplateManifest {
     positions: { byteOffset: number; byteLength: number };
     uvs: { byteOffset: number; byteLength: number } | null;
     indices: { byteOffset: number; byteLength: number };
+    /** Optional: 1 Byte je Vertex, 1 = Eichel (vom Urheber markiert). */
+    glansMask?: { byteOffset: number; byteLength: number } | null;
   };
   textures: { kind: TextureKind; mime: string; byteOffset: number; byteLength: number }[];
+  /** Starre Zusatzteile, z. B. Hodensack (wird nicht verformt, nur mitgeführt und skaliert). */
+  parts?: { scrotum?: TemplatePartRef };
+  /** Lokale Vorschau: Lizenz/Herkunft noch nicht vollständig bestätigt (Hinweis in der App, nicht veröffentlichen). */
+  preview?: boolean;
 }
 
 export interface TemplateAsset {
@@ -49,6 +76,8 @@ export interface TemplateAsset {
   uvs: Float32Array | null;
   indices: Uint32Array;
   textures: { kind: TextureKind; mime: string; bytes: Uint8Array }[];
+  scrotum: TemplatePart | null;
+  glansMask: Uint8Array | null;
 }
 
 /** Gegenstück zu `maskBytes` im Build-Skript (xorshift32-Schlüsselstrom; kein Kopierschutz). */
@@ -74,8 +103,12 @@ export function validateManifest(m: unknown): m is TemplateManifest {
   if (o.format !== TEMPLATE_FORMAT || o.version !== TEMPLATE_VERSION) return false;
   if (!o.hints || !isVec3(o.hints.base) || !isVec3(o.hints.tip) || !isVec3(o.hints.dorsal)) return false;
   const l = o.license;
-  if (!l || !l.title || !l.author || !l.license || l.allowsModification !== true || l.allowsDistributionInApp !== true) return false;
-  if (l.isScanOfRealPerson !== false || l.adultContentAllowed !== true) return false;
+  if (!l || !l.title || !l.author || !l.license) return false;
+  // Offene Angaben sind nur in einer ausdrücklich gekennzeichneten Vorschau zulässig.
+  const open = new Set(o.preview === true && Array.isArray(l.unverified) ? l.unverified : []);
+  const ok = (k: string, cond: boolean) => cond || open.has(k);
+  if (!ok('allowsModification', l.allowsModification === true) || !ok('allowsDistributionInApp', l.allowsDistributionInApp === true)) return false;
+  if (!ok('isScanOfRealPerson', l.isScanOfRealPerson === false) || !ok('adultContentAllowed', l.adultContentAllowed === true)) return false;
   if (!o.buffers?.positions || !o.buffers.indices) return false;
   return Number.isInteger(o.vertexCount) && Number.isInteger(o.indexCount);
 }
@@ -93,5 +126,19 @@ export function parseTemplateAsset(manifest: unknown, bin: ArrayBuffer): Templat
   }
   for (let i = 0; i < indices.length; i++) if (indices[i]! >= manifest.vertexCount) throw new Error('Vorlagenmodell: Index außerhalb.');
   const textures = manifest.textures.map((t) => ({ kind: t.kind, mime: t.mime, bytes: bytes.subarray(t.byteOffset, t.byteOffset + t.byteLength) }));
-  return { manifest, positions, uvs, indices, textures };
+  const sp = manifest.parts?.scrotum;
+  let scrotum: TemplatePart | null = null;
+  if (sp) {
+    scrotum = {
+      positions: new Float32Array(buf, sp.positions.byteOffset, sp.positions.byteLength / 4),
+      uvs: sp.uvs ? new Float32Array(buf, sp.uvs.byteOffset, sp.uvs.byteLength / 4) : null,
+      indices: new Uint32Array(buf, sp.indices.byteOffset, sp.indices.byteLength / 4),
+    };
+    if (scrotum.positions.length !== sp.vertexCount * 3) throw new Error('Vorlagenmodell: Teil „scrotum“ passt nicht zum Manifest.');
+    for (let i = 0; i < scrotum.indices.length; i++) if (scrotum.indices[i]! >= sp.vertexCount) throw new Error('Vorlagenmodell: Index außerhalb.');
+  }
+  const gm = b.glansMask;
+  const glansMask = gm ? bytes.subarray(gm.byteOffset, gm.byteOffset + gm.byteLength) : null;
+  if (glansMask && glansMask.length !== manifest.vertexCount) throw new Error('Vorlagenmodell: Eichelmaske passt nicht zum Manifest.');
+  return { manifest, positions, uvs, indices, textures, scrotum, glansMask };
 }

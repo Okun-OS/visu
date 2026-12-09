@@ -22,19 +22,29 @@ export function maskBytes(bytes, seed = 0x56495355) {
   return bytes;
 }
 
-/** Pflichtangaben zur Lizenz; ohne sie wird nichts gebaut. */
-export function checkLicense(lic) {
+/** Angaben, die als „noch nicht bestätigt“ markiert werden dürfen (nur lokale Vorschau, `--preview`). */
+export const VERIFIABLE = ['license', 'allowsModification', 'allowsDistributionInApp', 'isScanOfRealPerson', 'adultContentAllowed'];
+
+/**
+ * Pflichtangaben zur Lizenz; ohne sie wird nichts gebaut.
+ * Im Vorschaumodus dürfen Angaben, die in `license.unverified` stehen, noch offen sein. Die Vorlage wird dann als
+ * Vorschau gekennzeichnet und die App zeigt das sichtbar an. Vor einer Veröffentlichung muss alles bestätigt sein.
+ */
+export function checkLicense(lic, opts = {}) {
   const problems = [];
   if (!lic || typeof lic !== 'object') return ['Lizenzangaben fehlen (license).'];
+  const open = new Set(Array.isArray(lic.unverified) ? lic.unverified.filter((k) => VERIFIABLE.includes(k)) : []);
+  if (open.size && !opts.preview) problems.push(`Unbestätigte Angaben (${[...open].join(', ')}): nur als lokale Vorschau mit --preview baubar.`);
+  const skip = (k) => opts.preview && open.has(k);
   for (const key of ['title', 'author', 'source', 'license', 'acquired']) {
     if (typeof lic[key] !== 'string' || lic[key].trim().length === 0) problems.push(`license.${key} fehlt.`);
   }
-  if (lic.allowsModification !== true) problems.push('license.allowsModification muss true sein (Verformung ist eine Bearbeitung).');
-  if (lic.allowsDistributionInApp !== true)
+  if (!skip('allowsModification') && lic.allowsModification !== true) problems.push('license.allowsModification muss true sein (Verformung ist eine Bearbeitung).');
+  if (!skip('allowsDistributionInApp') && lic.allowsDistributionInApp !== true)
     problems.push('license.allowsDistributionInApp muss true sein (das Modell wird mit der App an Nutzer ausgeliefert).');
-  if (lic.isScanOfRealPerson !== false)
+  if (!skip('isScanOfRealPerson') && lic.isScanOfRealPerson !== false)
     problems.push('license.isScanOfRealPerson muss false sein (keine Reproduktion realer Personen, siehe Briefing).');
-  if (lic.adultContentAllowed !== true) problems.push('license.adultContentAllowed muss true sein (Nutzung in einer Erwachsenen-Anwendung).');
+  if (!skip('adultContentAllowed') && lic.adultContentAllowed !== true) problems.push('license.adultContentAllowed muss true sein (Nutzung in einer Erwachsenen-Anwendung).');
   if (lic.attributionRequired === true && (typeof lic.attributionText !== 'string' || !lic.attributionText.trim()))
     problems.push('license.attributionText fehlt, obwohl eine Namensnennung verlangt wird.');
   return problems;
@@ -190,7 +200,7 @@ export function parseGlb(buffer) {
 }
 
 /** Packt Netz + Bilder in Manifest (JSON) und maskierten Binärblock. */
-export function packTemplate({ positions, uvs, indices, images, hints, license, source, variant }) {
+export function packTemplate({ positions, uvs, indices, images, hints, license, source, variant, parts: extraParts, preview, glansMask }) {
   const parts = [];
   let offset = 0;
   const push = (bytes) => {
@@ -209,8 +219,20 @@ export function packTemplate({ positions, uvs, indices, images, hints, license, 
     positions: push(asBytes(positions)),
     uvs: uvs ? push(asBytes(uvs)) : null,
     indices: push(asBytes(indices)),
+    glansMask: glansMask ? push(glansMask) : null,
   };
   const textures = images.map((im) => ({ kind: im.kind, mime: im.mime, ...push(im.bytes) }));
+  // Zusatzteile (z. B. Hodensack): werden nicht verformt, nur starr mitgeführt
+  const partRefs = {};
+  for (const [name, m] of Object.entries(extraParts ?? {})) {
+    partRefs[name] = {
+      vertexCount: m.positions.length / 3,
+      indexCount: m.indices.length,
+      positions: push(asBytes(m.positions)),
+      uvs: m.uvs ? push(asBytes(m.uvs)) : null,
+      indices: push(asBytes(m.indices)),
+    };
+  }
   const bin = new Uint8Array(offset);
   let o = 0;
   for (const p of parts) {
@@ -225,6 +247,8 @@ export function packTemplate({ positions, uvs, indices, images, hints, license, 
     indexCount: indices.length,
     hints,
     ...(variant === 'circumcised' || variant === 'uncircumcised' ? { variant } : {}),
+    ...(Object.keys(partRefs).length ? { parts: partRefs } : {}),
+    ...(preview ? { preview: true } : {}),
     license,
     source,
     buffers,

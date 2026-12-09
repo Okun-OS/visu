@@ -280,6 +280,8 @@ float skGloss;`,
   vec3 dMax = uCropMax - p;
   float edge = min( min( min( dMin.x, dMin.y ), dMin.z ), min( min( dMax.x, dMax.y ), dMax.z ) );
   diffuseColor.a *= smoothstep( 0.0, uCropFade, edge );
+  // Vollständig ausgeblendete Bereiche verwerfen: sonst schreiben sie Tiefe und verdecken Dahinterliegendes
+  if ( diffuseColor.a < 0.02 ) discard;
 #endif
 }`,
       )

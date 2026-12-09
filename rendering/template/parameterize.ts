@@ -25,6 +25,8 @@ export interface TemplateHints {
   dorsal: Vec3;
   /** Optional: dorsale Lage des Koronarands als Anteil der Länge (0…1), falls die Automatik danebenliegt. */
   coronaDorsalFraction?: number;
+  /** Optional: Richtung „oben“ (Schwerkraft) der Vorlage, für starr mitgeführte Teile wie den Hodensack. */
+  up?: Vec3;
 }
 
 export interface CenterlinePoly {
@@ -348,6 +350,8 @@ export interface ParameterizeOptions {
   stations?: number;
   angles?: number;
   centerlineNodes?: number;
+  /** Optional: 1 Byte je Vertex, 1 = Eichel. Dann ist der Kranz je Winkel die größte Ausdehnung der Eichel. */
+  glansMask?: Uint8Array | null;
 }
 
 /** Vollständige Parametrisierung einer Vorlage. */
@@ -405,6 +409,29 @@ export function parameterizeTemplate(mesh: TemplateMesh, hints: TemplateHints, o
     rimS[k] = st[bestI]!;
     rimT[k] = (kk / angles) * TAU;
     rimR[k] = best;
+  }
+  // Mit Eichelmaske: je Winkel der Eichel-Vertex mit größtem Radius (robust, wenn der Schaft breiter ist als die Eichel)
+  if (opts.glansMask) {
+    const mask = opts.glansMask;
+    const bestR = new Float64Array(rimAngles).fill(-1);
+    for (let v = 0; v < V; v++) {
+      if (!mask[v] || s[v]! > L * 0.995) continue;
+      const k = Math.floor((((theta[v]! / TAU) % 1) + 1) % 1 * rimAngles) % rimAngles;
+      if (rho[v]! > bestR[k]!) {
+        bestR[k] = rho[v]!;
+        rimS[k] = s[v]!;
+        rimR[k] = rho[v]!;
+      }
+    }
+    for (let k = 0; k < rimAngles; k++) {
+      rimT[k] = ((k + 0.5) / rimAngles) * TAU;
+      if (bestR[k]! < 0) {
+        // Lücke: Nachbarn übernehmen
+        const kk = (k + 1) % rimAngles;
+        rimS[k] = rimS[kk]!;
+        rimR[k] = rimR[kk]!;
+      }
+    }
   }
   // Leicht glätten (Rauschen der Stationen).
   const sm = Float64Array.from(rimS);

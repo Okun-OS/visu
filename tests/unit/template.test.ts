@@ -7,7 +7,7 @@ import { resolveModel } from '@/domain/measurement/resolve';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { centerlineFrame, tipPosition } from '@/domain/model/centerline';
 import { coronaRimPerimeter, createModelProfile } from '@/domain/model/profile';
-import { axialMap, deformTemplate } from '@/rendering/template/deform';
+import { axialMap, deformTemplate, placeRigidPart } from '@/rendering/template/deform';
 import { parameterizeTemplate, segmentsEnvelopePerimeter, sliceByField } from '@/rendering/template/parameterize';
 import { makeSyntheticTemplate } from '../fixtures/syntheticTemplate';
 
@@ -83,6 +83,31 @@ describe('Vorlage parametrisieren', () => {
       }
     }
     expect(right / nr - left / nl).toBeGreaterThan(0.0001);
+  });
+});
+
+describe('Vorlage mit Eichelmaske', () => {
+  it('Kranz aus der Maske: auch wenn der Schaft breiter ist als die Eichel', () => {
+    // Maske: alle Vertices ab dem (schrägen) Kranzbeginn der synthetischen Vorlage
+    const P = synth.mesh.positions;
+    const mask = new Uint8Array(P.length / 3);
+    for (let v = 0; v < mask.length; v++) mask[v] = param.s[v]! / 0.001 > 108 + 12 * (1 - Math.cos(param.theta[v]!)) * 0.5 ? 1 : 0;
+    const pm = parameterizeTemplate(synth.mesh, synth.hints, { glansMask: mask });
+    expect(Math.abs(pm.coronaDorsalS / 0.001 - synth.truth.crestDorsal)).toBeLessThan(1.5);
+    const n = pm.rim.s.length;
+    expect(pm.rim.s[n / 2]! - pm.rim.s[0]!).toBeGreaterThan(0.008); // schräg: ventral weiter distal
+  });
+});
+
+describe('Starre Zusatzteile', () => {
+  it('Basis wird zum Ursprung, Schaftachse zu +X, Dorsalrichtung zu +Y', () => {
+    const h = synth.hints;
+    const pts = new Float32Array([...h.base, ...h.tip, h.base[0] + h.dorsal[0] * 0.01, h.base[1] + h.dorsal[1] * 0.01, h.base[2] + h.dorsal[2] * 0.01]);
+    const out = placeRigidPart(pts, { base: h.base, tip: h.tip, dorsal: h.dorsal }, 1000);
+    expect(Math.hypot(out[0]!, out[1]!, out[2]!)).toBeLessThan(1e-3); // Float32-Genauigkeit
+    expect(out[3]).toBeGreaterThan(100); // Spitze vorn
+    expect(Math.abs(out[5]!)).toBeLessThan(1);
+    expect(out[7]).toBeCloseTo(10, 3); // 10 mm dorsal = oben
   });
 });
 

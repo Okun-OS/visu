@@ -94,6 +94,45 @@ describe('Vorlagenmodell: Lizenzprüfung', () => {
   });
 });
 
+describe('Vorlagenmodell: Vorschaumodus (Lizenz/Herkunft noch offen)', () => {
+  const open = { ...LICENSE, isScanOfRealPerson: true, unverified: ['isScanOfRealPerson'] };
+  it('ohne --preview wird nicht gebaut, mit --preview nur gekennzeichnet', () => {
+    expect(checkLicense(open).join(' ')).toMatch(/--preview/);
+    expect(checkLicense(open, { preview: true })).toEqual([]);
+    // Nicht gelistete Angaben bleiben Pflicht – auch in der Vorschau
+    expect(checkLicense({ ...open, allowsModification: false }, { preview: true }).join(' ')).toMatch(/allowsModification/);
+  });
+  it('Laufzeit akzeptiert offene Angaben nur mit Vorschau-Kennzeichen', () => {
+    const base = { positions, uvs, indices, images: [], hints: synth.hints, license: open, source: { file: 'x', sha256: '0' } };
+    expect(validateManifest(packTemplate(base).manifest)).toBe(false);
+    const pv = packTemplate({ ...base, preview: true });
+    expect(pv.manifest.preview).toBe(true);
+    expect(validateManifest(pv.manifest)).toBe(true);
+  });
+});
+
+describe('Vorlagenmodell: Zusatzteil und Eichelmaske', () => {
+  it('Hodensack-Teil und Eichelmaske werden verlustfrei transportiert', () => {
+    const small = makeSyntheticTemplate({ rings: 10, segments: 8 });
+    const mask = new Uint8Array(positions.length / 3).map((_, i) => (i % 3 === 0 ? 1 : 0));
+    const { manifest, bin } = packTemplate({
+      positions,
+      uvs,
+      indices,
+      images: [],
+      hints: synth.hints,
+      license: LICENSE,
+      source: { file: 'x', sha256: '0' },
+      parts: { scrotum: small.mesh },
+      glansMask: mask,
+    });
+    const asset = parseTemplateAsset(JSON.parse(JSON.stringify(manifest)), bin.buffer.slice(0));
+    expect(asset.scrotum!.positions.length).toBe(small.mesh.positions.length);
+    expect(Array.from(asset.scrotum!.indices.subarray(0, 9))).toEqual(Array.from(small.mesh.indices.subarray(0, 9)));
+    expect(Array.from(asset.glansMask!.subarray(0, 12))).toEqual(Array.from(mask.subarray(0, 12)));
+  });
+});
+
 describe('Vorlagenmodell: Import und Laufzeitformat', () => {
   it('OBJ → Paket → Laufzeit: Geometrie unverändert, Binärblock ist maskiert', () => {
     const mesh = parseObj(toObj(positions, uvs, indices));

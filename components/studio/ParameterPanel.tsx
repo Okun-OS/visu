@@ -376,10 +376,29 @@ export function ParameterPanel({
               {template.asset.manifest.license.attributionText ??
                 tp.templateSource(template.asset.manifest.license.title, template.asset.manifest.license.author, template.asset.manifest.license.license)}
             </p>
+            {template.asset.manifest.preview && (
+              <p className="small" style={{ color: 'var(--warning)' }} data-testid="template-preview">
+                {tp.templatePreview}
+              </p>
+            )}
             {useTemplateModel &&
               template.asset.manifest.variant &&
               template.asset.manifest.variant !== (s.circumcision === 'circumcised' ? 'circumcised' : 'uncircumcised') && (
-                <p className="small muted">{tp.templateVariantMismatch}</p>
+                <div className="stack" style={{ gap: 6 }}>
+                  <p className="small muted">{tp.templateVariantMismatch}</p>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      update((c) => {
+                        c.shape.circumcision = template.asset.manifest.variant!;
+                        if (template.asset.manifest.variant === 'uncircumcised') c.shape.foreskinCoverage = 0;
+                      }, 'shape.circumcision')
+                    }
+                  >
+                    {tp.templateSwitchVariant(t.enums.circumcision[template.asset.manifest.variant])}
+                  </button>
+                </div>
               )}
           </div>
         )}

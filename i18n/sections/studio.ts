@@ -103,6 +103,8 @@ const de = {
     templateHelp:
       'Lizenziertes Vorlagenmodell, maßtreu auf die Eingaben verformt (Länge, alle Umfänge, Eichellänge und -umfang, Krümmung). Feinform und Hautbild stammen aus der Vorlage; Kranz-, Unterseiten- und Eichelfarben-Regler wirken nur auf das parametrische Modell.',
     templateSource: (title: string, author: string, license: string) => `Vorlage: „${title}“ von ${author} · Lizenz: ${license}`,
+    templatePreview: 'Vorschau: Lizenz und Herkunft der Vorlage sind noch nicht bestätigt – nur lokal verwenden, nicht veröffentlichen.',
+    templateSwitchVariant: (variant: string) => `Auf „${variant}“ umstellen`,
     templateVariantMismatch: 'Die Vorlage passt nicht zum gewählten Beschneidungsstatus – dafür wird das parametrische Modell gezeigt.',
     curvature: 'Krümmung',
     curvatureHelp: 'Winkel zwischen der Richtung an der Basis und an der Spitze (gleichmäßig verteilt). Keine medizinische Bewertung.',
@@ -307,6 +309,8 @@ const en: Section = {
     templateHelp:
       'Licensed template model, deformed to match your input exactly (length, all girths, glans length and girth, curvature). Fine shape and skin detail come from the template; the corona, underside and glans color sliders only affect the parametric model.',
     templateSource: (title, author, license) => `Template: “${title}” by ${author} · License: ${license}`,
+    templatePreview: 'Preview: the template’s license and origin are not yet confirmed – use locally only, do not publish.',
+    templateSwitchVariant: (variant) => `Switch to “${variant}”`,
     templateVariantMismatch: 'The template does not match the selected circumcision status – the parametric model is shown instead.',
     curvature: 'Curvature',
     curvatureHelp: 'Angle between the direction at the base and at the tip (evenly distributed). No medical assessment.',
@@ -509,6 +513,8 @@ const fr: Section = {
     templateHelp:
       'Modèle sous licence, déformé pour correspondre exactement à vos saisies (longueur, toutes les circonférences, longueur et circonférence du gland, courbure). La forme fine et l’aspect de la peau proviennent du modèle ; les curseurs couronne, face inférieure et couleur du gland n’agissent que sur le modèle paramétrique.',
     templateSource: (title, author, license) => `Modèle : « ${title} » de ${author} · Licence : ${license}`,
+    templatePreview: 'Aperçu : la licence et l’origine du modèle ne sont pas encore confirmées – usage local uniquement, ne pas publier.',
+    templateSwitchVariant: (variant) => `Passer à « ${variant} »`,
     templateVariantMismatch: 'Le modèle ne correspond pas à l’état de circoncision choisi – le modèle paramétrique est affiché à la place.',
     curvature: 'Courbure',
     curvatureHelp: 'Angle entre la direction à la base et à l’extrémité (réparti uniformément). Aucune évaluation médicale.',

@@ -21,7 +21,7 @@ import type { LengthUnit } from '@/domain/units';
 import type { ModelMeshes } from './geometry/mesh';
 import { boundingBox } from './geometry/measure';
 import { AnatomicalModel } from './parts/AnatomicalModel';
-import { TemplateModel, type LoadedTemplate } from './parts/TemplateModel';
+import { TemplateModel, TemplateScrotum, type LoadedTemplate } from './parts/TemplateModel';
 import { Dimensions } from './parts/Dimensions';
 import { Scrotum } from './parts/Scrotum';
 import { scrotumDimensions } from './geometry/scrotum';
@@ -268,13 +268,22 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
                 <BasePlane radius={baseRadius} medical={medical || !!m.tint} skinColor={skinTone(m.skin).body} />
               </group>
             )}
-            {!!m.appearance && m.appearance.showScrotum !== false && !m.tint && (
-              <Scrotum
-                appearance={m.appearance ?? { skinTone: m.skin, bodyHair: 'none' }}
-                baseCircumferenceMm={m.metrics.crossSections[0]!.circumferenceMm}
-                medical={medical}
-              />
-            )}
+            {!!m.appearance && m.appearance.showScrotum !== false && !m.tint &&
+              (usesTemplate(props.template, m, medical) && props.template!.asset.scrotum ? (
+                <TemplateScrotum
+                  template={props.template!}
+                  profile={m.meshes.profile}
+                  skin={m.skin}
+                  scale={m.appearance.scrotumScale ?? 1}
+                  hang={m.appearance.scrotumHang ?? 0.4}
+                />
+              ) : (
+                <Scrotum
+                  appearance={m.appearance ?? { skinTone: m.skin, bodyHair: 'none' }}
+                  baseCircumferenceMm={m.metrics.crossSections[0]!.circumferenceMm}
+                  medical={medical}
+                />
+              ))}
             <group rotation={[0, 0, m.elevationRad]}>
               {usesTemplate(props.template, m, medical) ? (
                 <TemplateModel

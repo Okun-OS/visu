@@ -12,7 +12,7 @@
  * Reine Funktionen ohne three.js.
  */
 import { centerlineFrame } from '../../domain/model/centerline';
-import { smoothstep, type Vec3 } from '../../domain/model/math';
+import { cross, dot, normalize, scale, smoothstep, sub, type Vec3 } from '../../domain/model/math';
 import type { ModelProfile } from '../../domain/model/profile';
 import { envelopePerimeter, type TemplateParam } from './parameterize';
 
@@ -133,4 +133,41 @@ function interpPer(s: Float64Array, per: Float64Array, x: number): number {
   }
   const f = (x - s[lo]!) / (s[hi]! - s[lo]!);
   return per[lo]! + (per[hi]! - per[lo]!) * f;
+}
+
+/** Radialer Skalierungsfaktor der Vorlage an der Basis (mm je Vorlagen-Einheit). */
+export function templateBaseScale(tp: TemplateParam, profile: ModelProfile): number {
+  const { sw, su } = anisotropy(profile.model.crossSectionRatio);
+  const st = tp.stations;
+  const per0 = envelopePerimeter(st.rOuter, 0, st.angles, sw, su);
+  return profile.shaftCircumference(0) / per0;
+}
+
+/**
+ * Starres Zusatzteil (z. B. Hodensack) in den Körperrahmen des Modells übertragen: Ursprung = Basismitte,
+ * +X nach vorn (waagerecht), +Y oben (Schwerkraft), +Z rechts. Skaliert mit dem Basisfaktor; `hang` streckt den
+ * Teil unterhalb der Basis etwas nach unten (Darstellungsannahme).
+ */
+export function placeRigidPart(
+  positions: Float32Array,
+  hints: { base: Vec3; tip: Vec3; dorsal: Vec3; up?: Vec3 },
+  scaleMm: number,
+  hang = 0.4,
+): Float32Array {
+  const up = normalize(hints.up ?? hints.dorsal);
+  const axis = normalize(sub(hints.tip, hints.base));
+  let fwd = sub(axis, scale(up, dot(axis, up)));
+  const len = Math.hypot(fwd[0], fwd[1], fwd[2]);
+  fwd = len > 1e-9 ? scale(fwd, 1 / len) : normalize(cross(up, [0, 0, 1]));
+  const right = cross(fwd, up);
+  const stretch = 0.86 + 0.35 * Math.min(1, Math.max(0, hang));
+  const out = new Float32Array(positions.length);
+  for (let i = 0; i < positions.length; i += 3) {
+    const d: Vec3 = [positions[i]! - hints.base[0], positions[i + 1]! - hints.base[1], positions[i + 2]! - hints.base[2]];
+    const y = dot(d, up) * scaleMm;
+    out[i] = dot(d, fwd) * scaleMm;
+    out[i + 1] = y < 0 ? y * stretch : y;
+    out[i + 2] = dot(d, right) * scaleMm;
+  }
+  return out;
 }
