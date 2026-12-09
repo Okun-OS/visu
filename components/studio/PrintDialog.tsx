@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LengthUnit } from '@/domain/units';
 import { Dialog } from '@/components/ui/Dialog';
+import { useLocale, useT } from '@/i18n';
+import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { silhouetteSvg, type SilhouetteItem } from '@/rendering/geometry/silhouette';
 
 export function downloadText(filename: string, text: string, mime = 'application/json') {
@@ -20,7 +22,13 @@ export function downloadText(filename: string, text: string, mime = 'application
 
 /** Druck-/SVG-Export in Originalgröße mit Kontrollmaßstab. */
 export function PrintDialog({ open, onClose, items, unit }: { open: boolean; onClose: () => void; items: SilhouetteItem[]; unit: LengthUnit }) {
-  const { svg, widthMm, heightMm } = useMemo(() => silhouetteSvg(items, unit), [items, unit]);
+  const t = useT();
+  const tp = t.studio.print;
+  const tag = LOCALE_TAG[useLocale()];
+  const { svg, widthMm, heightMm } = useMemo(
+    () => silhouetteSvg(items, unit, { chord: tp.svgChord, girthMid: tp.svgGirthMid, control: tp.svgControl, footer: tp.svgFooter, dateLocale: tag }),
+    [items, unit, tp, tag],
+  );
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     if (!printing) return;
@@ -39,22 +47,23 @@ export function PrintDialog({ open, onClose, items, unit }: { open: boolean; onC
       <Dialog
         open={open}
         onClose={onClose}
-        title="Druck / SVG in Originalgröße"
+        title={tp.title}
         footer={
           <>
             <button type="button" className="btn" onClick={() => downloadText('visu-silhouette.svg', svg, 'image/svg+xml')}>
-              <Download size={15} /> SVG herunterladen
+              <Download size={15} /> {tp.downloadSvg}
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setPrinting(true)}>
-              <Printer size={15} /> Drucken
+              <Printer size={15} /> {tp.print}
             </button>
           </>
         }
       >
         <p className="small muted">
-          Seitensilhouette in echten Millimetern ({widthMm} × {heightMm} mm). Beim Drucken „Tatsächliche Größe / 100 %“ wählen und danach
-          den <strong>100-mm-Kontrollmaßstab</strong> mit einem Lineal prüfen.
-          {landscape && ' Breite über 190 mm: Querformat verwenden.'}
+          {tp.intro1(widthMm, heightMm)}
+          <strong>{tp.introStrong}</strong>
+          {tp.intro2}
+          {landscape && tp.landscape}
         </p>
         <div className="print-preview" dangerouslySetInnerHTML={{ __html: svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/, 'width="100%"') }} />
       </Dialog>

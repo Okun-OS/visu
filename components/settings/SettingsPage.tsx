@@ -8,6 +8,9 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Switch } from '@/components/ui/Switch';
 import { toast } from '@/components/ui/toast';
 import { DataTransfer } from '@/components/data/DataTransfer';
+import { LOCALES, LOCALE_TAG } from '@/domain/i18n/locale';
+import { useLocale, useT } from '@/i18n';
+import { formatDate } from '@/i18n/format';
 import { useEditor } from '@/state/editor';
 import { useSettings } from '@/state/settings';
 import { deleteAllLocalData } from '@/storage/backup';
@@ -30,72 +33,111 @@ function useCounts() {
 
 export function SettingsPage() {
   const s = useSettings();
+  const setLanguage = useSettings((st) => st.setLanguage);
+  const t = useT();
+  const locale = useLocale();
+  const ts = t.settings;
   const counts = useCounts();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Einheiten, Darstellung, Kalibrierung, Datenschutz und Daten" />
+      <PageHeader title={t.nav.settings.label} subtitle={ts.subtitle} />
       <div className="page settings">
-        <section className="card" aria-labelledby="s-display">
+        <section className="card" aria-labelledby="s-language">
           <div className="card-head">
-            <h2 id="s-display">Einheiten & Darstellung</h2>
+            <h2 id="s-language">{ts.language.heading}</h2>
           </div>
           <div className="card-body">
             <div className="setting-row">
-              <span>Einheitensystem</span>
+              <span>{ts.language.label}</span>
+              <div data-testid="settings-language">
+                <Segmented
+                  label={ts.language.label}
+                  value={locale}
+                  onChange={setLanguage}
+                  options={LOCALES.map((l) => ({ value: l.id, label: <span lang={l.id}>{l.label}</span> }))}
+                />
+              </div>
+            </div>
+            <p className="small faint">{ts.language.hint}</p>
+          </div>
+        </section>
+
+        <section className="card" aria-labelledby="s-display">
+          <div className="card-head">
+            <h2 id="s-display">{ts.display.heading}</h2>
+          </div>
+          <div className="card-body">
+            <div className="setting-row">
+              <span>{t.shell.unitSystem}</span>
               <Segmented
-                label="Einheitensystem"
+                label={t.shell.unitSystem}
                 value={s.unitSystem}
                 onChange={s.setUnitSystem}
                 options={[
-                  { value: 'metric', label: 'Metrisch (cm, ml)' },
-                  { value: 'imperial', label: 'Imperial (inch, in³)' },
+                  { value: 'metric', label: ts.display.unitMetric },
+                  { value: 'imperial', label: ts.display.unitImperial },
                 ]}
               />
             </div>
-            <p className="small faint">Intern wird immer in Millimetern gespeichert. Ein Wechsel ändert nur die Anzeige, nie die Werte.</p>
+            <p className="small faint">{ts.display.unitHint}</p>
             <div className="setting-row">
-              <span>Farbschema</span>
+              <span>{ts.display.girthInput}</span>
+              <div data-testid="settings-girth-input">
+                <Segmented
+                  label={ts.display.girthInput}
+                  value={s.girthInput}
+                  onChange={s.setGirthInput}
+                  options={[
+                    { value: 'circumference', label: ts.display.girthCircumference },
+                    { value: 'diameter', label: ts.display.girthDiameter },
+                  ]}
+                />
+              </div>
+            </div>
+            <p className="small faint">{ts.display.girthHint}</p>
+            <div className="setting-row">
+              <span>{ts.display.theme}</span>
               <Segmented
-                label="Farbschema"
+                label={ts.display.theme}
                 value={s.theme}
                 onChange={s.setTheme}
                 options={[
-                  { value: 'system', label: 'System' },
-                  { value: 'dark', label: 'Dunkel' },
-                  { value: 'light', label: 'Hell' },
+                  { value: 'system', label: ts.display.themeSystem },
+                  { value: 'dark', label: ts.display.themeDark },
+                  { value: 'light', label: ts.display.themeLight },
                 ]}
               />
             </div>
             <div className="setting-row">
-              <span>Standard-Darstellung</span>
+              <span>{ts.display.displayMode}</span>
               <Segmented
-                label="Darstellungsmodus"
+                label={ts.display.displayModeLabel}
                 value={s.displayMode}
                 onChange={s.setDisplayMode}
                 options={[
-                  { value: 'realistic', label: 'Realistisch' },
-                  { value: 'medical', label: 'Medizinisch' },
+                  { value: 'realistic', label: ts.display.realistic },
+                  { value: 'medical', label: ts.display.medical },
                 ]}
               />
             </div>
             <div className="row" style={{ gap: 20 }}>
-              <Switch label="Raster" checked={s.showGrid} onChange={() => s.toggle('showGrid')} />
-              <Switch label="Maßlinien" checked={s.showDimensions} onChange={() => s.toggle('showDimensions')} />
-              <Switch label="Mittellinie" checked={s.showCenterline} onChange={() => s.toggle('showCenterline')} />
+              <Switch label={ts.display.grid} checked={s.showGrid} onChange={() => s.toggle('showGrid')} />
+              <Switch label={ts.display.dimensions} checked={s.showDimensions} onChange={() => s.toggle('showDimensions')} />
+              <Switch label={ts.display.centerline} checked={s.showCenterline} onChange={() => s.toggle('showCenterline')} />
             </div>
             <div className="row" style={{ gap: 20 }}>
-              <Switch label="Körperkontext im Studio" checked={s.showBodyContext} onChange={() => s.toggle('showBodyContext')} />
-              <Switch label="Hohe Darstellungsqualität (Umgebungsverdeckung)" checked={s.highQuality} onChange={() => s.toggle('highQuality')} />
+              <Switch label={ts.display.bodyContext} checked={s.showBodyContext} onChange={() => s.toggle('showBodyContext')} />
+              <Switch label={ts.display.highQuality} checked={s.highQuality} onChange={() => s.toggle('highQuality')} />
             </div>
           </div>
         </section>
 
         <section className="card" aria-labelledby="s-calib">
           <div className="card-head">
-            <h2 id="s-calib">Bildschirmkalibrierung (1:1)</h2>
+            <h2 id="s-calib">{ts.calibrationHeading}</h2>
           </div>
           <div className="card-body">
             <CalibrationTool />
@@ -104,62 +146,61 @@ export function SettingsPage() {
 
         <section className="card" aria-labelledby="s-privacy">
           <div className="card-head">
-            <h2 id="s-privacy">Datenschutz</h2>
+            <h2 id="s-privacy">{ts.privacy.heading}</h2>
           </div>
           <div className="card-body">
             <div className="callout info">
               <ShieldCheck size={16} />
               <div className="small">
-                <strong>Lokal und offline.</strong> Die App ist eine statische Webanwendung ohne Server-Komponente. Messwerte werden
-                ausschließlich in der IndexedDB dieses Browsers gespeichert. Es gibt kein Tracking, keine Analysedienste, keine externen
-                Schriftarten und keine automatischen Uploads. Messwerte erscheinen nie in URLs oder Protokollen.
+                <strong>{ts.privacy.localStrong}</strong>
+                {ts.privacy.local}
               </div>
             </div>
             <div className="callout warning">
               <Lock size={16} />
               <div className="small">
-                <strong>Grenze:</strong> Die lokale Datenbank ist <strong>nicht verschlüsselt</strong>. Wer Zugriff auf dieses Gerät und
-                Browserprofil hat, kann die Daten lesen. Nutze ein geschütztes Benutzerkonto, ggf. ein privates Browserprofil, und
-                verschlüsselte Exporte für Sicherungen.
+                <strong>{ts.privacy.limitStrong}</strong>
+                {ts.privacy.limit1}
+                <strong>{ts.privacy.limitEmphasis}</strong>
+                {ts.privacy.limit2}
               </div>
             </div>
             <dl className="kv" data-testid="storage-counts">
               <dt>
-                <Database size={14} /> Profile
+                <Database size={14} /> {ts.privacy.profiles}
               </dt>
               <dd>{counts?.profiles ?? '–'}</dd>
-              <dt>Vergleiche</dt>
+              <dt>{ts.privacy.comparisons}</dt>
               <dd>{counts?.comparisons ?? '–'}</dd>
-              <dt>Wettbewerbe / Einträge</dt>
+              <dt>{ts.privacy.competitionsEntries}</dt>
               <dd>
                 {counts?.competitions ?? '–'} / {counts?.entries ?? '–'}
               </dd>
-              <dt>Kalibrierungen</dt>
+              <dt>{ts.privacy.calibrations}</dt>
               <dd>{counts?.calibrations ?? '–'}</dd>
-              <dt>Verlaufseinträge</dt>
+              <dt>{ts.privacy.history}</dt>
               <dd>{counts?.history ?? '–'}</dd>
             </dl>
-            <p className="small faint">
-              Altersbestätigung: {s.ageConfirmedAt ? new Date(s.ageConfirmedAt).toLocaleString('de-DE') : '–'} (nur lokal gespeichert)
-            </p>
+            <p className="small faint">{ts.privacy.ageConfirmed(s.ageConfirmedAt ? formatDate(s.ageConfirmedAt, LOCALE_TAG[locale], true) : '–')}</p>
           </div>
         </section>
 
         <section className="card" aria-labelledby="s-data">
           <div className="card-head">
-            <h2 id="s-data">Daten sichern & löschen</h2>
+            <h2 id="s-data">{ts.data.heading}</h2>
           </div>
           <div className="card-body">
-            <p className="small muted">Vollständige Sicherung aller Profile, Vergleiche und Wettbewerbe als JSON-Datei – optional mit Passwort verschlüsselt.</p>
+            <p className="small muted">{ts.data.backupHint}</p>
             <DataTransfer kind="full" />
             <hr className="divider" />
             <p className="small muted">
-              Entfernt <strong>alle</strong> lokalen Daten dieser App unwiderruflich: Datenbank, Entwürfe, Einstellungen, Kalibrierung und
-              Altersbestätigung.
+              {ts.data.delete1}
+              <strong>{ts.data.deleteStrong}</strong>
+              {ts.data.delete2}
             </p>
             <div>
               <button type="button" className="btn btn-danger" onClick={() => setConfirmOpen(true)} data-testid="btn-delete-all">
-                <Trash2 size={15} /> Alle lokalen Daten löschen
+                <Trash2 size={15} /> {ts.data.deleteAll}
               </button>
             </div>
           </div>
@@ -169,16 +210,16 @@ export function SettingsPage() {
       <Dialog
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
-        title="Alle lokalen Daten löschen?"
+        title={ts.data.dialogTitle}
         footer={
           <>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmOpen(false)}>
-              Abbrechen
+              {t.common.cancel}
             </button>
             <button
               type="button"
               className="btn btn-danger"
-              disabled={confirmText.trim().toUpperCase() !== 'LÖSCHEN'}
+              disabled={confirmText.trim().toLocaleUpperCase(LOCALE_TAG[locale]) !== ts.data.confirmWord}
               data-testid="btn-delete-confirm"
               onClick={async () => {
                 await deleteAllLocalData();
@@ -186,18 +227,18 @@ export function SettingsPage() {
                 useSettings.getState().resetAll();
                 setConfirmOpen(false);
                 setConfirmText('');
-                toast.success('Alle lokalen Daten wurden gelöscht.');
+                toast.success(ts.data.deleted);
               }}
             >
-              Endgültig löschen
+              {ts.data.confirmDelete}
             </button>
           </>
         }
       >
-        <p>Dieser Schritt kann nicht rückgängig gemacht werden. Erstelle vorher ggf. einen (verschlüsselten) Export.</p>
+        <p>{ts.data.dialogText}</p>
         <div className="field">
           <label className="field-label" htmlFor="confirm-del">
-            Zur Bestätigung „LÖSCHEN“ eingeben
+            {ts.data.confirmLabel(ts.data.confirmWord)}
           </label>
           <input id="confirm-del" className="input" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} data-testid="delete-confirm-input" autoComplete="off" />
         </div>

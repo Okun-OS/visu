@@ -11,6 +11,7 @@ import type { BodyHair } from '@/domain/measurement/schema';
 import { formatLength, type LengthUnit } from '@/domain/units';
 import type { Bounds } from './parts/Scenery';
 import { Label } from './parts/Label';
+import { useT } from '@/i18n';
 
 type V3 = [number, number, number];
 
@@ -141,6 +142,7 @@ export interface BodyLineDims {
 }
 
 export function BodyDimensions({ d, unit, view }: { d: BodyLineDims; unit: LengthUnit; view: string }) {
+  const tv = useT().studio.viewer;
   const H = d.heightMm;
   const z = Math.max(d.shoulderWidthMm, d.hipWidthMm) / 2 + 0.12 * H;
   const x = 0.2 * H;
@@ -155,14 +157,14 @@ export function BodyDimensions({ d, unit, view }: { d: BodyLineDims; unit: Lengt
       <Label position={mid(lineH)}>
         <div className="dim-label">
           {formatLength(H, unit)}
-          <span>Körpergröße</span>
+          <span>{tv.height}</span>
         </div>
       </Label>
       <Line points={leg} color="#7aa7ff" lineWidth={1.2} />
       <Label position={mid(leg)}>
         <div className="dim-label">
           {formatLength(d.legLengthMm, unit)}
-          <span>Beinlänge</span>
+          <span>{tv.legLength}</span>
         </div>
       </Label>
       <Line points={pub} color="#f2b84b" lineWidth={1} dashed dashSize={10} gapSize={8} />
@@ -172,7 +174,7 @@ export function BodyDimensions({ d, unit, view }: { d: BodyLineDims; unit: Lengt
           <Label position={[0.15 * H, d.shoulderHeightMm + 0.06 * H, 0]}>
             <div className="dim-label">
               {formatLength(d.shoulderWidthMm, unit)}
-              <span>Schulterbreite</span>
+              <span>{tv.shoulderWidth}</span>
             </div>
           </Label>
         </>

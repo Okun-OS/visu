@@ -2,6 +2,7 @@
  * Vergleiche: gespeicherte Gruppen, Protokoll-Kompatibilität und Differenzen.
  */
 import { z } from 'zod';
+import type { Locale } from '../i18n/locale';
 import type { MeasurementProtocol, ProfileContent } from '../measurement/schema';
 import type { ModelMetrics } from '../model/metrics';
 import { heightRatio } from '../model/metrics';
@@ -23,14 +24,6 @@ export const ComparisonSchema = z.object({
 });
 export type Comparison = z.infer<typeof ComparisonSchema>;
 
-const LABELS: Record<string, Record<string, string>> = {
-  state: { erect: 'erigiert', flaccid: 'schlaff', stretched: 'gestreckt' },
-  lengthReference: { bonePressed: 'Knochen-gedrückt', skinSurface: 'ab Hautoberfläche', unknown: 'unbekannt' },
-  lengthPath: { straight: 'gerade Strecke', alongCurvature: 'entlang der Krümmung', unknown: 'unbekannt' },
-  primaryCircumference: { base: 'Basis', mid: 'Schaftmitte', distal: 'unterhalb der Eichel' },
-  measuredBy: { self: 'selbst', clinician: 'Fachpersonal', unknown: 'unbekannt' },
-};
-
 export interface ProtocolDifference {
   field: keyof Omit<MeasurementProtocol, 'notes'>;
   a: string;
@@ -40,30 +33,129 @@ export interface ProtocolDifference {
   message: string;
 }
 
-const FIELD_LABEL: Record<ProtocolDifference['field'], string> = {
-  state: 'Zustand',
-  lengthReference: 'Längenbezug',
-  lengthPath: 'Längenpfad',
-  primaryCircumference: 'Umfangsposition',
-  measuredBy: 'Messung durch',
+type ProtocolField = ProtocolDifference['field'];
+
+/**
+ * Sichtbare Texte des Vergleichs in allen Oberflächensprachen (Deutsch = Quellsprache;
+ * Englisch/Französisch müssen denselben Aufbau haben).
+ */
+const de = {
+  /** Feldnamen des Messprotokolls. */
+  field: {
+    state: 'Zustand',
+    lengthReference: 'Längenbezug',
+    lengthPath: 'Längenpfad',
+    primaryCircumference: 'Umfangsposition',
+    measuredBy: 'Messung durch',
+  } satisfies Record<ProtocolField, string>,
+  /** Kurzbezeichnungen der Protokollwerte. */
+  value: {
+    state: { erect: 'erigiert', flaccid: 'schlaff', stretched: 'gestreckt' },
+    lengthReference: { bonePressed: 'Knochen-gedrückt', skinSurface: 'ab Hautoberfläche', unknown: 'unbekannt' },
+    lengthPath: { straight: 'gerade Strecke', alongCurvature: 'entlang der Krümmung', unknown: 'unbekannt' },
+    primaryCircumference: { base: 'Basis', mid: 'Schaftmitte', distal: 'unterhalb der Eichel' },
+    measuredBy: { self: 'selbst', clinician: 'Fachpersonal', unknown: 'unbekannt' },
+  } satisfies { [F in ProtocolField]: Record<MeasurementProtocol[F], string> },
+  mismatch: (field: string, a: string, b: string) => `${field}: ${a} ↔ ${b} (nicht direkt vergleichbar)`,
+  uncertain: (field: string, a: string, b: string) => `${field}: ${a} ↔ ${b} (Vergleichbarkeit unsicher)`,
+  /** Bezeichnungen der Kennzahlen in der Differenztabelle. */
+  metric: {
+    length: 'Länge (Eingabe laut Protokoll)',
+    visibleArc: 'Sichtbare Länge (Bogen)',
+    chord: 'Sichtbare gerade Strecke',
+    circumferenceBase: 'Umfang Basis',
+    circumferenceMid: 'Umfang Schaftmitte',
+    circumferenceDistal: 'Umfang unterhalb der Eichel',
+    glansCircumference: 'Eichelumfang',
+    volume: 'Volumen (Modellschätzung)',
+    heightRatio: 'Verhältnis zur Körpergröße',
+  } satisfies Record<MetricKey, string>,
 };
 
-/** Vergleicht zwei Messprotokolle. Leere Liste = direkt vergleichbar. */
-export function compareProtocols(a: MeasurementProtocol, b: MeasurementProtocol): ProtocolDifference[] {
+type ComparisonMessages = typeof de;
+
+const en: ComparisonMessages = {
+  field: {
+    state: 'State',
+    lengthReference: 'Length reference',
+    lengthPath: 'Length path',
+    primaryCircumference: 'Girth position',
+    measuredBy: 'Measured by',
+  },
+  value: {
+    state: { erect: 'erect', flaccid: 'flaccid', stretched: 'stretched' },
+    lengthReference: { bonePressed: 'bone-pressed', skinSurface: 'from skin surface', unknown: 'unknown' },
+    lengthPath: { straight: 'straight line', alongCurvature: 'along the curvature', unknown: 'unknown' },
+    primaryCircumference: { base: 'base', mid: 'mid-shaft', distal: 'below the glans' },
+    measuredBy: { self: 'self', clinician: 'health professional', unknown: 'unknown' },
+  },
+  mismatch: (field, a, b) => `${field}: ${a} ↔ ${b} (not directly comparable)`,
+  uncertain: (field, a, b) => `${field}: ${a} ↔ ${b} (comparability uncertain)`,
+  metric: {
+    length: 'Length (input per protocol)',
+    visibleArc: 'Visible length (arc)',
+    chord: 'Visible straight distance',
+    circumferenceBase: 'Girth at base',
+    circumferenceMid: 'Girth at mid-shaft',
+    circumferenceDistal: 'Girth below the glans',
+    glansCircumference: 'Glans girth',
+    volume: 'Volume (model estimate)',
+    heightRatio: 'Ratio to body height',
+  },
+};
+
+const fr: ComparisonMessages = {
+  field: {
+    state: 'État',
+    lengthReference: 'Référence de longueur',
+    lengthPath: 'Trajet de mesure',
+    primaryCircumference: 'Position de la circonférence',
+    measuredBy: 'Mesuré par',
+  },
+  value: {
+    state: { erect: 'en érection', flaccid: 'au repos', stretched: 'étiré' },
+    lengthReference: { bonePressed: 'appuyé sur l’os', skinSurface: 'depuis la surface de la peau', unknown: 'inconnu' },
+    lengthPath: { straight: 'ligne droite', alongCurvature: 'le long de la courbure', unknown: 'inconnu' },
+    primaryCircumference: { base: 'base', mid: 'mi-hampe', distal: 'sous le gland' },
+    measuredBy: { self: 'soi-même', clinician: 'professionnel de santé', unknown: 'inconnu' },
+  },
+  mismatch: (field, a, b) => `${field} : ${a} ↔ ${b} (pas directement comparable)`,
+  uncertain: (field, a, b) => `${field} : ${a} ↔ ${b} (comparabilité incertaine)`,
+  metric: {
+    length: 'Longueur (saisie selon le protocole)',
+    visibleArc: 'Longueur visible (arc)',
+    chord: 'Distance droite visible',
+    circumferenceBase: 'Circonférence à la base',
+    circumferenceMid: 'Circonférence à mi-hampe',
+    circumferenceDistal: 'Circonférence sous le gland',
+    glansCircumference: 'Circonférence du gland',
+    volume: 'Volume (estimation du modèle)',
+    heightRatio: 'Rapport à la taille',
+  },
+};
+
+const COMPARISON_MESSAGES: Record<Locale, ComparisonMessages> = { de, en, fr };
+
+const PROTOCOL_FIELDS = ['state', 'lengthReference', 'lengthPath', 'primaryCircumference', 'measuredBy'] as const satisfies readonly ProtocolField[];
+
+/** Vergleicht zwei Messprotokolle. Leere Liste = direkt vergleichbar. Texte in der gewünschten Sprache. */
+export function compareProtocols(a: MeasurementProtocol, b: MeasurementProtocol, locale: Locale = 'de'): ProtocolDifference[] {
+  const msg = COMPARISON_MESSAGES[locale];
+  const values = msg.value as Record<ProtocolField, Record<string, string>>;
   const out: ProtocolDifference[] = [];
-  for (const field of ['state', 'lengthReference', 'lengthPath', 'primaryCircumference', 'measuredBy'] as const) {
+  for (const field of PROTOCOL_FIELDS) {
     const va = a[field];
     const vb = b[field];
     if (va === vb) continue;
     const unknown = va === 'unknown' || vb === 'unknown';
-    const la = LABELS[field]?.[va] ?? va;
-    const lb = LABELS[field]?.[vb] ?? vb;
+    const la = values[field][va] ?? va;
+    const lb = values[field][vb] ?? vb;
     out.push({
       field,
       a: la,
       b: lb,
       kind: unknown ? 'uncertain' : 'mismatch',
-      message: `${FIELD_LABEL[field]}: ${la} ↔ ${lb}${unknown ? ' (Vergleichbarkeit unsicher)' : ' (nicht direkt vergleichbar)'}`,
+      message: (unknown ? msg.uncertain : msg.mismatch)(msg.field[field], la, lb),
     });
   }
   return out;
@@ -103,27 +195,28 @@ export interface DiffRow {
   cells: DiffCell[];
 }
 
-const METRICS: { key: MetricKey; label: string; unit: DiffRow['unit']; basis: DiffRow['basis']; get: (i: ComparisonItem) => number | null }[] = [
-  { key: 'length', label: 'Länge (Eingabe laut Protokoll)', unit: 'mm', basis: 'input', get: (i) => i.content.measurements.lengthMm },
-  { key: 'visibleArc', label: 'Sichtbare Länge (Bogen)', unit: 'mm', basis: 'model', get: (i) => i.metrics.visibleArcLengthMm },
-  { key: 'chord', label: 'Sichtbare gerade Strecke', unit: 'mm', basis: 'model', get: (i) => i.metrics.visibleChordMm },
-  { key: 'circumferenceBase', label: 'Umfang Basis', unit: 'mm', basis: 'model', get: (i) => i.metrics.crossSections[0]?.circumferenceMm ?? null },
-  { key: 'circumferenceMid', label: 'Umfang Schaftmitte', unit: 'mm', basis: 'model', get: (i) => i.metrics.crossSections[1]?.circumferenceMm ?? null },
-  { key: 'circumferenceDistal', label: 'Umfang unterhalb der Eichel', unit: 'mm', basis: 'model', get: (i) => i.metrics.crossSections[2]?.circumferenceMm ?? null },
-  { key: 'glansCircumference', label: 'Eichelumfang', unit: 'mm', basis: 'model', get: (i) => i.metrics.glansCircumferenceMm },
-  { key: 'volume', label: 'Volumen (Modellschätzung)', unit: 'mm3', basis: 'model', get: (i) => i.metrics.volumeModelMm3 },
-  { key: 'heightRatio', label: 'Verhältnis zur Körpergröße', unit: 'ratio', basis: 'input', get: (i) => heightRatio(i.content) },
+const METRICS: { key: MetricKey; unit: DiffRow['unit']; basis: DiffRow['basis']; get: (i: ComparisonItem) => number | null }[] = [
+  { key: 'length', unit: 'mm', basis: 'input', get: (i) => i.content.measurements.lengthMm },
+  { key: 'visibleArc', unit: 'mm', basis: 'model', get: (i) => i.metrics.visibleArcLengthMm },
+  { key: 'chord', unit: 'mm', basis: 'model', get: (i) => i.metrics.visibleChordMm },
+  { key: 'circumferenceBase', unit: 'mm', basis: 'model', get: (i) => i.metrics.crossSections[0]?.circumferenceMm ?? null },
+  { key: 'circumferenceMid', unit: 'mm', basis: 'model', get: (i) => i.metrics.crossSections[1]?.circumferenceMm ?? null },
+  { key: 'circumferenceDistal', unit: 'mm', basis: 'model', get: (i) => i.metrics.crossSections[2]?.circumferenceMm ?? null },
+  { key: 'glansCircumference', unit: 'mm', basis: 'model', get: (i) => i.metrics.glansCircumferenceMm },
+  { key: 'volume', unit: 'mm3', basis: 'model', get: (i) => i.metrics.volumeModelMm3 },
+  { key: 'heightRatio', unit: 'ratio', basis: 'input', get: (i) => heightRatio(i.content) },
 ];
 
-/** Differenzen jedes Modells gegenüber der Basis (absolut und prozentual). */
-export function computeDifferences(items: ComparisonItem[], baselineId: string): DiffRow[] {
+/** Differenzen jedes Modells gegenüber der Basis (absolut und prozentual); Bezeichnungen in der gewünschten Sprache. */
+export function computeDifferences(items: ComparisonItem[], baselineId: string, locale: Locale = 'de'): DiffRow[] {
   const baseline = items.find((i) => i.id === baselineId) ?? items[0];
   if (!baseline) return [];
+  const labels = COMPARISON_MESSAGES[locale].metric;
   return METRICS.map((m) => {
     const bv = m.get(baseline);
     return {
       key: m.key,
-      label: m.label,
+      label: labels[m.key],
       unit: m.unit,
       basis: m.basis,
       cells: items.map((i) => {
@@ -135,12 +228,16 @@ export function computeDifferences(items: ComparisonItem[], baselineId: string):
   });
 }
 
-/** Paarweise Protokollhinweise aller Modelle gegenüber der Basis. */
-export function protocolWarnings(items: ComparisonItem[], baselineId: string): { id: string; differences: ProtocolDifference[] }[] {
+/** Paarweise Protokollhinweise aller Modelle gegenüber der Basis (Meldungen in der gewünschten Sprache). */
+export function protocolWarnings(
+  items: ComparisonItem[],
+  baselineId: string,
+  locale: Locale = 'de',
+): { id: string; differences: ProtocolDifference[] }[] {
   const baseline = items.find((i) => i.id === baselineId) ?? items[0];
   if (!baseline) return [];
   return items
     .filter((i) => i.id !== baseline.id)
-    .map((i) => ({ id: i.id, differences: compareProtocols(baseline.content.measurementProtocol, i.content.measurementProtocol) }))
+    .map((i) => ({ id: i.id, differences: compareProtocols(baseline.content.measurementProtocol, i.content.measurementProtocol, locale) }))
     .filter((w) => w.differences.length > 0);
 }

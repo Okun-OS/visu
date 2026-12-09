@@ -18,6 +18,11 @@ Code-Referenzen: `domain/measurement/*`, `domain/model/*`, `rendering/geometry/*
 - 1 inch = 25,4 mm (exakt). 1 in³ = 16 387,064 mm³.
 - Ein Einheitenwechsel betrifft nur die Darstellung. Gespeicherte Werte ändern sich nie (Roundtrip-Tests).
 - Eingaben akzeptieren Dezimalkomma und Dezimalpunkt. Mehrdeutige Formate (z. B. „1.234,5“) werden abgelehnt, nicht geraten.
+  Angezeigt wird das Dezimalzeichen der gewählten Sprache (Deutsch/Französisch Komma, Englisch Punkt).
+- **Breite als Umfang oder Durchmesser:** Umfänge können wahlweise als *kreisäquivalenter Durchmesser*
+  d = U ÷ π eingegeben werden (Einstellung „Breite eingeben als“). Gespeichert wird immer der Umfang U = d · π,
+  ungerundet. Bei ovalem Querschnitt ist d **nicht** die gemessene Breite von Seite zu Seite; diese steht als
+  „B × H“ in der Messübersicht.
 
 ## 2. Messprotokoll (pro Profil)
 
@@ -98,6 +103,9 @@ Sie sind gestalterische Annahmen für eine plausible Darstellung und stammen **n
 | Eichelquerschnitt | 8 % breiter als hoch (zusätzlich zum Seitenverhältnis) |
 | Hodensack | separates Netz, Standard 58 × 46 × 52 mm (Breite × Tiefe × Höhe) bei Basisumfang 117 mm, Größe und Hängegrad einstellbar; zwei Hodenwölbungen, Raphe, linke Seite 3 mm tiefer; **keine Messgröße** |
 | Vorhaut | separate Schale, 1,6 mm stark, Bedeckung 0–100 % (Längen beziehen sich immer auf die Eichelspitze) |
+| Kranz-Ausprägung (0–100 %, Standard 50 %) | Kranzfurche: Tiefe 7 % × (0,3 + 1,4 · k), Anstieg des Koronarands 12 % × (1,5 − k) der Eichellänge; der Eichelumfang bleibt exakt |
+| Wulst der Unterseite (0–100 %, Standard 50 %) | skaliert Corpus spongiosum und seitliche Furchen mit 2 · w; jeder Ring bleibt auf den Sollumfang normiert |
+| Venenzeichnung (0–100 %), Eichelfarbe (−100 … +100) | reine Schattierung, keine Geometrie |
 | Pose (Darstellungswinkel) | nur Darstellung, kein Messwert |
 
 Eine fachliche Prüfung der anatomischen Plausibilität vor einer Veröffentlichung wird empfohlen.

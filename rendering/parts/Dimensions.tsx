@@ -10,9 +10,9 @@ import type { ModelMetrics } from '@/domain/model/metrics';
 import { formatLength, type LengthUnit } from '@/domain/units';
 import type { CameraMode } from '@/domain/comparison/comparison';
 import type { ModelMeshes } from '../geometry/mesh';
+import { useT } from '@/i18n';
 
 const RING_COLORS = { base: '#f2b84b', mid: '#4fd1c5', distal: '#7aa7ff' } as const;
-const RING_LABEL = { base: 'Basis', mid: 'Mitte', distal: 'distal' } as const;
 
 function toPoints(arr: Float32Array, close = false): [number, number, number][] {
   const pts: [number, number, number][] = [];
@@ -38,6 +38,7 @@ export function Dimensions({
   labels?: boolean;
   compact?: boolean;
 }) {
+  const tv = useT().studio.viewer;
   const tip = meshes.tip;
   const maxR = Math.max(...metrics.crossSections.map((c) => Math.max(c.widthMm, c.heightMm)), metrics.glansCircumferenceMm / Math.PI) / 2;
 
@@ -89,7 +90,7 @@ export function Dimensions({
           <Label position={lengthLine.mid}>
             <div className="dim-label" data-testid="dim-length">
               {formatLength(metrics.visibleChordMm, unit)}
-              <span>gerade</span>
+              <span>{tv.straight}</span>
             </div>
           </Label>
           {view !== 'front' &&
@@ -102,7 +103,7 @@ export function Dimensions({
                 <Label key={r.position} position={pos}>
                   <div className="dim-label ring" style={{ borderColor: RING_COLORS[r.position] }}>
                     {formatLength(metrics.crossSections.find((c) => c.position === r.position)!.circumferenceMm, unit)}
-                    <span>Umfang {RING_LABEL[r.position]}</span>
+                    <span>{tv.girthAt[r.position]}</span>
                   </div>
                 </Label>
               );
@@ -111,7 +112,7 @@ export function Dimensions({
             <Label position={[-hidden / 2, -8, 0]}>
               <div className="dim-label hidden-part">
                 {formatLength(hidden, unit)}
-                <span>Fettpolster</span>
+                <span>{tv.fatPad}</span>
               </div>
             </Label>
           )}

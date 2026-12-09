@@ -6,12 +6,14 @@
  */
 import { z } from 'zod';
 import { compareProtocols } from '../comparison/comparison';
+import type { Locale } from '../i18n/locale';
 import { CircumferencePositionSchema, MeasurementProtocolSchema, type MeasurementProtocol, type ProfileContent } from '../measurement/schema';
 import type { ModelMetrics } from '../model/metrics';
 import { heightRatio } from '../model/metrics';
-import { datasetById } from '../statistics/datasets';
+import { datasetById, datasetLabel } from '../statistics/datasets';
 import { mulberry32 } from '../statistics/random';
 import { simulatePopulation } from '../statistics/synthetic';
+import { COMPETITION_MESSAGES } from './messages';
 
 export const COMPETITION_SCHEMA_VERSION = 1 as const;
 
@@ -75,6 +77,11 @@ export type Entry = z.infer<typeof EntrySchema>;
 
 export type CompetitionPhase = 'draft' | 'scheduled' | 'open' | 'closed' | 'archived';
 
+/** Anzeigename einer Phase (auch in Meldungen). */
+export function phaseLabel(phase: CompetitionPhase, locale: Locale = 'de'): string {
+  return COMPETITION_MESSAGES[locale].phase[phase];
+}
+
 export function competitionPhase(c: Competition, now: Date): CompetitionPhase {
   if (c.status === 'archived') return 'archived';
   if (c.status === 'draft') return 'draft';
@@ -101,18 +108,21 @@ export function metricUnit(m: CompetitionMetric): MetricUnit {
   }
 }
 
-export function metricLabel(m: CompetitionMetric): string {
+export function metricLabel(m: CompetitionMetric, locale: Locale = 'de'): string {
+  const msg = COMPETITION_MESSAGES[locale].metric;
   switch (m.kind) {
     case 'length':
-      return 'Länge';
+      return msg.length;
     case 'circumference':
-      return `Umfang (${{ base: 'Basis', mid: 'Schaftmitte', distal: 'unterhalb der Eichel' }[m.position]})`;
+      return msg.circumference(msg.circPos[m.position]);
     case 'volume':
-      return 'Geschätztes Volumen (Modell)';
+      return msg.volume;
     case 'heightRatio':
-      return 'Verhältnis zur Körpergröße';
-    case 'referenceDeviation':
-      return `Abweichung vom Referenzmittelwert (${datasetById(m.datasetId)?.label ?? m.datasetId})`;
+      return msg.heightRatio;
+    case 'referenceDeviation': {
+      const d = datasetById(m.datasetId);
+      return msg.referenceDeviation(d ? datasetLabel(d, locale) : m.datasetId);
+    }
     case 'custom':
       return m.label;
   }
@@ -159,22 +169,37 @@ export interface ValidationError {
   message: string;
 }
 
-export function validateCompetition(c: Competition): ValidationError[] {
+/** Schema-Fehler als Text der gewählten Sprache (bekannte Formularfelder; sonst Originalmeldung). */
+function issueMessage(issue: z.core.$ZodIssue, field: string, locale: Locale): string {
+  const msg = COMPETITION_MESSAGES[locale];
+  if (field === 'participantLimit') return msg.participantLimitRange(2, 1000);
+  const label = msg.field[field];
+  if (label === undefined) return issue.message;
+  if (issue.code === 'too_small') return msg.required(label);
+  if (issue.code === 'too_big') return msg.tooLong(label, Number(issue.maximum));
+  return issue.message;
+}
+
+export function validateCompetition(c: Competition, locale: Locale = 'de'): ValidationError[] {
+  const msg = COMPETITION_MESSAGES[locale];
   const errors: ValidationError[] = [];
   const parsed = CompetitionSchema.safeParse(c);
   if (!parsed.success) {
-    for (const i of parsed.error.issues) errors.push({ field: i.path.join('.'), message: i.message });
+    for (const i of parsed.error.issues) {
+      const field = i.path.join('.');
+      errors.push({ field, message: issueMessage(i, field, locale) });
+    }
     return errors;
   }
   const start = Date.parse(c.startAt);
   const end = Date.parse(c.endAt);
-  if (!Number.isFinite(start) || !Number.isFinite(end)) errors.push({ field: 'startAt', message: 'Ungültiger Zeitraum.' });
-  else if (end <= start) errors.push({ field: 'endAt', message: 'Das Ende muss nach dem Start liegen.' });
+  if (!Number.isFinite(start) || !Number.isFinite(end)) errors.push({ field: 'startAt', message: msg.invalidPeriod });
+  else if (end <= start) errors.push({ field: 'endAt', message: msg.endBeforeStart });
   if (c.metric.kind === 'referenceDeviation' && !datasetById(c.metric.datasetId)) {
-    errors.push({ field: 'metric', message: 'Unbekannter Referenzdatensatz.' });
+    errors.push({ field: 'metric', message: msg.unknownDataset });
   }
   if (c.metric.kind === 'referenceDeviation' && c.direction !== 'asc') {
-    errors.push({ field: 'direction', message: 'Bei „geringste Abweichung“ muss aufsteigend sortiert werden.' });
+    errors.push({ field: 'direction', message: msg.deviationNeedsAsc });
   }
   return errors;
 }
@@ -204,32 +229,37 @@ function inviteValid(c: Competition, code: string | undefined): boolean {
 export interface SubmitOptions {
   /** Lokaler Eintrag der veranstaltenden Person auf dem eigenen Gerät – benötigt keinen Einladungscode. */
   ownerLocal?: boolean;
+  /** Sprache der Fehler- und Hinweistexte (Standard: Deutsch). */
+  locale?: Locale;
 }
 
 export function submitEntry(c: Competition, entries: readonly Entry[], draft: EntryDraft, now: Date, id: string, opts: SubmitOptions = {}): SubmitResult {
+  const locale = opts.locale ?? 'de';
+  const msg = COMPETITION_MESSAGES[locale];
   const errors: string[] = [];
   const warnings: string[] = [];
   const phase = competitionPhase(c, now);
-  if (phase !== 'open') errors.push(`Der Wettbewerb ist nicht offen (Status: ${phase}).`);
-  if (!draft.consent) errors.push('Ohne ausdrückliche Einwilligung ist keine Teilnahme möglich.');
+  if (phase !== 'open') errors.push(msg.notOpen(phaseLabel(phase, locale)));
+  if (!draft.consent) errors.push(msg.consentRequired);
   const pseudonym = draft.pseudonym.trim();
-  if (pseudonym.length === 0 || pseudonym.length > 40) errors.push('Pseudonym (1–40 Zeichen) erforderlich.');
+  if (pseudonym.length === 0 || pseudonym.length > 40) errors.push(msg.pseudonymRequired);
   const active = activeEntries(entries, c.id);
+  // Vergleich sprachunabhängig (deutsche Regeln), damit die Eindeutigkeit nicht von der Oberflächensprache abhängt.
   if (active.some((e) => e.pseudonym.toLocaleLowerCase('de') === pseudonym.toLocaleLowerCase('de'))) {
-    errors.push('Dieses Pseudonym nimmt bereits teil.');
+    errors.push(msg.pseudonymTaken);
   }
-  if (active.length >= c.participantLimit) errors.push('Das Teilnehmerlimit ist erreicht.');
-  if (!opts.ownerLocal && !inviteValid(c, draft.inviteCode)) errors.push('Einladungscode fehlt, ist unbekannt oder wurde widerrufen.');
+  if (active.length >= c.participantLimit) errors.push(msg.limitReached);
+  if (!opts.ownerLocal && !inviteValid(c, draft.inviteCode)) errors.push(msg.inviteInvalid);
   const unit = metricUnit(c.metric);
-  if (!Number.isFinite(draft.value)) errors.push('Ungültiger Wert.');
-  else if (unit !== 'custom' && c.metric.kind !== 'referenceDeviation' && !(draft.value > 0)) errors.push('Der Wert muss größer als 0 sein.');
-  else if (c.metric.kind === 'referenceDeviation' && draft.value < 0) errors.push('Die Abweichung kann nicht negativ sein.');
+  if (!Number.isFinite(draft.value)) errors.push(msg.invalidValue);
+  else if (unit !== 'custom' && c.metric.kind !== 'referenceDeviation' && !(draft.value > 0)) errors.push(msg.valueNotPositive);
+  else if (c.metric.kind === 'referenceDeviation' && draft.value < 0) errors.push(msg.deviationNegative);
   if (c.metric.kind !== 'custom') {
-    const diffs = compareProtocols({ ...c.protocol }, { ...draft.protocol });
+    const diffs = compareProtocols({ ...c.protocol }, { ...draft.protocol }, locale);
     const mismatches = diffs.filter((d) => d.kind === 'mismatch' && d.field !== 'measuredBy');
-    if (mismatches.length > 0) errors.push(`Messprotokoll passt nicht: ${mismatches.map((d) => d.message).join('; ')}`);
+    if (mismatches.length > 0) errors.push(msg.protocolMismatch(mismatches.map((d) => d.message).join('; ')));
     const uncertain = diffs.filter((d) => d.kind === 'uncertain' || d.field === 'measuredBy');
-    if (uncertain.length > 0) warnings.push(`Protokollhinweis: ${uncertain.map((d) => d.message).join('; ')}`);
+    if (uncertain.length > 0) warnings.push(msg.protocolNote(uncertain.map((d) => d.message).join('; ')));
   }
   if (errors.length > 0) return { ok: false, errors };
   const iso = now.toISOString();
@@ -360,12 +390,13 @@ export function createEntryFile(entry: Entry, now: Date): EntryFile {
 }
 
 /** Prüft eine eingehende Teilnahme-Datei vollständig wie eine lokale Einreichung. */
-export function acceptEntryFile(c: Competition, entries: readonly Entry[], file: unknown, now: Date): SubmitResult {
+export function acceptEntryFile(c: Competition, entries: readonly Entry[], file: unknown, now: Date, locale: Locale = 'de'): SubmitResult {
+  const msg = COMPETITION_MESSAGES[locale];
   const parsed = EntryFileSchema.safeParse(file);
-  if (!parsed.success) return { ok: false, errors: ['Die Datei ist keine gültige Teilnahme-Datei.'] };
+  if (!parsed.success) return { ok: false, errors: [msg.invalidEntryFile] };
   const e = parsed.data.entry;
-  if (e.competitionId !== c.id) return { ok: false, errors: ['Die Teilnahme gehört zu einem anderen Wettbewerb.'] };
-  if (entries.some((x) => x.id === e.id)) return { ok: false, errors: ['Diese Teilnahme wurde bereits importiert.'] };
+  if (e.competitionId !== c.id) return { ok: false, errors: [msg.otherCompetition] };
+  if (entries.some((x) => x.id === e.id)) return { ok: false, errors: [msg.alreadyImported] };
   const submittedAt = new Date(e.submittedAt);
   const res = submitEntry(
     c,
@@ -381,6 +412,7 @@ export function acceptEntryFile(c: Competition, entries: readonly Entry[], file:
     // Zeitpunkt der Einreichung zählt für den Zeitraum, nicht der Importzeitpunkt (der aber nicht davor liegen kann).
     submittedAt.getTime() <= now.getTime() ? submittedAt : now,
     e.id,
+    { locale },
   );
   if (!res.ok) return res;
   return { ok: true, warnings: res.warnings, entry: { ...res.entry, consentAt: e.consentAt, submittedAt: e.submittedAt } };

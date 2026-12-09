@@ -10,6 +10,9 @@
  * - Ein Knochen-gedrückter Messwert enthält zusätzlich das Fettpolster `f` als gerade Verlängerung
  *   der Basistangente hinter der Basisebene.
  */
+import { LOCALE_TAG, type Locale } from '../i18n/locale';
+import { formatPercent } from '../units';
+import { MEASUREMENT_MESSAGES, type MeasurementMessages } from './messages';
 import { MODEL } from './model-constants';
 import type { CircumferencePosition, Profile, ProfileContent } from './schema';
 
@@ -81,6 +84,7 @@ export function visibleArcFromBoneStraight(m: number, f: number, theta: number):
 export function completeCircumferences(
   m: ProfileContent['measurements'],
   assumptions: Assumption[],
+  msg: MeasurementMessages = MEASUREMENT_MESSAGES.de,
 ): Record<CircumferencePosition, number> | null {
   const base = m.circumferenceBaseMm;
   const mid = m.circumferenceMidMm;
@@ -91,30 +95,27 @@ export function completeCircumferences(
   if (mid === undefined) {
     assumptions.push({
       field: 'measurements.circumferenceMidMm',
-      label: 'Umfang Schaftmitte',
+      label: msg.field['measurements.circumferenceMidMm']!,
       value: resolvedMid,
-      reason:
-        base !== undefined && distal !== undefined
-          ? 'nicht angegeben – Mittelwert aus Basis- und Distalumfang'
-          : 'nicht angegeben – gleich dem einzigen angegebenen Umfang',
+      reason: base !== undefined && distal !== undefined ? msg.midFromBaseDistal : msg.midFromSingle,
     });
   }
   const resolvedBase = base ?? resolvedMid;
   if (base === undefined) {
     assumptions.push({
       field: 'measurements.circumferenceBaseMm',
-      label: 'Umfang Basis',
+      label: msg.field['measurements.circumferenceBaseMm']!,
       value: resolvedBase,
-      reason: 'nicht angegeben – gleich Umfang Schaftmitte',
+      reason: msg.sameAsMid,
     });
   }
   const resolvedDistal = distal ?? resolvedMid;
   if (distal === undefined) {
     assumptions.push({
       field: 'measurements.circumferenceDistalMm',
-      label: 'Umfang unterhalb der Eichel',
+      label: msg.field['measurements.circumferenceDistalMm']!,
       value: resolvedDistal,
-      reason: 'nicht angegeben – gleich Umfang Schaftmitte',
+      reason: msg.sameAsMid,
     });
   }
   return { base: resolvedBase, mid: resolvedMid, distal: resolvedDistal };
@@ -128,7 +129,9 @@ export type ResolveResult =
  * Löst ein Profil in Modellparameter auf. Führt **keine** Plausibilitätsprüfung durch
  * (siehe `validateProfile`). Scheitert nur, wenn eine Geometrie mathematisch unmöglich ist.
  */
-export function resolveModel(p: ProfileContent): ResolveResult {
+export function resolveModel(p: ProfileContent, locale: Locale = 'de'): ResolveResult {
+  const msg = MEASUREMENT_MESSAGES[locale];
+  const pct = (f: number) => formatPercent(f, 0, LOCALE_TAG[locale]);
   const assumptions: Assumption[] = [];
   const { measurements: m, shape, measurementProtocol: proto, bodyParameters: body } = p;
   const theta = Math.max(0, shape.curvatureDeg) * DEG;
@@ -139,10 +142,9 @@ export function resolveModel(p: ProfileContent): ResolveResult {
     if (body.pubicFatPadMm === undefined) {
       assumptions.push({
         field: 'bodyParameters.pubicFatPadMm',
-        label: 'Fettpolster',
+        label: msg.field['bodyParameters.pubicFatPadMm']!,
         value: 0,
-        reason:
-          'Knochen-gedrückte Messung ohne Angabe des Fettpolsters – als 0 mm angenommen; sichtbare Länge = Messwert',
+        reason: msg.fatPadAssumed,
       });
     } else {
       fat = Math.max(0, body.pubicFatPadMm);
@@ -152,15 +154,15 @@ export function resolveModel(p: ProfileContent): ResolveResult {
   if (proto.lengthReference === 'unknown') {
     assumptions.push({
       field: 'measurementProtocol.lengthReference',
-      label: 'Längenbezug',
-      reason: 'unbekannt – als Messung ab Hautoberfläche behandelt (kein Fettpolster abgezogen)',
+      label: msg.field['measurementProtocol.lengthReference']!,
+      reason: msg.lengthRefUnknown,
     });
   }
   if (proto.lengthPath === 'unknown' && theta > 0) {
     assumptions.push({
       field: 'measurementProtocol.lengthPath',
-      label: 'Längenpfad',
-      reason: 'unbekannt – als gerade Strecke (Sehne) behandelt',
+      label: msg.field['measurementProtocol.lengthPath']!,
+      reason: msg.lengthPathUnknown,
     });
   }
 
@@ -177,14 +179,14 @@ export function resolveModel(p: ProfileContent): ResolveResult {
     return {
       ok: false,
       field: 'measurements.lengthMm',
-      reason: 'Die Länge ist kleiner oder gleich dem Fettpolster – kein sichtbarer Anteil darstellbar.',
+      reason: msg.lengthNotVisible,
     };
   }
 
   // --- Umfänge ----------------------------------------------------------------------------------
-  const circ = completeCircumferences(m, assumptions);
+  const circ = completeCircumferences(m, assumptions, msg);
   if (!circ) {
-    return { ok: false, field: 'measurements', reason: 'Mindestens ein Umfang ist erforderlich.' };
+    return { ok: false, field: 'measurements', reason: msg.circumferenceRequired };
   }
 
   // --- Eichel -----------------------------------------------------------------------------------
@@ -193,25 +195,25 @@ export function resolveModel(p: ProfileContent): ResolveResult {
   if (m.glansLengthMm === undefined) {
     assumptions.push({
       field: 'measurements.glansLengthMm',
-      label: 'Eichellänge',
+      label: msg.field['measurements.glansLengthMm']!,
       value: glansLength,
-      reason: `nicht angegeben – Modellannahme ${Math.round(MODEL.defaultGlansLengthRatio * scale * 100)} % der sichtbaren Länge`,
+      reason: msg.glansLengthAssumed(pct(MODEL.defaultGlansLengthRatio * scale)),
     });
   }
   const glansCirc = m.glansCircumferenceMm ?? MODEL.defaultGlansCircumferenceRatio * circ.distal * scale;
   if (m.glansCircumferenceMm === undefined) {
     assumptions.push({
       field: 'measurements.glansCircumferenceMm',
-      label: 'Eichelumfang',
+      label: msg.field['measurements.glansCircumferenceMm']!,
       value: glansCirc,
-      reason: `nicht angegeben – Modellannahme ${Math.round(MODEL.defaultGlansCircumferenceRatio * scale * 100)} % des Distalumfangs`,
+      reason: msg.glansCircAssumed(pct(MODEL.defaultGlansCircumferenceRatio * scale)),
     });
   }
   if (!(glansLength < L)) {
     return {
       ok: false,
       field: 'measurements.glansLengthMm',
-      reason: 'Die Eichellänge muss kleiner als die sichtbare Länge sein.',
+      reason: msg.glansLongerThanVisible,
     };
   }
 

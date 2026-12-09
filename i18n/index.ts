@@ -2,15 +2,51 @@
 /**
  * Mehrsprachigkeit der Oberfläche (Deutsch, Englisch, Französisch).
  * `useT()` liefert das Wörterbuch der aktuell gewählten Sprache (Einstellung, lokal gespeichert).
+ *
+ * Aufbau: Kernkatalog (`de.ts`/`en.ts`/`fr.ts`: gemeinsame Begriffe, Navigation, Aufzählungen, Feldnamen)
+ * plus ein Katalog je Bereich in `sections/` (jeweils alle drei Sprachen in einer Datei).
  */
 import type { Locale } from '@/domain/i18n/locale';
 import { useSettings } from '@/state/settings';
-import { de, type Messages } from './de';
+import { de, type Messages as CoreMessages } from './de';
 import { en } from './en';
 import { fr } from './fr';
+import { body } from './sections/body';
+import { compare } from './sections/compare';
+import { competitions } from './sections/competitions';
+import { library } from './sections/library';
+import { settings } from './sections/settings';
+import { statistics } from './sections/statistics';
+import { studio } from './sections/studio';
 
-export const MESSAGES: Record<Locale, Messages> = { de, en, fr };
-export type { Messages };
+const CORE: Record<Locale, CoreMessages> = { de, en, fr };
+type SectionCatalogs = {
+  studio: typeof studio;
+  body: typeof body;
+  compare: typeof compare;
+  statistics: typeof statistics;
+  competitions: typeof competitions;
+  library: typeof library;
+  settings: typeof settings;
+};
+type Sections = { [K in keyof SectionCatalogs]: SectionCatalogs[K]['de'] };
+
+export type Messages = CoreMessages & Sections;
+
+function build(l: Locale): Messages {
+  return {
+    ...CORE[l],
+    studio: studio[l],
+    body: body[l],
+    compare: compare[l],
+    statistics: statistics[l],
+    competitions: competitions[l],
+    library: library[l],
+    settings: settings[l],
+  };
+}
+
+export const MESSAGES: Record<Locale, Messages> = { de: build('de'), en: build('en'), fr: build('fr') };
 
 export function useT(): Messages {
   return MESSAGES[useSettings((s) => s.language)];

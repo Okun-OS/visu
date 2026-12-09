@@ -30,6 +30,8 @@ const common: Messages['common'] = {
   requiredShort: 'Obligatoire.',
   notGivenAssumption: 'Valeur non renseignée – hypothèse du modèle',
   years: 'ans',
+  copyWord: 'copie',
+  newModel: 'Nouveau modèle',
 };
 
 const nav: Messages['nav'] = {
@@ -93,4 +95,29 @@ const enums: Messages['enums'] = {
   skinTone: { t1: 'Très claire', t2: 'Claire', t3: 'Moyenne', t4: 'Olive/brune', t5: 'Foncée', t6: 'Très foncée' },
 };
 
-export const fr: Messages = { common, nav, shell, ageGate, provenance, enums };
+const fields: Messages['fields'] = {
+  length: 'Longueur',
+  circBase: 'Circonférence à la base',
+  circMid: 'Circonférence à mi-hampe',
+  circDistal: 'Circonférence sous le gland',
+  glansLength: 'Longueur du gland',
+  glansCirc: 'Circonférence du gland',
+  visibleArc: 'Longueur visible (arc)',
+  chord: 'Distance droite visible',
+  volume: 'Volume (estimation du modèle)',
+  heightRatio: 'Rapport à la taille',
+  height: 'Taille',
+  weight: 'Poids',
+  bodyFat: 'Masse grasse',
+  muscleMass: 'Masse musculaire',
+  shoulderWidth: 'Largeur des épaules',
+  hipWidth: 'Largeur des hanches',
+  legLength: 'Longueur de jambe (entrejambe)',
+  fatPad: 'Coussinet adipeux (sus-pubien)',
+  age: 'Apparence d’âge',
+  state: 'État',
+  curvature: 'Courbure',
+  curvatureDirection: 'Direction de la courbure',
+};
+
+export const fr: Messages = { common, nav, shell, ageGate, provenance, enums, fields };

@@ -9,6 +9,9 @@
  * Werte werden niemals verändert (keine stillen Korrekturen).
  */
 import { z } from 'zod';
+import { LOCALE_TAG, type Locale } from '../i18n/locale';
+import { formatLength, formatNumber, formatPercent, type LengthUnit } from '../units';
+import { MEASUREMENT_MESSAGES, type MeasurementMessages } from './messages';
 import { APPEARANCE_RANGES, BODY_RANGES, CIRCUMFERENCE_RANGES, LENGTH_RANGES, SHAPE_RANGES } from './ranges';
 import { resolveModel } from './resolve';
 import {
@@ -36,21 +39,6 @@ export interface ValidationResult {
   hasWarnings: boolean;
 }
 
-/** Feldbezeichnungen für verständliche Strukturfehler (z. B. „Länge: Wert muss größer als 0 sein“). */
-const FIELD_LABELS: Record<string, string> = {
-  'measurements.lengthMm': 'Länge',
-  'measurements.circumferenceBaseMm': 'Umfang Basis',
-  'measurements.circumferenceMidMm': 'Umfang Schaftmitte',
-  'measurements.circumferenceDistalMm': 'Umfang unterhalb der Eichel',
-  'measurements.glansLengthMm': 'Eichellänge',
-  'measurements.glansCircumferenceMm': 'Eichelumfang',
-  'bodyParameters.heightMm': 'Körpergröße',
-  'bodyParameters.weightKg': 'Gewicht',
-  'bodyParameters.shoulderWidthMm': 'Schulterbreite',
-  'bodyParameters.hipWidthMm': 'Hüftbreite',
-  'bodyParameters.legLengthMm': 'Beinlänge',
-};
-
 const ContentSchema = z.object({
   measurements: MeasurementsSchema,
   shape: ShapeSchema,
@@ -60,13 +48,17 @@ const ContentSchema = z.object({
   provenance: ProvenanceSchema,
 });
 
-const fmt = (v: number, d = 0) => v.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d });
-const fmtMm = (mm: number) => `${fmt(mm / 10, 1)} cm`;
+export interface ValidationOptions {
+  /** Sprache der Meldungen (Standard Deutsch). */
+  locale?: Locale;
+  /** Längeneinheit in Meldungen (Standard cm). */
+  lengthUnit?: LengthUnit;
+}
 
 function checkRange(
+  msg: MeasurementMessages,
   issues: ValidationIssue[],
   path: string,
-  label: string,
   value: number | undefined,
   hard: { min: number; max: number } | undefined,
   soft: { min: number; max: number } | undefined,
@@ -74,8 +66,9 @@ function checkRange(
   rationale?: string,
 ): void {
   if (value === undefined) return;
+  const label = msg.field[path] ?? path;
   if (!Number.isFinite(value)) {
-    issues.push({ path, severity: 'error', code: 'not-finite', message: `${label}: keine gültige Zahl.` });
+    issues.push({ path, severity: 'error', code: 'not-finite', message: msg.notFinite(label) });
     return;
   }
   if (hard && (value < hard.min || value > hard.max)) {
@@ -83,7 +76,7 @@ function checkRange(
       path,
       severity: 'error',
       code: 'out-of-hard-range',
-      message: `${label}: ${format(value)} liegt außerhalb des darstellbaren Bereichs (${format(hard.min)} – ${format(hard.max)}).`,
+      message: msg.outOfHard(label, format(value), format(hard.min), format(hard.max)),
     });
     return;
   }
@@ -92,24 +85,42 @@ function checkRange(
       path,
       severity: 'warning',
       code: 'out-of-soft-range',
-      message: `${label}: ${format(value)} liegt außerhalb des dokumentierten Plausibilitätsbereichs (${format(soft.min)} – ${format(soft.max)}${rationale ? `; ${rationale}` : ''}). Der Wert wird unverändert verwendet.`,
+      message: msg.outOfSoft(label, format(value), format(soft.min), format(soft.max), rationale),
     });
   }
 }
 
-export function validateProfile(content: ProfileContent): ValidationResult {
+export function validateProfile(content: ProfileContent, opts: ValidationOptions = {}): ValidationResult {
+  const locale = opts.locale ?? 'de';
+  const tag = LOCALE_TAG[locale];
+  const msg = MEASUREMENT_MESSAGES[locale];
+  const unit = opts.lengthUnit ?? 'cm';
+  const fmt = (v: number, d = 0) => formatNumber(v, d, tag);
+  const fmtMm = (mm: number) => formatLength(mm, unit, { locale: tag });
+  const pctf = (f: number) => formatPercent(f, 0, tag);
+  const check = (
+    path: string,
+    value: number | undefined,
+    hard: { min: number; max: number } | undefined,
+    soft: { min: number; max: number } | undefined,
+    format: (v: number) => string,
+    rationale?: string,
+  ) => checkRange(msg, issues, path, value, hard, soft, format, rationale);
   const issues: ValidationIssue[] = [];
 
   const parsed = ContentSchema.safeParse(content);
   if (!parsed.success) {
     for (const iss of parsed.error.issues) {
       const path = iss.path.join('.');
-      const label = FIELD_LABELS[path];
+      const label = msg.field[path];
       issues.push({
         path,
         severity: 'error',
         code: 'schema',
-        message: label ? `${label}: ${iss.message}` : iss.message,
+        message: (() => {
+          const text = locale === 'de' ? iss.message : (msg.schema[iss.message] ?? msg.schemaInvalid);
+          return label ? `${label}: ${text}` : text;
+        })(),
       });
     }
     return finish(issues);
@@ -120,22 +131,22 @@ export function validateProfile(content: ProfileContent): ValidationResult {
   const cr = CIRCUMFERENCE_RANGES[proto.state];
 
   // --- Messwerte --------------------------------------------------------------------------------
-  checkRange(issues, 'measurements.lengthMm', 'Länge', m.lengthMm, lr.hard, lr.soft, fmtMm, lr.rationale);
+  check('measurements.lengthMm', m.lengthMm, lr.hard, lr.soft, fmtMm, lr.rationale[locale]);
   const circFields = [
-    ['measurements.circumferenceBaseMm', 'Umfang Basis', m.circumferenceBaseMm],
-    ['measurements.circumferenceMidMm', 'Umfang Schaftmitte', m.circumferenceMidMm],
-    ['measurements.circumferenceDistalMm', 'Umfang unterhalb der Eichel', m.circumferenceDistalMm],
+    ['measurements.circumferenceBaseMm', m.circumferenceBaseMm],
+    ['measurements.circumferenceMidMm', m.circumferenceMidMm],
+    ['measurements.circumferenceDistalMm', m.circumferenceDistalMm],
   ] as const;
-  for (const [path, label, v] of circFields) {
-    checkRange(issues, path, label, v, cr.hard, cr.soft, fmtMm, cr.rationale);
+  for (const [path, v] of circFields) {
+    check(path, v, cr.hard, cr.soft, fmtMm, cr.rationale[locale]);
   }
-  const givenCirc = circFields.map(([, , v]) => v).filter((v): v is number => v !== undefined);
+  const givenCirc = circFields.map(([, v]) => v).filter((v): v is number => v !== undefined);
   if (givenCirc.length === 0) {
     issues.push({
       path: 'measurements.circumferenceMidMm',
       severity: 'error',
       code: 'circumference-missing',
-      message: 'Mindestens ein Umfang (Basis, Schaftmitte oder unterhalb der Eichel) ist erforderlich.',
+      message: msg.circumferenceMissing,
     });
   } else if (givenCirc.length > 1) {
     const spread = Math.max(...givenCirc) / Math.min(...givenCirc);
@@ -144,19 +155,19 @@ export function validateProfile(content: ProfileContent): ValidationResult {
         path: 'measurements.circumferenceBaseMm',
         severity: 'warning',
         code: 'circumference-spread',
-        message: `Die Schaftumfänge unterscheiden sich um den Faktor ${fmt(spread, 2)}. Bitte Messpositionen prüfen.`,
+        message: msg.circumferenceSpread(fmt(spread, 2)),
       });
     }
   }
-  checkRange(issues, 'measurements.glansCircumferenceMm', 'Eichelumfang', m.glansCircumferenceMm, cr.hard, undefined, fmtMm);
-  checkRange(issues, 'measurements.glansLengthMm', 'Eichellänge', m.glansLengthMm, { min: 3, max: 200 }, undefined, fmtMm);
+  check('measurements.glansCircumferenceMm', m.glansCircumferenceMm, cr.hard, undefined, fmtMm);
+  check('measurements.glansLengthMm', m.glansLengthMm, { min: 3, max: 200 }, undefined, fmtMm);
 
   if (m.glansLengthMm !== undefined && m.glansLengthMm >= m.lengthMm) {
     issues.push({
       path: 'measurements.glansLengthMm',
       severity: 'error',
       code: 'glans-longer-than-length',
-      message: 'Die Eichellänge muss kleiner als die Gesamtlänge sein.',
+      message: msg.glansLongerThanLength,
     });
   } else if (m.glansLengthMm !== undefined) {
     const ratio = m.glansLengthMm / m.lengthMm;
@@ -166,7 +177,7 @@ export function validateProfile(content: ProfileContent): ValidationResult {
         path: 'measurements.glansLengthMm',
         severity: 'warning',
         code: 'glans-length-ratio',
-        message: `Die Eichellänge entspricht ${fmt(ratio * 100)} % der Gesamtlänge (Plausibilitätsbereich ${fmt(s.min * 100)}–${fmt(s.max * 100)} %).`,
+        message: msg.glansLengthRatio(pctf(ratio), pctf(s.min), pctf(s.max)),
       });
     }
   }
@@ -179,7 +190,7 @@ export function validateProfile(content: ProfileContent): ValidationResult {
         path: 'measurements.glansCircumferenceMm',
         severity: 'warning',
         code: 'glans-circumference-ratio',
-        message: `Der Eichelumfang entspricht ${fmt(ratio * 100)} % des distalen Schaftumfangs (Plausibilitätsbereich ${fmt(s.min * 100)}–${fmt(s.max * 100)} %).`,
+        message: msg.glansCircumferenceRatio(pctf(ratio), pctf(s.min), pctf(s.max)),
       });
     }
   }
@@ -187,53 +198,53 @@ export function validateProfile(content: ProfileContent): ValidationResult {
   // --- Form ------------------------------------------------------------------------------------
   const deg = (v: number) => `${fmt(v)}°`;
   const plain = (v: number) => fmt(v, 2);
-  checkRange(issues, 'shape.curvatureDeg', 'Krümmung', shape.curvatureDeg, SHAPE_RANGES.curvatureDeg.hard, SHAPE_RANGES.curvatureDeg.soft, deg);
-  checkRange(issues, 'shape.curvatureDirectionDeg', 'Krümmungsrichtung', shape.curvatureDirectionDeg, SHAPE_RANGES.curvatureDirectionDeg.hard, undefined, deg);
-  checkRange(issues, 'shape.crossSectionRatio', 'Querschnitt (Breite/Höhe)', shape.crossSectionRatio, SHAPE_RANGES.crossSectionRatio.hard, SHAPE_RANGES.crossSectionRatio.soft, plain);
-  checkRange(issues, 'shape.foreskinCoverage', 'Vorhaut-Bedeckung', shape.foreskinCoverage, SHAPE_RANGES.foreskinCoverage.hard, undefined, plain);
-  checkRange(issues, 'shape.elevationDeg', 'Darstellungswinkel', shape.elevationDeg, SHAPE_RANGES.elevationDeg.hard, undefined, deg);
-  checkRange(issues, 'shape.glansScale', 'Eichelgröße (relativ)', shape.glansScale, SHAPE_RANGES.glansScale.hard, SHAPE_RANGES.glansScale.soft, plain);
+  check('shape.curvatureDeg', shape.curvatureDeg, SHAPE_RANGES.curvatureDeg.hard, SHAPE_RANGES.curvatureDeg.soft, deg);
+  check('shape.curvatureDirectionDeg', shape.curvatureDirectionDeg, SHAPE_RANGES.curvatureDirectionDeg.hard, undefined, deg);
+  check('shape.crossSectionRatio', shape.crossSectionRatio, SHAPE_RANGES.crossSectionRatio.hard, SHAPE_RANGES.crossSectionRatio.soft, plain);
+  check('shape.foreskinCoverage', shape.foreskinCoverage, SHAPE_RANGES.foreskinCoverage.hard, undefined, plain);
+  check('shape.elevationDeg', shape.elevationDeg, SHAPE_RANGES.elevationDeg.hard, undefined, deg);
+  check('shape.glansScale', shape.glansScale, SHAPE_RANGES.glansScale.hard, SHAPE_RANGES.glansScale.soft, plain);
   if (shape.circumcision === 'circumcised' && shape.foreskinCoverage > 0) {
     issues.push({
       path: 'shape.foreskinCoverage',
       severity: 'info',
       code: 'foreskin-ignored',
-      message: 'Bei „beschnitten“ wird die Vorhaut-Bedeckung nicht dargestellt.',
+      message: msg.foreskinIgnored,
     });
   }
 
   // --- Körper ----------------------------------------------------------------------------------
   const kg = (v: number) => `${fmt(v, 1)} kg`;
-  const pct = (v: number) => `${fmt(v, 1)} %`;
-  checkRange(issues, 'bodyParameters.heightMm', 'Körpergröße', body.heightMm, BODY_RANGES.heightMm.hard, BODY_RANGES.heightMm.soft, fmtMm);
-  checkRange(issues, 'bodyParameters.weightKg', 'Gewicht', body.weightKg, BODY_RANGES.weightKg.hard, BODY_RANGES.weightKg.soft, kg);
-  checkRange(issues, 'bodyParameters.bodyFatPct', 'Körperfett', body.bodyFatPct, BODY_RANGES.bodyFatPct.hard, BODY_RANGES.bodyFatPct.soft, pct);
-  checkRange(issues, 'bodyParameters.muscleMassKg', 'Muskelmasse', body.muscleMassKg, BODY_RANGES.muscleMassKg.hard, BODY_RANGES.muscleMassKg.soft, kg);
-  checkRange(issues, 'bodyParameters.shoulderWidthMm', 'Schulterbreite', body.shoulderWidthMm, BODY_RANGES.shoulderWidthMm.hard, BODY_RANGES.shoulderWidthMm.soft, fmtMm);
-  checkRange(issues, 'bodyParameters.hipWidthMm', 'Hüftbreite', body.hipWidthMm, BODY_RANGES.hipWidthMm.hard, BODY_RANGES.hipWidthMm.soft, fmtMm);
-  checkRange(issues, 'bodyParameters.legLengthMm', 'Beinlänge', body.legLengthMm, BODY_RANGES.legLengthMm.hard, BODY_RANGES.legLengthMm.soft, fmtMm);
-  checkRange(issues, 'bodyParameters.pubicFatPadMm', 'Fettpolster', body.pubicFatPadMm, BODY_RANGES.pubicFatPadMm.hard, BODY_RANGES.pubicFatPadMm.soft, fmtMm);
-  checkRange(issues, 'bodyParameters.ageYears', 'Altersbild', body.ageYears, BODY_RANGES.ageYears.hard, BODY_RANGES.ageYears.soft, (v) => `${fmt(v)} Jahre`);
+  const pct = (v: number) => formatPercent(v / 100, 1, tag);
+  check('bodyParameters.heightMm', body.heightMm, BODY_RANGES.heightMm.hard, BODY_RANGES.heightMm.soft, fmtMm);
+  check('bodyParameters.weightKg', body.weightKg, BODY_RANGES.weightKg.hard, BODY_RANGES.weightKg.soft, kg);
+  check('bodyParameters.bodyFatPct', body.bodyFatPct, BODY_RANGES.bodyFatPct.hard, BODY_RANGES.bodyFatPct.soft, pct);
+  check('bodyParameters.muscleMassKg', body.muscleMassKg, BODY_RANGES.muscleMassKg.hard, BODY_RANGES.muscleMassKg.soft, kg);
+  check('bodyParameters.shoulderWidthMm', body.shoulderWidthMm, BODY_RANGES.shoulderWidthMm.hard, BODY_RANGES.shoulderWidthMm.soft, fmtMm);
+  check('bodyParameters.hipWidthMm', body.hipWidthMm, BODY_RANGES.hipWidthMm.hard, BODY_RANGES.hipWidthMm.soft, fmtMm);
+  check('bodyParameters.legLengthMm', body.legLengthMm, BODY_RANGES.legLengthMm.hard, BODY_RANGES.legLengthMm.soft, fmtMm);
+  check('bodyParameters.pubicFatPadMm', body.pubicFatPadMm, BODY_RANGES.pubicFatPadMm.hard, BODY_RANGES.pubicFatPadMm.soft, fmtMm);
+  check('bodyParameters.ageYears', body.ageYears, BODY_RANGES.ageYears.hard, BODY_RANGES.ageYears.soft, (v) => msg.years(fmt(v)));
   const ap = content.appearance;
-  checkRange(issues, 'appearance.scrotumScale', 'Hodensack-Größe', ap.scrotumScale, APPEARANCE_RANGES.scrotumScale.hard, APPEARANCE_RANGES.scrotumScale.soft, plain);
-  checkRange(issues, 'appearance.scrotumHang', 'Hängegrad', ap.scrotumHang, APPEARANCE_RANGES.scrotumHang.hard, undefined, plain);
-  checkRange(issues, 'appearance.veinProminence', 'Venenzeichnung', ap.veinProminence, APPEARANCE_RANGES.veinProminence.hard, undefined, plain);
-  checkRange(issues, 'appearance.glansTone', 'Eichelfarbe', ap.glansTone, APPEARANCE_RANGES.glansTone.hard, undefined, plain);
-  checkRange(issues, 'shape.coronaProminence', 'Kranz-Ausprägung', shape.coronaProminence, SHAPE_RANGES.coronaProminence.hard, undefined, plain);
-  checkRange(issues, 'shape.ventralRidge', 'Unterseitenwulst', shape.ventralRidge, SHAPE_RANGES.ventralRidge.hard, undefined, plain);
+  check('appearance.scrotumScale', ap.scrotumScale, APPEARANCE_RANGES.scrotumScale.hard, APPEARANCE_RANGES.scrotumScale.soft, plain);
+  check('appearance.scrotumHang', ap.scrotumHang, APPEARANCE_RANGES.scrotumHang.hard, undefined, plain);
+  check('appearance.veinProminence', ap.veinProminence, APPEARANCE_RANGES.veinProminence.hard, undefined, plain);
+  check('appearance.glansTone', ap.glansTone, APPEARANCE_RANGES.glansTone.hard, undefined, plain);
+  check('shape.coronaProminence', shape.coronaProminence, SHAPE_RANGES.coronaProminence.hard, undefined, plain);
+  check('shape.ventralRidge', shape.ventralRidge, SHAPE_RANGES.ventralRidge.hard, undefined, plain);
 
   if (body.heightMm !== undefined) {
-    for (const [path, label, v] of [
-      ['bodyParameters.legLengthMm', 'Beinlänge', body.legLengthMm],
-      ['bodyParameters.shoulderWidthMm', 'Schulterbreite', body.shoulderWidthMm],
-      ['bodyParameters.hipWidthMm', 'Hüftbreite', body.hipWidthMm],
+    for (const [path, v] of [
+      ['bodyParameters.legLengthMm', body.legLengthMm],
+      ['bodyParameters.shoulderWidthMm', body.shoulderWidthMm],
+      ['bodyParameters.hipWidthMm', body.hipWidthMm],
     ] as const) {
       if (v !== undefined && v >= body.heightMm * 0.7) {
         issues.push({
           path,
           severity: 'error',
           code: 'body-proportion',
-          message: `${label} (${fmtMm(v)}) ist im Verhältnis zur Körpergröße (${fmtMm(body.heightMm)}) widersprüchlich.`,
+          message: msg.bodyProportion(msg.field[path] ?? path, fmtMm(v), fmtMm(body.heightMm)),
         });
       }
     }
@@ -243,13 +254,13 @@ export function validateProfile(content: ProfileContent): ValidationResult {
       path: 'bodyParameters.muscleMassKg',
       severity: 'error',
       code: 'muscle-exceeds-weight',
-      message: 'Die Muskelmasse muss kleiner als das Körpergewicht sein.',
+      message: msg.muscleExceedsWeight,
     });
   }
 
   // --- Geometrische Machbarkeit ----------------------------------------------------------------
   if (!issues.some((i) => i.severity === 'error')) {
-    const r = resolveModel(content);
+    const r = resolveModel(content, locale);
     if (!r.ok) {
       issues.push({ path: r.field, severity: 'error', code: 'unresolvable', message: r.reason });
     } else {
@@ -266,7 +277,7 @@ export function validateProfile(content: ProfileContent): ValidationResult {
             path: 'shape.curvatureDeg',
             severity: 'error',
             code: 'curvature-infeasible',
-            message: 'Die Krümmung ist für diese Länge und diesen Umfang geometrisch nicht darstellbar (Biegeradius kleiner als Querschnitt).',
+            message: msg.curvatureInfeasible,
           });
         }
       }

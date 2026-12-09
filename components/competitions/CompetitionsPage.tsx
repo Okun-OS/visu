@@ -13,6 +13,7 @@ import {
   generateSyntheticEntries,
   metricLabel,
   metricUnit,
+  phaseLabel,
   revokeInvite,
   submitEntry,
   valueFromProfile,
@@ -20,6 +21,7 @@ import {
   type Competition,
   type Entry,
 } from '@/domain/competition/competition';
+import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { createCode, createId } from '@/domain/id';
 import { formatLength, formatNumber, formatPercent, formatVolume, lengthUnitFor, parseDecimal, toMm, type UnitSystem } from '@/domain/units';
 import { PageHeader } from '@/components/shell/PageHeader';
@@ -27,13 +29,12 @@ import { Dialog } from '@/components/ui/Dialog';
 import { toast } from '@/components/ui/toast';
 import { computeModelData } from '@/components/model/useModelData';
 import { downloadText } from '@/components/studio/PrintDialog';
-import { CIRC_POS_LABEL, LENGTH_PATH_LABEL, LENGTH_REF_LABEL, MEASURED_BY_LABEL, STATE_LABEL } from '@/components/model/labels';
+import { useLocale, useT } from '@/i18n';
 import { useSettings } from '@/state/settings';
 import { deleteCompetition, deleteEntry, listCompetitions, listEntries, localOwnerId, putCompetition, putEntries, putEntry } from '@/storage/competitions';
 import { listProfiles } from '@/storage/profiles';
 import { CompetitionForm } from './CompetitionForm';
 
-const PHASE_LABEL = { draft: 'Entwurf', scheduled: 'geplant', open: 'offen', closed: 'beendet', archived: 'archiviert' } as const;
 const PHASE_CLS = { draft: '', scheduled: 'info', open: 'success', closed: '', archived: '' } as const;
 export const EXTERNAL_OWNER = 'external';
 
@@ -50,6 +51,11 @@ export function formatMetricValue(c: Competition, v: number, unitSystem: UnitSys
   }
 }
 
+/** Datum und Uhrzeit (kurz) in der Schreibweise der gewählten Sprache. */
+function formatDateTimeShort(iso: string, tag: string): string {
+  return new Date(iso).toLocaleString(tag, { dateStyle: 'short', timeStyle: 'short' });
+}
+
 /** Lokale Besitzer-ID (wird beim ersten Aufruf geschrieben – daher nicht in einer Live-Query). */
 function useOwnerId(): string | undefined {
   const [id, setId] = useState<string>();
@@ -64,6 +70,9 @@ function useOwnerId(): string | undefined {
 }
 
 export function CompetitionsPage() {
+  const t = useT();
+  const tc = t.competitions;
+  const locale = useLocale();
   const competitions = useLiveQuery(() => listCompetitions(), []);
   const ownerId = useOwnerId();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -74,9 +83,9 @@ export function CompetitionsPage() {
 
   return (
     <>
-      <PageHeader title="Competitions" subtitle="Freiwillige, private Wettbewerbe – lokal, ohne Server">
+      <PageHeader title={t.nav.competitions.label} subtitle={tc.subtitle}>
         <button type="button" className="btn hide-mobile" onClick={() => pkgRef.current?.click()}>
-          <FileUp size={15} /> Einladung importieren
+          <FileUp size={15} /> {tc.importInvite}
         </button>
         <button
           type="button"
@@ -88,7 +97,7 @@ export function CompetitionsPage() {
           }}
           data-testid="btn-new-competition"
         >
-          <Plus size={15} /> Neu
+          <Plus size={15} /> {t.common.new}
         </button>
       </PageHeader>
       <input
@@ -106,9 +115,9 @@ export function CompetitionsPage() {
             const c: Competition = { ...pkg.competition, ownerId: EXTERNAL_OWNER, inviteCodes: pkg.inviteCode ? [{ code: pkg.inviteCode, createdAt: pkg.exportedAt }] : [] };
             await putCompetition(c);
             setSelectedId(c.id);
-            toast.success(`Einladung zu „${c.title}“ importiert. Du kannst jetzt eine Teilnahme-Datei erstellen.`);
+            toast.success(tc.inviteImported(c.title));
           } catch {
-            toast.error('Die Datei ist keine gültige Wettbewerbs-Einladung.');
+            toast.error(tc.invalidInvite);
           }
         }}
       />
@@ -116,18 +125,20 @@ export function CompetitionsPage() {
         <div className="callout">
           <Trophy size={16} />
           <div className="small">
-            Wettbewerbe sind freiwillig und nur für Erwachsene. Werte sind <strong>unverifizierte Selbstauskünfte</strong> (keine
-            Fotoverifizierung). Ranglisten sind rein numerisch und <strong>kein Maß für den Wert eines Menschen</strong>. Teilnahme und
-            Rückzug sind jederzeit möglich; übertragen wird nur ein einzelner, ausdrücklich freigegebener Wert unter Pseudonym.
+            {tc.disclaimer.a}
+            <strong>{tc.disclaimer.strong1}</strong>
+            {tc.disclaimer.b}
+            <strong>{tc.disclaimer.strong2}</strong>
+            {tc.disclaimer.c}
           </div>
         </div>
         <div className="comp-layout">
-          <aside className="card" aria-label="Wettbewerbe">
+          <aside className="card" aria-label={tc.list}>
             <div className="card-head">
-              <h2>Wettbewerbe</h2>
+              <h2>{tc.list}</h2>
             </div>
             <div className="card-body comp-list">
-              {(competitions ?? []).length === 0 && <p className="small muted">Noch keine Wettbewerbe. Lege einen privaten Wettbewerb an.</p>}
+              {(competitions ?? []).length === 0 && <p className="small muted">{tc.empty}</p>}
               {(competitions ?? []).map((c) => {
                 const phase = competitionPhase(c, new Date());
                 return (
@@ -135,11 +146,11 @@ export function CompetitionsPage() {
                     <span className="row" style={{ width: '100%' }}>
                       <strong>{c.title}</strong>
                       <span className="spacer" />
-                      <span className={`badge ${PHASE_CLS[phase]}`}>{PHASE_LABEL[phase]}</span>
+                      <span className={`badge ${PHASE_CLS[phase]}`}>{phaseLabel(phase, locale)}</span>
                     </span>
                     <span className="small muted">
-                      {metricLabel(c.metric)} · {c.direction === 'desc' ? 'größter Wert' : 'kleinster Wert'}
-                      {c.ownerId === EXTERNAL_OWNER && ' · Einladung'}
+                      {metricLabel(c.metric, locale)} · {tc.direction[c.direction]}
+                      {c.ownerId === EXTERNAL_OWNER && ` · ${tc.invitation}`}
                     </span>
                   </button>
                 );
@@ -159,7 +170,7 @@ export function CompetitionsPage() {
           ) : (
             <div className="card empty">
               <Trophy size={28} />
-              <p>Kein Wettbewerb ausgewählt.</p>
+              <p>{tc.noneSelected}</p>
             </div>
           )}
         </div>
@@ -174,7 +185,7 @@ export function CompetitionsPage() {
             await putCompetition(c);
             setSelectedId(c.id);
             setFormOpen(false);
-            toast.success('Wettbewerb gespeichert.');
+            toast.success(tc.saved);
           }}
         />
       )}
@@ -183,6 +194,10 @@ export function CompetitionsPage() {
 }
 
 function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: () => void; onDeleted: () => void }) {
+  const t = useT();
+  const tc = t.competitions;
+  const locale = useLocale();
+  const tag = LOCALE_TAG[locale];
   const unitSystem = useSettings((s) => s.unitSystem);
   const entries = useLiveQuery(() => listEntries(c.id), [c.id]);
   const profiles = useLiveQuery(() => listProfiles(), []);
@@ -205,49 +220,49 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
           <h2 id="comp-title" style={{ textTransform: 'none', letterSpacing: 0, fontSize: 15, color: 'var(--text)' }}>
             {c.title}
           </h2>
-          <span className={`badge ${PHASE_CLS[phase]}`}>{PHASE_LABEL[phase]}</span>
-          {external && <span className="badge info">Einladung (fremder Wettbewerb)</span>}
+          <span className={`badge ${PHASE_CLS[phase]}`}>{phaseLabel(phase, locale)}</span>
+          {external && <span className="badge info">{tc.external}</span>}
           <span className="spacer" />
           {!external && (
-            <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Wettbewerb bearbeiten" title="Bearbeiten" onClick={onEdit}>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={tc.editAria} title={tc.edit} onClick={onEdit}>
               <Settings2 size={15} />
             </button>
           )}
-          <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Wettbewerb löschen" title="Löschen" onClick={() => setConfirmDelete(true)}>
+          <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={tc.deleteAria} title={t.common.delete} onClick={() => setConfirmDelete(true)}>
             <Trash2 size={15} />
           </button>
         </div>
         <div className="card-body">
           {c.description && <p className="muted">{c.description}</p>}
           <dl className="kv">
-            <dt>Kriterium</dt>
+            <dt>{tc.criterion}</dt>
             <dd>
-              {metricLabel(c.metric)} – {c.direction === 'desc' ? 'größter Wert gewinnt' : 'kleinster Wert gewinnt'}
+              {metricLabel(c.metric, locale)} – {tc.directionWins[c.direction]}
             </dd>
-            <dt>Protokoll</dt>
+            <dt>{tc.protocol}</dt>
             <dd className="small">
-              {STATE_LABEL[p.state]}, {LENGTH_REF_LABEL[p.lengthReference]}, {LENGTH_PATH_LABEL[p.lengthPath]}, Umfang {CIRC_POS_LABEL[p.primaryCircumference]},{' '}
-              {MEASURED_BY_LABEL[p.measuredBy]}
+              {t.enums.state[p.state]}, {t.enums.lengthRef[p.lengthReference]}, {t.enums.lengthPath[p.lengthPath]}, {tc.circumferenceAt(t.enums.circPos[p.primaryCircumference])},{' '}
+              {t.enums.measuredBy[p.measuredBy]}
             </dd>
-            <dt>Zeitraum</dt>
+            <dt>{tc.period}</dt>
             <dd>
-              {new Date(c.startAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} – {new Date(c.endAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}
+              {formatDateTimeShort(c.startAt, tag)} – {formatDateTimeShort(c.endAt, tag)}
             </dd>
-            <dt>Teilnehmende</dt>
+            <dt>{tc.participants}</dt>
             <dd>
               {active.length} / {c.participantLimit}
             </dd>
-            <dt>Gleichstand</dt>
-            <dd>{c.tiePolicy === 'shared' ? 'gleicher Rang' : c.tiePolicy === 'dense' ? 'gleicher Rang ohne Lücke' : 'früherer Eintrag gewinnt'}</dd>
+            <dt>{tc.tie}</dt>
+            <dd>{tc.tieShort[c.tiePolicy]}</dd>
           </dl>
           <div className="row">
             <button type="button" className="btn btn-primary" disabled={phase !== 'open'} onClick={() => setJoinOpen(true)} data-testid="btn-join">
-              <Users size={15} /> {external ? 'Teilnahme-Datei erstellen' : 'Teilnehmen'}
+              <Users size={15} /> {external ? tc.createEntryFile : tc.join}
             </button>
             {!external && (
               <>
                 <button type="button" className="btn" onClick={() => entryFileRef.current?.click()}>
-                  <FileUp size={15} /> Teilnahme-Datei importieren
+                  <FileUp size={15} /> {tc.importEntryFile}
                 </button>
                 <input
                   ref={entryFileRef}
@@ -262,13 +277,13 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
                     try {
                       json = JSON.parse(await f.text());
                     } catch {
-                      toast.error('Ungültige Datei.');
+                      toast.error(tc.invalidFile);
                       return;
                     }
-                    const r = acceptEntryFile(c, entries ?? [], json, new Date());
+                    const r = acceptEntryFile(c, entries ?? [], json, new Date(), locale);
                     if (!r.ok) return toast.error(r.errors.join(' '));
                     await putEntry(r.entry);
-                    toast.success(`Teilnahme von „${r.entry.pseudonym}“ importiert.${r.warnings.length ? ' ' + r.warnings.join(' ') : ''}`);
+                    toast.success(`${tc.entryImported(r.entry.pseudonym)}${r.warnings.length ? ' ' + r.warnings.join(' ') : ''}`);
                   }}
                 />
               </>
@@ -279,24 +294,24 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
 
       <div className="card">
         <div className="card-head">
-          <h2>Rangliste</h2>
-          <span className="small faint">numerisch · unverifiziert</span>
+          <h2>{tc.ranking}</h2>
+          <span className="small faint">{tc.rankingHint}</span>
         </div>
         <div className="card-body">
           {ranking.length === 0 ? (
-            <p className="small muted">Noch keine gültigen Einträge.</p>
+            <p className="small muted">{tc.noEntries}</p>
           ) : (
             <div className="table-wrap">
               <table className="table" data-testid="ranking-table">
                 <thead>
                   <tr>
-                    <th className="num">Rang</th>
-                    <th>Pseudonym</th>
-                    <th className="num">Wert</th>
-                    <th>Herkunft</th>
-                    <th>Eingereicht</th>
+                    <th className="num">{tc.col.rank}</th>
+                    <th>{tc.col.pseudonym}</th>
+                    <th className="num">{tc.col.value}</th>
+                    <th>{tc.col.provenance}</th>
+                    <th>{tc.col.submitted}</th>
                     <th className="num">
-                      <span className="sr-only">Aktionen</span>
+                      <span className="sr-only">{tc.col.actions}</span>
                     </th>
                   </tr>
                 </thead>
@@ -305,28 +320,28 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
                     <tr key={r.entry.id}>
                       <td className="num">
                         {r.rank}
-                        {r.tied && <span className="faint small"> (geteilt)</span>}
+                        {r.tied && <span className="faint small"> {tc.tied}</span>}
                       </td>
                       <td>{r.entry.pseudonym}</td>
                       <td className="num">{formatMetricValue(c, r.entry.submittedValue, unitSystem)}</td>
                       <td>
-                        {r.entry.provenance === 'synthetic' ? <span className="badge info">synthetisch</span> : <span className="badge warning">Selbstauskunft · unverifiziert</span>}
+                        {r.entry.provenance === 'synthetic' ? <span className="badge info">{tc.synthetic}</span> : <span className="badge warning">{t.provenance.selfReported.badge}</span>}
                       </td>
-                      <td className="small muted">{new Date(r.entry.submittedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                      <td className="small muted">{formatDateTimeShort(r.entry.submittedAt, tag)}</td>
                       <td className="num">
                         <div className="row" style={{ justifyContent: 'flex-end', gap: 2, flexWrap: 'nowrap' }}>
                           {external && r.entry.provenance !== 'synthetic' && (
                             <button
                               type="button"
                               className="btn btn-ghost btn-icon btn-sm"
-                              title="Teilnahme-Datei herunterladen"
-                              aria-label={`Teilnahme-Datei von ${r.entry.pseudonym} herunterladen`}
-                              onClick={() => downloadText(`visu-teilnahme-${c.id.slice(0, 8)}.json`, JSON.stringify(createEntryFile(r.entry, new Date()), null, 2))}
+                              title={tc.downloadEntry}
+                              aria-label={tc.downloadEntryAria(r.entry.pseudonym)}
+                              onClick={() => downloadText(tc.entryFileName(c.id.slice(0, 8)), JSON.stringify(createEntryFile(r.entry, new Date()), null, 2))}
                             >
                               <Download size={14} />
                             </button>
                           )}
-                          <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Zurückziehen" aria-label={`${r.entry.pseudonym} zurückziehen`} onClick={() => setToWithdraw(r.entry)}>
+                          <button type="button" className="btn btn-ghost btn-icon btn-sm" title={tc.withdraw} aria-label={tc.withdrawAria(r.entry.pseudonym)} onClick={() => setToWithdraw(r.entry)}>
                             <Undo2 size={14} />
                           </button>
                         </div>
@@ -339,13 +354,13 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
           )}
           {withdrawn.length > 0 && (
             <details className="small">
-              <summary>Zurückgezogen ({withdrawn.length}) – nicht in der Rangliste</summary>
+              <summary>{tc.withdrawnSummary(withdrawn.length)}</summary>
               <ul>
                 {withdrawn.map((e) => (
                   <li key={e.id} className="row">
-                    {e.pseudonym} · {new Date(e.withdrawnAt!).toLocaleString('de-DE')}
+                    {e.pseudonym} · {new Date(e.withdrawnAt!).toLocaleString(tag)}
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => deleteEntry(e.id)}>
-                      endgültig löschen
+                      {tc.deletePermanently}
                     </button>
                   </li>
                 ))}
@@ -360,12 +375,12 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
           <InviteCodes c={c} />
           <div className="card">
             <div className="card-head">
-              <h2>Synthetische Testteilnehmende</h2>
+              <h2>{tc.syntheticTitle}</h2>
             </div>
             <div className="card-body">
-              <p className="small muted">Erzeugt per Seed reproduzierbare, klar als „synthetisch“ markierte Einträge aus klinischen Referenzverteilungen – zum Testen der Rangliste.</p>
+              <p className="small muted">{tc.syntheticText}</p>
               <div className="row">
-                <input className="input" type="number" min={1} max={200} value={synthN} onChange={(e) => setSynthN(Math.max(1, Math.min(200, Math.round(Number(e.target.value)))))} style={{ width: 90 }} aria-label="Anzahl" />
+                <input className="input" type="number" min={1} max={200} value={synthN} onChange={(e) => setSynthN(Math.max(1, Math.min(200, Math.round(Number(e.target.value)))))} style={{ width: 90 }} aria-label={tc.syntheticCount} />
                 <button
                   type="button"
                   className="btn"
@@ -375,10 +390,10 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
                     const seed = Date.now() % 2147483647;
                     const list = generateSyntheticEntries(c, Math.min(synthN, free), seed, new Date(), createId);
                     await putEntries(list.map((e, i) => ({ ...e, pseudonym: `Synth-${String(active.length + i + 1).padStart(2, '0')}` })));
-                    toast.info(`${list.length} synthetische Einträge hinzugefügt (Seed ${seed}).`);
+                    toast.info(tc.syntheticAdded(list.length, seed));
                   }}
                 >
-                  Hinzufügen
+                  {tc.syntheticAdd}
                 </button>
                 <button
                   type="button"
@@ -387,7 +402,7 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
                     for (const e of (entries ?? []).filter((x) => x.provenance === 'synthetic')) await deleteEntry(e.id);
                   }}
                 >
-                  Synthetische entfernen
+                  {tc.syntheticRemove}
                 </button>
               </div>
             </div>
@@ -400,11 +415,11 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
       <Dialog
         open={!!toWithdraw}
         onClose={() => setToWithdraw(null)}
-        title="Teilnahme zurückziehen?"
+        title={tc.withdrawTitle}
         footer={
           <>
             <button type="button" className="btn btn-ghost" onClick={() => setToWithdraw(null)}>
-              Abbrechen
+              {t.common.cancel}
             </button>
             <button
               type="button"
@@ -413,25 +428,25 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
               onClick={async () => {
                 if (toWithdraw) await putEntry(withdrawEntry(toWithdraw, new Date()));
                 setToWithdraw(null);
-                toast.success('Teilnahme zurückgezogen.');
+                toast.success(tc.withdrawn);
               }}
             >
-              Zurückziehen
+              {tc.withdraw}
             </button>
           </>
         }
       >
-        <p>„{toWithdraw?.pseudonym}“ wird sofort aus der aktiven Rangliste entfernt.</p>
+        <p>{tc.withdrawText(toWithdraw?.pseudonym ?? '')}</p>
       </Dialog>
 
       <Dialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title="Wettbewerb löschen?"
+        title={tc.deleteTitle}
         footer={
           <>
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>
-              Abbrechen
+              {t.common.cancel}
             </button>
             <button
               type="button"
@@ -442,32 +457,33 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
                 onDeleted();
               }}
             >
-              Löschen
+              {t.common.delete}
             </button>
           </>
         }
       >
-        <p>Der Wettbewerb und alle {entries?.length ?? 0} Einträge werden lokal gelöscht.</p>
+        <p>{tc.deleteText(entries?.length ?? 0)}</p>
       </Dialog>
     </section>
   );
 }
 
 function InviteCodes({ c }: { c: Competition }) {
+  const ti = useT().competitions.invites;
   const [label, setLabel] = useState('');
   return (
     <div className="card">
       <div className="card-head">
         <Ticket size={14} />
-        <h2>Einladungen</h2>
+        <h2>{ti.title}</h2>
       </div>
       <div className="card-body">
         {c.visibility !== 'inviteOnly' ? (
-          <p className="small muted">Privater Wettbewerb: Teilnahme nur auf diesem Gerät. Für Einladungen die Sichtbarkeit auf „Nur mit Einladungscode“ stellen.</p>
+          <p className="small muted">{ti.privateNote}</p>
         ) : (
           <>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
-              <input className="input" placeholder="Bezeichnung (optional)" maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Bezeichnung des Einladungscodes" />
+              <input className="input" placeholder={ti.labelPlaceholder} maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} aria-label={ti.labelAria} />
               <button
                 type="button"
                 className="btn"
@@ -476,7 +492,7 @@ function InviteCodes({ c }: { c: Competition }) {
                   setLabel('');
                 }}
               >
-                Code erzeugen
+                {ti.create}
               </button>
             </div>
             <ul className="codes">
@@ -486,19 +502,19 @@ function InviteCodes({ c }: { c: Competition }) {
                   <span className="small muted">{i.label ?? ''}</span>
                   <span className="spacer" />
                   {i.revokedAt ? (
-                    <span className="badge danger">widerrufen</span>
+                    <span className="badge danger">{ti.revoked}</span>
                   ) : (
                     <>
                       <button
                         type="button"
                         className="btn btn-ghost btn-icon btn-sm"
-                        title="Einladungspaket herunterladen"
-                        aria-label={`Einladungspaket für ${i.code} herunterladen`}
-                        onClick={() => downloadText(`visu-einladung-${i.code}.json`, JSON.stringify(createCompetitionPackage(c, i.code, new Date()), null, 2))}
+                        title={ti.download}
+                        aria-label={ti.downloadAria(i.code)}
+                        onClick={() => downloadText(ti.fileName(i.code), JSON.stringify(createCompetitionPackage(c, i.code, new Date()), null, 2))}
                       >
                         <FileDown size={14} />
                       </button>
-                      <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Widerrufen" aria-label={`${i.code} widerrufen`} onClick={() => putCompetition(revokeInvite(c, i.code, new Date()))}>
+                      <button type="button" className="btn btn-ghost btn-icon btn-sm" title={ti.revoke} aria-label={ti.revokeAria(i.code)} onClick={() => putCompetition(revokeInvite(c, i.code, new Date()))}>
                         <Ban size={14} />
                       </button>
                     </>
@@ -506,7 +522,7 @@ function InviteCodes({ c }: { c: Competition }) {
                 </li>
               ))}
             </ul>
-            <p className="small faint">Das Einladungspaket enthält nur die Wettbewerbsregeln und diesen einen Code – keine Teilnehmerdaten.</p>
+            <p className="small faint">{ti.packageNote}</p>
           </>
         )}
       </div>
@@ -515,6 +531,10 @@ function InviteCodes({ c }: { c: Competition }) {
 }
 
 function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competition; entries: Entry[]; profiles: Awaited<ReturnType<typeof listProfiles>>; external: boolean; onClose: () => void }) {
+  const t = useT();
+  const tc = t.competitions;
+  const tj = tc.joinDialog;
+  const locale = useLocale();
   const unitSystem = useSettings((s) => s.unitSystem);
   const unit = lengthUnitFor(unitSystem);
   const [source, setSource] = useState<'profile' | 'manual'>(profiles.length ? 'profile' : 'manual');
@@ -528,9 +548,9 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
   const profile = profiles.find((p) => p.id === profileId);
   const fromProfile = useMemo(() => {
     if (!profile) return null;
-    const d = computeModelData(profile, 'low');
+    const d = computeModelData(profile, 'low', { locale, lengthUnit: unit });
     return d.metrics ? valueFromProfile(c.metric, profile, d.metrics) : null;
-  }, [profile, c.metric]);
+  }, [profile, c.metric, locale, unit]);
   const manualParsed = parseDecimal(manual);
   const manualValue = manualParsed === null ? null : mu === 'mm' ? toMm(manualParsed, unit) : mu === 'mm3' ? manualParsed * (unitSystem === 'imperial' ? 16387.064 : 1000) : mu === 'ratio' ? manualParsed / 100 : manualParsed;
   const value = source === 'profile' ? fromProfile : manualValue;
@@ -541,11 +561,11 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
     <Dialog
       open
       onClose={onClose}
-      title={external ? 'Teilnahme-Datei erstellen' : 'Teilnehmen'}
+      title={external ? tc.createEntryFile : tc.join}
       footer={
         <>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Abbrechen
+            {t.common.cancel}
           </button>
           <button
             type="button"
@@ -561,32 +581,32 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
                 primaryCircumference: protocol.primaryCircumference,
                 measuredBy: protocol.measuredBy,
               };
-              const r = submitEntry(c, entries, { pseudonym, value, protocol: proto, provenance: 'selfReported', consent, ...(external && invite.trim() ? { inviteCode: invite } : {}) }, new Date(), createId(), { ownerLocal: !external });
+              const r = submitEntry(c, entries, { pseudonym, value, protocol: proto, provenance: 'selfReported', consent, ...(external && invite.trim() ? { inviteCode: invite } : {}) }, new Date(), createId(), { ownerLocal: !external, locale });
               if (!r.ok) return toast.error(r.errors.join(' '));
               await putEntry(r.entry);
-              if (external) downloadText(`visu-teilnahme-${c.id.slice(0, 8)}.json`, JSON.stringify(createEntryFile(r.entry, new Date()), null, 2));
-              toast.success(external ? 'Teilnahme-Datei erstellt. Sende sie an die veranstaltende Person.' : 'Teilnahme gespeichert.');
+              if (external) downloadText(tc.entryFileName(c.id.slice(0, 8)), JSON.stringify(createEntryFile(r.entry, new Date()), null, 2));
+              toast.success(external ? tj.fileCreated : tj.saved);
               if (r.warnings.length) toast.info(r.warnings.join(' '));
               onClose();
             }}
           >
-            {external ? 'Erstellen & herunterladen' : 'Teilnahme speichern'}
+            {external ? tj.createAndDownload : tj.save}
           </button>
         </>
       }
     >
-      <div className="segmented full" role="radiogroup" aria-label="Quelle des Werts">
+      <div className="segmented full" role="radiogroup" aria-label={tj.source}>
         <button type="button" role="radio" aria-checked={source === 'profile'} disabled={!profiles.length} onClick={() => setSource('profile')}>
-          Aus lokalem Profil
+          {tj.fromProfile}
         </button>
         <button type="button" role="radio" aria-checked={source === 'manual'} onClick={() => setSource('manual')}>
-          Wert eingeben
+          {tj.manual}
         </button>
       </div>
       {source === 'profile' ? (
         <div className="field">
           <label className="field-label" htmlFor="j-prof">
-            Profil
+            {tj.profile}
           </label>
           <select id="j-prof" className="select input" value={profileId} onChange={(e) => setProfileId(e.target.value)}>
             {profiles.map((p) => (
@@ -595,32 +615,36 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
               </option>
             ))}
           </select>
-          <p className="small muted">Es wird ausschließlich der unten angezeigte Einzelwert übernommen – das Profil selbst bleibt privat.</p>
+          <p className="small muted">{tj.profileNote}</p>
         </div>
       ) : (
         <div className="field">
           <label className="field-label" htmlFor="j-val">
-            {metricLabel(c.metric)} {manualUnit && `(${manualUnit})`}
+            {metricLabel(c.metric, locale)} {manualUnit && `(${manualUnit})`}
           </label>
           <input id="j-val" className="input" inputMode="decimal" value={manual} onChange={(e) => setManual(e.target.value)} data-testid="join-value" />
         </div>
       )}
       <div className="callout">
         <span className="small">
-          {source === 'manual' && 'Gemessen gemäß Wettbewerbsprotokoll. '}Freigegebener Wert: <strong data-testid="join-preview">{value === null ? '–' : formatMetricValue(c, value, unitSystem)}</strong> · Protokoll: {STATE_LABEL[protocol.state]}, {LENGTH_REF_LABEL[protocol.lengthReference]}
+          {source === 'manual' && tj.measuredPerProtocol}
+          {tj.releasedValue}
+          <strong data-testid="join-preview">{value === null ? '–' : formatMetricValue(c, value, unitSystem)}</strong>
+          {tj.protocol}
+          {t.enums.state[protocol.state]}, {t.enums.lengthRef[protocol.lengthReference]}
         </span>
       </div>
       <div className="grid-2">
         <div className="field">
           <label className="field-label" htmlFor="j-ps">
-            Pseudonym
+            {tj.pseudonym}
           </label>
-          <input id="j-ps" className="input" maxLength={40} value={pseudonym} onChange={(e) => setPseudonym(e.target.value)} placeholder="kein echter Name" data-testid="join-pseudonym" />
+          <input id="j-ps" className="input" maxLength={40} value={pseudonym} onChange={(e) => setPseudonym(e.target.value)} placeholder={tj.pseudonymPlaceholder} data-testid="join-pseudonym" />
         </div>
         {external && c.visibility === 'inviteOnly' && (
           <div className="field">
             <label className="field-label" htmlFor="j-inv">
-              Einladungscode
+              {tj.inviteCode}
             </label>
             <input id="j-inv" className="input" value={invite} onChange={(e) => setInvite(e.target.value)} />
           </div>
@@ -628,10 +652,7 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
       </div>
       <label className="switch">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="join-consent" />
-        <span className="small">
-          Ich bin volljährig und willige ein, dass genau dieser eine Wert unter meinem Pseudonym in dieser Rangliste gespeichert
-          {external ? ' und an die veranstaltende Person übermittelt' : ''} wird. Ich kann die Teilnahme jederzeit zurückziehen.
-        </span>
+        <span className="small">{tj.consent(external)}</span>
       </label>
     </Dialog>
   );

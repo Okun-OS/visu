@@ -6,6 +6,7 @@
  * anthropometrischen Referenzdaten. Sie werden in der Oberfläche als Annahme gekennzeichnet.
  * Genitalmaße werden **nie** aus Körperdaten abgeleitet (Briefing).
  */
+import { LOCALE_TAG, type Locale } from '../i18n/locale';
 import type { BodyParameters, Build } from '../measurement/schema';
 
 export const DEFAULT_HEIGHT_MM = 1780;
@@ -28,6 +29,46 @@ export interface AvatarDimensions {
   assumptions: { field: keyof BodyParameters | 'heightMm'; label: string; value: number; reason: string }[];
 }
 
+/** Texte der Darstellungsannahmen (Deutsch = Quellsprache; en/fr mit demselben Aufbau). */
+const de = {
+  label: {
+    heightMm: 'Körpergröße',
+    shoulderWidthMm: 'Schulterbreite',
+    hipWidthMm: 'Hüftbreite',
+    legLengthMm: 'Beinlänge (Schritt)',
+  },
+  notGiven: 'nicht angegeben – Darstellungsannahme',
+  /** `factor` kommt bereits in der Zahlenformatierung der Sprache an. */
+  rule: (factor: string) => `Proportionsregel ${factor} × Körpergröße`,
+};
+type ProportionMessages = typeof de;
+const en: ProportionMessages = {
+  label: {
+    heightMm: 'Body height',
+    shoulderWidthMm: 'Shoulder width',
+    hipWidthMm: 'Hip width',
+    legLengthMm: 'Leg length (inseam)',
+  },
+  notGiven: 'not given – display assumption',
+  rule: (factor) => `proportion rule ${factor} × body height`,
+};
+const fr: ProportionMessages = {
+  label: {
+    heightMm: 'Taille',
+    shoulderWidthMm: 'Largeur des épaules',
+    hipWidthMm: 'Largeur des hanches',
+    legLengthMm: 'Longueur de jambe (entrejambe)',
+  },
+  notGiven: 'non indiquée – hypothèse de représentation',
+  rule: (factor) => `règle de proportion ${factor} × taille`,
+};
+const PROPORTION_MESSAGES: Record<Locale, ProportionMessages> = { de, en, fr };
+
+/** Künstlerische Proportionsregeln (Anteil der Körpergröße). */
+const SHOULDER_RATIO = 0.23;
+const HIP_RATIO = 0.19;
+const LEG_RATIO = 0.45;
+
 const BUILD_FACTOR: Record<Build, { girth: number; muscle: number }> = {
   slim: { girth: 0.92, muscle: 0.2 },
   average: { girth: 1, muscle: 0.35 },
@@ -41,16 +82,18 @@ export function bmi(weightKg: number | undefined, heightMm: number | undefined):
   return weightKg / (m * m);
 }
 
-export function avatarDimensions(b: BodyParameters): AvatarDimensions {
+export function avatarDimensions(b: BodyParameters, locale: Locale = 'de'): AvatarDimensions {
+  const msg = PROPORTION_MESSAGES[locale];
+  const rule = (factor: number) => msg.rule(factor.toLocaleString(LOCALE_TAG[locale]));
   const assumptions: AvatarDimensions['assumptions'] = [];
   const H = b.heightMm ?? DEFAULT_HEIGHT_MM;
-  if (b.heightMm === undefined) assumptions.push({ field: 'heightMm', label: 'Körpergröße', value: H, reason: 'nicht angegeben – Darstellungsannahme' });
-  const shoulder = b.shoulderWidthMm ?? 0.23 * H;
-  if (b.shoulderWidthMm === undefined) assumptions.push({ field: 'shoulderWidthMm', label: 'Schulterbreite', value: shoulder, reason: 'Proportionsregel 0,23 × Körpergröße' });
-  const hip = b.hipWidthMm ?? 0.19 * H;
-  if (b.hipWidthMm === undefined) assumptions.push({ field: 'hipWidthMm', label: 'Hüftbreite', value: hip, reason: 'Proportionsregel 0,19 × Körpergröße' });
-  const leg = b.legLengthMm ?? 0.45 * H;
-  if (b.legLengthMm === undefined) assumptions.push({ field: 'legLengthMm', label: 'Beinlänge (Schritt)', value: leg, reason: 'Proportionsregel 0,45 × Körpergröße' });
+  if (b.heightMm === undefined) assumptions.push({ field: 'heightMm', label: msg.label.heightMm, value: H, reason: msg.notGiven });
+  const shoulder = b.shoulderWidthMm ?? SHOULDER_RATIO * H;
+  if (b.shoulderWidthMm === undefined) assumptions.push({ field: 'shoulderWidthMm', label: msg.label.shoulderWidthMm, value: shoulder, reason: rule(SHOULDER_RATIO) });
+  const hip = b.hipWidthMm ?? HIP_RATIO * H;
+  if (b.hipWidthMm === undefined) assumptions.push({ field: 'hipWidthMm', label: msg.label.hipWidthMm, value: hip, reason: rule(HIP_RATIO) });
+  const leg = b.legLengthMm ?? LEG_RATIO * H;
+  if (b.legLengthMm === undefined) assumptions.push({ field: 'legLengthMm', label: msg.label.legLengthMm, value: leg, reason: rule(LEG_RATIO) });
   const headH = H / 7.5;
   const build = BUILD_FACTOR[b.build ?? 'average'];
   const index = bmi(b.weightKg, H);

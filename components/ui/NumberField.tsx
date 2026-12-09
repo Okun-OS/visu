@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 import type { ValidationIssue } from '@/domain/measurement/validation';
 import { parseDecimal } from '@/domain/units';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 import { InfoTip } from './InfoTip';
 import { IssueMessages } from './IssueList';
 
@@ -26,7 +26,8 @@ export interface NumberFieldProps {
 export function NumberField({ label, value, onChange, min, max, step, unit, decimals = 1, optional, help, issues = [], slider = true, disabled }: NumberFieldProps) {
   const id = useId();
   const t = useT();
-  const fmt = (v: number) => String(Number(v.toFixed(decimals))).replace('.', ',');
+  const sep = useLocale() === 'en' ? '.' : ',';
+  const fmt = (v: number) => String(Number(v.toFixed(decimals))).replace('.', sep);
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [err, setErr] = useState<string | null>(null);

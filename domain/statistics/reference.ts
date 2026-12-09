@@ -4,9 +4,56 @@
  * Ergebnisse sind rein statistisch beschreibend („Anteil der Referenzpopulation mit kleinerem Wert
  * unter Normalverteilungsannahme“). Es gibt keine Bewertung, Norm- oder Attraktivitätsaussage.
  */
+import { LOCALE_TAG, type Locale } from '../i18n/locale';
 import type { MeasurementProtocol, Profile, ProfileContent, Provenance } from '../measurement/schema';
+import { formatPercent } from '../units';
 import { DATASETS, type DatasetMeasure, type ReferenceDataset } from './datasets';
 import { normalCdf, normalQuantile, summarize, type Summary } from './descriptive';
+
+/** Begründungen der Vergleichbarkeit in allen Oberflächensprachen (Deutsch = Quellsprache). */
+const REASONS_DE = {
+  differentState: 'Anderer Zustand (erigiert/schlaff/gestreckt).',
+  /** Referenz-Messart (Fachpersonal/Selbstmessung) gegenüber der Messart des eigenen Werts. */
+  measuredBy: (reference: string, own: string) => `Referenz: ${reference}; dein Wert: ${own}.`,
+  referenceBy: { clinician: 'Messung durch Fachpersonal', self: 'Selbstmessung' },
+  ownBy: { clinician: 'Fachpersonal', self: 'Selbstmessung', unknown: 'Messart unbekannt' },
+  lengthReferenceMismatch: 'Anderer Längenbezug (Knochen-gedrückt vs. Hautoberfläche) – systematischer Unterschied.',
+  lengthReferenceUnknown: 'Längenbezug auf mindestens einer Seite unbekannt.',
+  lengthPathCurvature: 'Bei Krümmung hängt die Länge vom Messpfad ab; Pfad der Referenz bzw. Eingabe nicht eindeutig.',
+  circumferencePositionUnchecked: 'Messposition des Umfangs in der Referenz nicht geprüft.',
+  circumferencePositionMismatch: 'Umfang wurde an einer anderen Position gemessen als in der Referenz.',
+  secondarySource: 'Quelle nur über Sekundärquellen geprüft.',
+};
+type ReasonMessages = typeof REASONS_DE;
+
+const REASONS: Record<Locale, ReasonMessages> = {
+  de: REASONS_DE,
+  en: {
+    differentState: 'Different state (erect/flaccid/stretched).',
+    measuredBy: (reference, own) => `Reference: ${reference}; your value: ${own}.`,
+    referenceBy: { clinician: 'measured by health professionals', self: 'self-measured' },
+    ownBy: { clinician: 'health professional', self: 'self-measured', unknown: 'measurement method unknown' },
+    lengthReferenceMismatch: 'Different length reference (bone-pressed vs. skin surface) – systematic difference.',
+    lengthReferenceUnknown: 'Length reference unknown on at least one side.',
+    lengthPathCurvature: 'With curvature, length depends on the measurement path; the path of the reference or of the input is not clear.',
+    circumferencePositionUnchecked: 'Girth measurement position in the reference not verified.',
+    circumferencePositionMismatch: 'Girth was measured at a different position than in the reference.',
+    secondarySource: 'Source verified only via secondary sources.',
+  },
+  fr: {
+    differentState: 'État différent (en érection/au repos/étiré).',
+    measuredBy: (reference, own) => `Référence : ${reference} ; votre valeur : ${own}.`,
+    referenceBy: { clinician: 'mesure par un professionnel de santé', self: 'auto-mesure' },
+    ownBy: { clinician: 'professionnel de santé', self: 'auto-mesure', unknown: 'méthode de mesure inconnue' },
+    lengthReferenceMismatch: 'Référence de longueur différente (appuyé sur l’os vs surface de la peau) – différence systématique.',
+    lengthReferenceUnknown: 'Référence de longueur inconnue d’au moins un côté.',
+    lengthPathCurvature:
+      'En cas de courbure, la longueur dépend du trajet de mesure ; le trajet de la référence ou de la saisie n’est pas clairement défini.',
+    circumferencePositionUnchecked: 'Position de mesure de la circonférence non vérifiée dans la référence.',
+    circumferencePositionMismatch: 'La circonférence a été mesurée à une autre position que dans la référence.',
+    secondarySource: 'Source vérifiée uniquement par des sources secondaires.',
+  },
+};
 
 export type Compatibility = 'compatible' | 'uncertain' | 'incompatible';
 
@@ -19,54 +66,58 @@ export interface CompatibilityResult {
 const worst = (a: Compatibility, b: Compatibility): Compatibility =>
   a === 'incompatible' || b === 'incompatible' ? 'incompatible' : a === 'uncertain' || b === 'uncertain' ? 'uncertain' : 'compatible';
 
+/** Vergleichbarkeit eines Werts mit einem Referenzdatensatz; Begründungen in `locale` (Standard Deutsch). */
 export function datasetCompatibility(
   dataset: ReferenceDataset,
   protocol: Omit<MeasurementProtocol, 'notes'>,
   curvatureDeg: number,
+  locale: Locale = 'de',
 ): CompatibilityResult {
+  const msg = REASONS[locale];
   const reasons: string[] = [];
   let c: Compatibility = 'compatible';
   const dp = dataset.protocol;
   if (dp.state !== protocol.state) {
-    reasons.push('Anderer Zustand (erigiert/schlaff/gestreckt).');
+    reasons.push(msg.differentState);
     c = 'incompatible';
   }
   if (protocol.measuredBy !== dp.measuredBy) {
-    reasons.push(
-      dp.measuredBy === 'clinician'
-        ? 'Referenz: Messung durch Fachpersonal; dein Wert: ' + (protocol.measuredBy === 'self' ? 'Selbstmessung.' : 'Messart unbekannt.')
-        : 'Referenz: Selbstmessung; dein Wert: ' + (protocol.measuredBy === 'clinician' ? 'Fachpersonal.' : 'Messart unbekannt.'),
-    );
+    reasons.push(msg.measuredBy(msg.referenceBy[dp.measuredBy], msg.ownBy[protocol.measuredBy]));
     c = worst(c, 'uncertain');
   }
   if (dataset.measure === 'length') {
     if (dp.lengthReference !== 'unknown' && protocol.lengthReference !== 'unknown' && dp.lengthReference !== protocol.lengthReference) {
-      reasons.push('Anderer Längenbezug (Knochen-gedrückt vs. Hautoberfläche) – systematischer Unterschied.');
+      reasons.push(msg.lengthReferenceMismatch);
       c = 'incompatible';
     } else if (dp.lengthReference === 'unknown' || protocol.lengthReference === 'unknown') {
-      reasons.push('Längenbezug auf mindestens einer Seite unbekannt.');
+      reasons.push(msg.lengthReferenceUnknown);
       c = worst(c, 'uncertain');
     }
     if (curvatureDeg > 0 && (dp.lengthPath === 'unknown' || protocol.lengthPath === 'unknown' || dp.lengthPath !== protocol.lengthPath)) {
-      reasons.push('Bei Krümmung hängt die Länge vom Messpfad ab; Pfad der Referenz bzw. Eingabe nicht eindeutig.');
+      reasons.push(msg.lengthPathCurvature);
       c = worst(c, 'uncertain');
     }
   } else if (dp.circumferencePositions.length === 0) {
-    reasons.push('Messposition des Umfangs in der Referenz nicht geprüft.');
+    reasons.push(msg.circumferencePositionUnchecked);
     c = worst(c, 'uncertain');
   } else if (!dp.circumferencePositions.includes(protocol.primaryCircumference)) {
-    reasons.push('Umfang wurde an einer anderen Position gemessen als in der Referenz.');
+    reasons.push(msg.circumferencePositionMismatch);
     c = 'incompatible';
   }
   if (dataset.verification === 'secondary') {
-    reasons.push('Quelle nur über Sekundärquellen geprüft.');
+    reasons.push(msg.secondarySource);
     c = worst(c, 'uncertain');
   }
   return { dataset, compatibility: c, reasons };
 }
 
-export function datasetsFor(measure: DatasetMeasure, protocol: Omit<MeasurementProtocol, 'notes'>, curvatureDeg: number): CompatibilityResult[] {
-  return DATASETS.filter((d) => d.measure === measure).map((d) => datasetCompatibility(d, protocol, curvatureDeg));
+export function datasetsFor(
+  measure: DatasetMeasure,
+  protocol: Omit<MeasurementProtocol, 'notes'>,
+  curvatureDeg: number,
+  locale: Locale = 'de',
+): CompatibilityResult[] {
+  return DATASETS.filter((d) => d.measure === measure).map((d) => datasetCompatibility(d, protocol, curvatureDeg, locale));
 }
 
 export interface Placement {
@@ -83,11 +134,15 @@ export function placement(valueMm: number, dataset: ReferenceDataset): Placement
   return { z, fractionBelow: normalCdf(valueMm, meanMm, sdMm), inTail: Math.abs(z) > 2.5 };
 }
 
-/** Darstellung eines Anteils ohne Scheingenauigkeit an den Rändern. */
-export function formatFraction(f: number): string {
-  if (f < 0.001) return '< 0,1 %';
-  if (f > 0.999) return '> 99,9 %';
-  return `${(f * 100).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} %`;
+/**
+ * Darstellung eines Anteils ohne Scheingenauigkeit an den Rändern, im Zahlenformat von `locale`
+ * (Standard Deutsch: „< 0,1 %“, „50,0 %“, „> 99,9 %“; Englisch: „< 0.1%“ …).
+ */
+export function formatFraction(f: number, locale: Locale = 'de'): string {
+  const tag = LOCALE_TAG[locale];
+  if (f < 0.001) return `< ${formatPercent(0.001, 1, tag)}`;
+  if (f > 0.999) return `> ${formatPercent(0.999, 1, tag)}`;
+  return formatPercent(f, 1, tag);
 }
 
 export const NOMOGRAM_PERCENTILES = [0.025, 0.05, 0.25, 0.5, 0.75, 0.95, 0.975] as const;

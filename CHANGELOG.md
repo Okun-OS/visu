@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0 – 2026-12-09 (Sprachen und Einstellungen)
+
+### Hinzugefügt
+- Oberfläche auf Deutsch, Englisch und Französisch: Sprachwahl in Einstellungen, Kopfzeile und Altersabfrage;
+  Erkennung der Browsersprache; Zahlen- und Datumsformat folgen der Sprache (ADR-0012)
+- Fachliche Meldungen (Validierung, Annahmen, Vergleichbarkeit, Wettbewerb, Import, Kalibrierung) in allen drei Sprachen
+- Studio-Einstellungen nach Anatomie gegliedert: Schaft, Eichel, Vorhaut, Hodensack, Haut & Details,
+  Krümmung & Pose, Messprotokoll, Körperbezug
+- Breite wahlweise als Umfang oder Durchmesser eingeben (gespeichert wird immer der Umfang)
+- Neue Regler: Ausprägung des Eichelkranzes, Wulst der Unterseite (beide maßerhaltend), Eichelfarbe, Venenzeichnung
+- Einheiten in den Einstellungen klarer benannt: „Zentimeter (metrisch)“ / „Inch (imperial)“
+- Tests: Katalog-Vollständigkeit, sprachabhängige Meldungen, E2E für Sprachwechsel, Durchmesser-Eingabe und Formregler
+
+### Geändert
+- Messübersicht beginnt im zweispaltigen Layout direkt unter dem Viewer
+- Englische Texte in US-Schreibweise
+
 ## 0.2.0 – 2026-12-08 (Realismus)
 
 ### Hinzugefügt

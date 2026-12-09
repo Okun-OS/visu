@@ -7,7 +7,7 @@
 import { useId, useState } from 'react';
 import type { ValidationIssue } from '@/domain/measurement/validation';
 import { DISPLAY_DECIMALS, fromMm, INPUT_STEP, LENGTH_UNIT_LABEL, parseDecimal, toMm, type LengthUnit } from '@/domain/units';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 import { InfoTip } from './InfoTip';
 import { IssueMessages } from './IssueList';
 
@@ -25,20 +25,22 @@ export interface LengthFieldProps {
   testId?: string;
 }
 
-const fmtInput = (mm: number, unit: LengthUnit) => {
+/** Eingabetext ohne Tausendertrennung; Dezimalzeichen nach Sprache (Englisch Punkt, sonst Komma). */
+const fmtInput = (mm: number, unit: LengthUnit, sep: string) => {
   const v = fromMm(mm, unit);
   const d = DISPLAY_DECIMALS[unit] + 1;
-  return String(Number(v.toFixed(d))).replace('.', ',');
+  return String(Number(v.toFixed(d))).replace('.', sep);
 };
 
 export function LengthField({ label, valueMm, onChange, unit, sliderMinMm, sliderMaxMm, optional, help, issues = [], assumed, testId }: LengthFieldProps) {
   const id = useId();
   const t = useT();
+  const sep = useLocale() === 'en' ? '.' : ',';
   // Während der Eingabe zeigt das Feld den lokalen Text; sonst den formatierten gespeicherten Wert.
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
-  const display = focused ? text : valueMm === undefined ? '' : fmtInput(valueMm, unit);
+  const display = focused ? text : valueMm === undefined ? '' : fmtInput(valueMm, unit, sep);
 
   const min = fromMm(sliderMinMm, unit);
   const max = fromMm(sliderMaxMm, unit);
@@ -75,10 +77,10 @@ export function LengthField({ label, valueMm, onChange, unit, sliderMinMm, slide
             inputMode="decimal"
             autoComplete="off"
             value={display}
-            placeholder={assumed !== undefined ? fmtInput(assumed, unit) : optional ? '–' : ''}
+            placeholder={assumed !== undefined ? fmtInput(assumed, unit, sep) : optional ? '–' : ''}
             aria-invalid={hasError}
             onFocus={() => {
-              setText(valueMm === undefined ? '' : fmtInput(valueMm, unit));
+              setText(valueMm === undefined ? '' : fmtInput(valueMm, unit, sep));
               setFocused(true);
             }}
             onBlur={() => {

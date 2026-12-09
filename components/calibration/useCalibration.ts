@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { checkCalibration, type CalibrationCheck, type DeviceContext } from '@/domain/calibration/calibration';
 import { latestCalibration } from '@/storage/calibrations';
+import { useLocale } from '@/i18n';
 import type { Calibration } from '@/domain/calibration/calibration';
 
 export function readDeviceContext(): DeviceContext {
@@ -17,6 +18,7 @@ export function readDeviceContext(): DeviceContext {
 /** Aktuelle Kalibrierung und deren Gültigkeit; reagiert auf Zoom-/Bildschirmänderungen. */
 export function useCalibration(): { calibration: Calibration | undefined; check: CalibrationCheck; ctx: DeviceContext | null } {
   const calibration = useLiveQuery(() => latestCalibration(), []);
+  const locale = useLocale();
   const [ctx, setCtx] = useState<DeviceContext | null>(null);
   useEffect(() => {
     const update = () => setCtx(readDeviceContext());
@@ -31,6 +33,6 @@ export function useCalibration(): { calibration: Calibration | undefined; check:
       mq.removeEventListener?.('change', update);
     };
   }, []);
-  const check = ctx ? checkCalibration(calibration ?? null, ctx) : { valid: false, reasons: ['Gerätekontext unbekannt.'] };
+  const check = checkCalibration(calibration ?? null, ctx, locale);
   return { calibration, check, ctx };
 }

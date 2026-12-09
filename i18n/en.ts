@@ -30,6 +30,8 @@ const common: Messages['common'] = {
   requiredShort: 'Required.',
   notGivenAssumption: 'Value not given – model assumption',
   years: 'yrs',
+  copyWord: 'copy',
+  newModel: 'New model',
 };
 
 const nav: Messages['nav'] = {
@@ -93,4 +95,29 @@ const enums: Messages['enums'] = {
   skinTone: { t1: 'Very light', t2: 'Light', t3: 'Medium', t4: 'Olive/brown', t5: 'Dark', t6: 'Very dark' },
 };
 
-export const en: Messages = { common, nav, shell, ageGate, provenance, enums };
+const fields: Messages['fields'] = {
+  length: 'Length',
+  circBase: 'Girth at base',
+  circMid: 'Girth at mid-shaft',
+  circDistal: 'Girth below the glans',
+  glansLength: 'Glans length',
+  glansCirc: 'Glans girth',
+  visibleArc: 'Visible length (arc)',
+  chord: 'Visible straight distance',
+  volume: 'Volume (model estimate)',
+  heightRatio: 'Ratio to body height',
+  height: 'Body height',
+  weight: 'Weight',
+  bodyFat: 'Body fat',
+  muscleMass: 'Muscle mass',
+  shoulderWidth: 'Shoulder width',
+  hipWidth: 'Hip width',
+  legLength: 'Leg length (inseam)',
+  fatPad: 'Fat pad (suprapubic)',
+  age: 'Age appearance',
+  state: 'State',
+  curvature: 'Curvature',
+  curvatureDirection: 'Curvature direction',
+};
+
+export const en: Messages = { common, nav, shell, ageGate, provenance, enums, fields };

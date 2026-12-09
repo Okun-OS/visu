@@ -3,7 +3,7 @@ import { Copy, Dices, FilePlus2, PersonStanding, Printer, Redo2, RotateCcw, Save
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import type { CameraMode } from '@/domain/comparison/comparison';
-import { PRESETS } from '@/domain/measurement/defaults';
+import { PRESETS, presetText } from '@/domain/measurement/defaults';
 import { formatLength, formatVolume, lengthUnitFor } from '@/domain/units';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { toast } from '@/components/ui/toast';
@@ -11,6 +11,7 @@ import { ViewerPanel } from '@/components/model/ViewerPanel';
 import { useModelData } from '@/components/model/useModelData';
 import { useEditor, isDirty } from '@/state/editor';
 import { useSettings } from '@/state/settings';
+import { useLocale, useT } from '@/i18n';
 import { duplicateProfile, getProfile, saveProfile, toggleFavorite } from '@/storage/profiles';
 import { MeasurementSummary } from './MeasurementSummary';
 import { BodyContext } from '@/components/model/BodyContext';
@@ -19,6 +20,9 @@ import { PrintDialog } from './PrintDialog';
 
 export function StudioPage() {
   const editor = useEditor();
+  const t = useT();
+  const tp = t.studio.page;
+  const locale = useLocale();
   const unitSystem = useSettings((s) => s.unitSystem);
   const showBodyContext = useSettings((s) => s.showBodyContext);
   const realisticMode = useSettings((s) => s.displayMode === 'realistic');
@@ -69,20 +73,20 @@ export function StudioPage() {
   const onSave = async () => {
     if (data.validation.hasErrors) return;
     try {
-      const p = await saveProfile({ id: editor.profileId, alias: editor.alias.trim() || 'Unbenannt', content: editor.content });
+      const p = await saveProfile({ id: editor.profileId, alias: editor.alias.trim() || t.common.newModel, content: editor.content });
       editor.markSaved(p);
-      toast.success(`„${p.alias}“ lokal gespeichert.`);
+      toast.success(tp.saved(p.alias));
     } catch {
-      toast.error('Speichern fehlgeschlagen – bitte Eingaben prüfen.');
+      toast.error(tp.saveFailed);
     }
   };
 
   const onDuplicate = async () => {
     if (!editor.profileId) return;
-    const copy = await duplicateProfile(editor.profileId);
+    const copy = await duplicateProfile(editor.profileId, new Date(), t.common.copyWord);
     if (copy) {
       editor.load(copy);
-      toast.success(`Kopie „${copy.alias}“ erstellt und geöffnet.`);
+      toast.success(tp.duplicated(copy.alias));
     }
   };
 
@@ -102,7 +106,8 @@ export function StudioPage() {
         title={
           <input
             className="alias-input"
-            aria-label="Name des Modells"
+            aria-label={tp.aliasLabel}
+            placeholder={t.common.newModel}
             value={editor.alias}
             maxLength={60}
             onChange={(e) => editor.setAlias(e.target.value)}
@@ -111,18 +116,18 @@ export function StudioPage() {
         }
         subtitle={
           <>
-            Studio · {editor.profileId ? (dirty ? 'ungespeicherte Änderungen' : 'gespeichert') : 'nicht gespeicherter Entwurf'}
+            Studio · {editor.profileId ? (dirty ? tp.statusDirty : tp.statusSaved) : tp.statusDraft}
           </>
         }
       >
         <div className="row hide-mobile" style={{ gap: 4 }}>
-          <button type="button" className="btn btn-ghost btn-icon" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled={editor.past.length === 0} onClick={editor.undo}>
+          <button type="button" className="btn btn-ghost btn-icon" title={tp.undoTitle} aria-label={t.common.undo} disabled={editor.past.length === 0} onClick={editor.undo}>
             <Undo2 size={17} />
           </button>
-          <button type="button" className="btn btn-ghost btn-icon" title="Wiederholen (Strg+Umschalt+Z)" aria-label="Wiederholen" disabled={editor.future.length === 0} onClick={editor.redo}>
+          <button type="button" className="btn btn-ghost btn-icon" title={tp.redoTitle} aria-label={t.common.redo} disabled={editor.future.length === 0} onClick={editor.redo}>
             <Redo2 size={17} />
           </button>
-          <button type="button" className="btn btn-ghost btn-icon" title="Auf Standardwerte zurücksetzen" aria-label="Zurücksetzen" onClick={editor.reset}>
+          <button type="button" className="btn btn-ghost btn-icon" title={tp.resetTitle} aria-label={t.common.reset} onClick={editor.reset}>
             <RotateCcw size={17} />
           </button>
         </div>
@@ -132,70 +137,74 @@ export function StudioPage() {
           <select
             className="select input"
             style={{ width: 'auto', minWidth: 220 }}
-            aria-label="Vorlage anwenden"
+            aria-label={tp.presetAria}
             value=""
             onChange={(e) => {
               if (e.target.value) {
                 editor.applyPreset(e.target.value);
-                toast.info(`Vorlage angewendet: ${PRESETS.find((p) => p.id === e.target.value)?.label}`);
+                const preset = PRESETS.find((p) => p.id === e.target.value);
+                if (preset) toast.info(tp.presetApplied(presetText(preset, locale).label));
               }
             }}
             data-testid="preset-select"
           >
-            <option value="">Vorlage anwenden …</option>
-            <optgroup label="Referenzwerte (Mittelwerte aus Quellen)">
-              {PRESETS.filter((p) => p.kind === 'reference').map((p) => (
-                <option key={p.id} value={p.id} title={p.description}>
-                  {p.label}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Formvarianten (synthetisch)">
-              {PRESETS.filter((p) => p.kind === 'shape').map((p) => (
-                <option key={p.id} value={p.id} title={p.description}>
-                  {p.label}
-                </option>
-              ))}
-            </optgroup>
+            <option value="">{tp.presetPlaceholder}</option>
+            {(
+              [
+                ['reference', tp.presetGroupRef],
+                ['shape', tp.presetGroupShape],
+              ] as const
+            ).map(([kind, groupLabel]) => (
+              <optgroup key={kind} label={groupLabel}>
+                {PRESETS.filter((p) => p.kind === kind).map((p) => {
+                  const txt = presetText(p, locale);
+                  return (
+                    <option key={p.id} value={p.id} title={txt.description}>
+                      {txt.label}
+                    </option>
+                  );
+                })}
+              </optgroup>
+            ))}
           </select>
           <button
             type="button"
             className="btn"
-            title="Zufälliges synthetisches Modell aus klinischen Referenzverteilungen"
+            title={tp.randomTitle}
             onClick={() => {
               const seed = Math.floor(Math.random() * 2 ** 31);
               editor.randomize(seed);
-              toast.info(`Synthetisches Zufallsmodell (Seed ${seed}).`);
+              toast.info(tp.randomToast(seed));
             }}
           >
-            <Dices size={15} /> Zufall
+            <Dices size={15} /> {tp.random}
           </button>
           <div className="row show-mobile-only" style={{ gap: 4 }}>
-            <button type="button" className="btn btn-icon" aria-label="Rückgängig" disabled={editor.past.length === 0} onClick={editor.undo}>
+            <button type="button" className="btn btn-icon" aria-label={t.common.undo} disabled={editor.past.length === 0} onClick={editor.undo}>
               <Undo2 size={16} />
             </button>
-            <button type="button" className="btn btn-icon" aria-label="Wiederholen" disabled={editor.future.length === 0} onClick={editor.redo}>
+            <button type="button" className="btn btn-icon" aria-label={t.common.redo} disabled={editor.future.length === 0} onClick={editor.redo}>
               <Redo2 size={16} />
             </button>
           </div>
           <span className="spacer" />
           <button type="button" className="btn" onClick={() => setPrintOpen(true)} disabled={!data.meshes}>
-            <Printer size={15} /> Druck / SVG
+            <Printer size={15} /> {tp.print}
           </button>
-          <button type="button" className="btn" onClick={editor.newDraft} title="Neuer Entwurf">
-            <FilePlus2 size={15} /> Neu
+          <button type="button" className="btn" onClick={editor.newDraft} title={tp.newDraftTitle}>
+            <FilePlus2 size={15} /> {t.common.new}
           </button>
           {editor.profileId && (
             <>
               <button type="button" className="btn" onClick={onDuplicate}>
-                <Copy size={15} /> Duplizieren
+                <Copy size={15} /> {t.common.duplicate}
               </button>
               <button
                 type="button"
                 className="btn btn-icon"
                 aria-pressed={!!savedProfile?.favorite}
-                aria-label="Favorit"
-                title="Favorit"
+                aria-label={t.common.favorite}
+                title={t.common.favorite}
                 onClick={() => editor.profileId && toggleFavorite(editor.profileId)}
               >
                 <Star size={15} fill={savedProfile?.favorite ? 'currentColor' : 'none'} />
@@ -207,10 +216,10 @@ export function StudioPage() {
             className="btn btn-primary"
             onClick={onSave}
             disabled={data.validation.hasErrors || (!!editor.profileId && !dirty && editor.alias === savedProfile?.alias)}
-            title={data.validation.hasErrors ? 'Bitte zuerst Fehler beheben' : 'Lokal speichern'}
+            title={data.validation.hasErrors ? tp.saveBlocked : tp.saveTitle}
             data-testid="btn-save"
           >
-            <Save size={15} /> Speichern
+            <Save size={15} /> {t.common.save}
           </button>
         </div>
 
@@ -226,7 +235,7 @@ export function StudioPage() {
             models={models}
             view={view}
             onViewChange={setView}
-            ariaLabel={`Synthetisches Modell, ${view === 'side' ? 'Seitenansicht' : view === 'front' ? 'Frontansicht' : view === 'top' ? 'Draufsicht' : 'freie Ansicht'}`}
+            ariaLabel={tp.viewerAria(tp.viewNames[view])}
             fallback={summary}
             showBasePlane={!bodyContextActive}
             extra={
@@ -239,8 +248,8 @@ export function StudioPage() {
                 type="button"
                 className="btn btn-ghost btn-icon btn-sm"
                 aria-pressed={showBodyContext}
-                title="Körperkontext (realistischer Beckenausschnitt)"
-                aria-label="Körperkontext anzeigen"
+                title={tp.bodyContextTitle}
+                aria-label={tp.bodyContextAria}
                 onClick={() => toggleSetting('showBodyContext')}
                 data-testid="btn-body-context"
               >
@@ -251,18 +260,18 @@ export function StudioPage() {
               data.metrics ? (
                 <div className="viewer-hud" aria-hidden data-testid="viewer-hud">
                   <div>
-                    <span>Länge</span>
+                    <span>{tp.hudLength}</span>
                     <span>{formatLength(editor.content.measurements.lengthMm, lengthUnitFor(unitSystem))}</span>
                   </div>
                   <div>
-                    <span>Umfang Mitte</span>
+                    <span>{tp.hudGirthMid}</span>
                     <span>{formatLength(data.metrics.crossSections[1]!.circumferenceMm, lengthUnitFor(unitSystem))}</span>
                   </div>
                   <div>
-                    <span>Volumen (Modell)</span>
+                    <span>{tp.hudVolume}</span>
                     <span>{formatVolume(data.metrics.volumeModelMm3, unitSystem)}</span>
                   </div>
-                  {data.stale && <div className="faint">aktualisiere …</div>}
+                  {data.stale && <div className="faint">{tp.updating}</div>}
                 </div>
               ) : null
             }

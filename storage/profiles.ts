@@ -32,10 +32,11 @@ export async function saveProfile(input: { id?: string | null; alias: string; co
   return profile;
 }
 
-export async function duplicateProfile(id: string, now = new Date()): Promise<Profile | undefined> {
+/** Kopie eines Profils; `copyWord` ist das Wort im Namenszusatz (Sprache der Oberfläche). */
+export async function duplicateProfile(id: string, now = new Date(), copyWord = 'Kopie'): Promise<Profile | undefined> {
   const p = await getProfile(id);
   if (!p) return undefined;
-  const copy: Profile = { ...structuredClone(p), id: createId(), alias: `${p.alias} (Kopie)`.slice(0, 60), createdAt: now.toISOString(), updatedAt: now.toISOString(), favorite: false };
+  const copy: Profile = { ...structuredClone(p), id: createId(), alias: `${p.alias} (${copyWord})`.slice(0, 60), createdAt: now.toISOString(), updatedAt: now.toISOString(), favorite: false };
   await getDb().profiles.put(ProfileSchema.parse(copy));
   return copy;
 }

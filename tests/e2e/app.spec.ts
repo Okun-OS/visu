@@ -101,6 +101,32 @@ test.describe('Studio', () => {
     await expect(page.getByTestId('webgl-fallback').getByTestId('sum-length')).toHaveText('13,1 cm');
     await context.close();
   });
+
+  test('Breite als Durchmesser: Eingabe wird exakt in den Umfang umgerechnet', async ({ page }) => {
+    await page.getByTestId('girth-mode').getByRole('radio', { name: 'Durchmesser' }).click();
+    const mid = page.locator('[data-testid=field-circumferenceMidMm]');
+    await expect(mid.locator('.field-label')).toContainText('Durchmesser Schaftmitte');
+    const input = mid.locator('input.input');
+    await input.click();
+    await input.fill('4');
+    await input.blur();
+    // 4 cm Durchmesser → Umfang 4 · π = 12,566 cm
+    await expect(page.getByTestId('sum-circ-mid')).toHaveText('12,6 cm');
+    await page.getByTestId('girth-mode').getByRole('radio', { name: 'Umfang' }).click();
+    await expect(input).toHaveValue('12,57');
+  });
+
+  test('Formregler (Kranz, Unterseite, Venen) ändern keine Messwerte', async ({ page }) => {
+    const before = await summaryText(page, 'sum-circ-mid');
+    for (const label of ['Ausprägung des Eichelkranzes', 'Wulst der Unterseite', 'Venenzeichnung']) {
+      const field = page.locator('.field', { has: page.locator('label.field-label', { hasText: label }) }).locator('input.input');
+      await field.click();
+      await field.fill('90');
+      await field.blur();
+    }
+    expect(await summaryText(page, 'sum-circ-mid')).toBe(before);
+    await expect(page.getByTestId('sum-length')).toHaveText('13,1 cm');
+  });
 });
 
 test.describe('Module', () => {
@@ -241,6 +267,22 @@ test.describe('Module', () => {
     await expect(page.getByText('Darstellungsannahmen')).toBeVisible();
     await page.goto('/');
     expect(await summaryText(page, 'sum-length')).toBe(before);
+  });
+
+  test('Sprache: Englisch und Französisch – Texte und Zahlenformat wechseln, Messwerte nicht', async ({ page }) => {
+    await page.goto('/settings/');
+    await page.getByTestId('settings-language').getByRole('radio', { name: 'English' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Measurement overview' })).toBeVisible();
+    await expect(page.getByTestId('sum-length')).toHaveText('13.1 cm');
+    await expect(page.getByTestId('section-shaft').locator('summary')).toHaveText('Shaft');
+    await page.getByTestId('language-select').selectOption('fr');
+    await expect(page.getByRole('heading', { name: 'Aperçu des mesures' })).toBeVisible();
+    await expect(page.getByTestId('sum-length')).toHaveText('13,1 cm');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await page.getByTestId('language-select').selectOption('de');
+    await expect(page.getByRole('heading', { name: 'Messübersicht' })).toBeVisible();
   });
 
   test('Tastaturbedienung: Navigation per Tab erreichbar', async ({ page }) => {

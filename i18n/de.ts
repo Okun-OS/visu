@@ -32,6 +32,8 @@ const common = {
   requiredShort: 'Pflichtfeld.',
   notGivenAssumption: 'Wert nicht angegeben – Modellannahme',
   years: 'J.',
+  copyWord: 'Kopie',
+  newModel: 'Neues Modell',
 };
 
 const nav = {
@@ -95,5 +97,30 @@ const enums = {
   skinTone: { t1: 'Sehr hell', t2: 'Hell', t3: 'Mittel', t4: 'Oliv/Braun', t5: 'Dunkel', t6: 'Sehr dunkel' },
 };
 
-export const de = { common, nav, shell, ageGate, provenance, enums };
+const fields = {
+  length: 'Länge',
+  circBase: 'Umfang Basis',
+  circMid: 'Umfang Schaftmitte',
+  circDistal: 'Umfang unterhalb der Eichel',
+  glansLength: 'Eichellänge',
+  glansCirc: 'Eichelumfang',
+  visibleArc: 'Sichtbare Länge (Bogen)',
+  chord: 'Sichtbare gerade Strecke',
+  volume: 'Volumen (Modellschätzung)',
+  heightRatio: 'Verhältnis zur Körpergröße',
+  height: 'Körpergröße',
+  weight: 'Gewicht',
+  bodyFat: 'Körperfett',
+  muscleMass: 'Muskelmasse',
+  shoulderWidth: 'Schulterbreite',
+  hipWidth: 'Hüftbreite',
+  legLength: 'Beinlänge (Schritt)',
+  fatPad: 'Fettpolster (suprapubisch)',
+  age: 'Altersbild',
+  state: 'Zustand',
+  curvature: 'Krümmung',
+  curvatureDirection: 'Krümmungsrichtung',
+};
+
+export const de = { common, nav, shell, ageGate, provenance, enums, fields };
 export type Messages = typeof de;

@@ -12,15 +12,15 @@ Alle Daten bleiben auf dem Gerät. Es gibt keinen Server, kein Tracking und kein
 
 | Modul | Inhalt |
 |---|---|
-| **Studio** | Parametrisches, anatomisch detailliertes Modell (Länge, 3 Umfänge, anatomischer Querschnitt, Eichel mit Korona/Frenulum/Meatus, Krümmung, Vorhaut, Hodensack, Hautton), realistischer Hautshader (Streulicht, Venen, Raphe), Körperkontext (Becken), Umgebungsverdeckung, Messprotokoll, orthografischer 3D-Viewer (Seite/Front/Oben/frei), Maßlinien, Raster, medizinischer Modus, Messübersicht mit Annahmen, Undo/Redo, Vorlagen, Zufallsgenerator, Druck/SVG in Originalgröße |
+| **Studio** | Parametrisches, anatomisch detailliertes Modell, Einstellungen nach Anatomie gegliedert (Schaft, Eichel, Vorhaut, Hodensack, Haut & Details, Krümmung & Pose; Länge, 3 Umfänge oder Durchmesser, Querschnitt, Unterseitenwulst, Kranz-Ausprägung, Eichelfarbe, Venenzeichnung, anatomischer Querschnitt, Eichel mit Korona/Frenulum/Meatus, Krümmung, Vorhaut, Hodensack, Hautton), realistischer Hautshader (Streulicht, Venen, Raphe), Körperkontext (Becken), Umgebungsverdeckung, Messprotokoll, orthografischer 3D-Viewer (Seite/Front/Oben/frei), Maßlinien, Raster, medizinischer Modus, Messübersicht mit Annahmen, Undo/Redo, Vorlagen, Zufallsgenerator, Druck/SVG in Originalgröße |
 | **Body** | Realistischer synthetischer Körper (MakeHuman-Basismesh, CC0), exakt auf die Körpergröße skaliert, Beinlänge/Schulter/Hüfte angepasst, Altersbild, entspannte Armhaltung, Modell im Maßstab; Gliederpuppe als Ausweichdarstellung (keine Ableitung von Genitalmaßen) |
 | **Compare** | Bis zu 8 Modelle nebeneinander oder überlagert, gemeinsame Kamera und gemeinsamer Maßstab, Referenzobjekte mit genormten Maßen, Differenzen absolut/prozentual, Protokollwarnungen, gespeicherte Vergleiche, CSV/SVG-Export |
 | **Statistics** | Referenzdaten (Veale 2015, Herbenick 2014) mit Quellen und Limitationen, Einordnung nur bei passendem Protokoll, deskriptive Statistik der eigenen Sammlung (getrennt nach Herkunft), Population Simulator mit Seed |
 | **Competitions** | Private, lokale Wettbewerbe mit Einwilligung, Pseudonymen, Rückzug, widerrufbaren Einladungscodes und Dateiaustausch ohne Server |
 | **Library** | Profile suchen/filtern/sortieren, Favoriten, Duplizieren, Umbenennen, Löschen, Verlauf, Referenzmodelle, Import/Export |
-| **Settings** | Einheiten (cm/inch), Dark/Light, Bildschirmkalibrierung für 1:1, Datenschutzinfos, (verschlüsselte) Sicherung, vollständige Löschung |
+| **Settings** | Sprache (Deutsch/Englisch/Französisch), Einheiten (Zentimeter metrisch / Inch imperial), Breite als Umfang oder Durchmesser, Dark/Light, Bildschirmkalibrierung für 1:1, Datenschutzinfos, (verschlüsselte) Sicherung, vollständige Löschung |
 
-Weitere Eigenschaften: responsive (Desktop/Mobil), Tastaturbedienung, WCAG-2.1-AA-Prüfung per axe, WebGL-Fallback
+Weitere Eigenschaften: dreisprachig (DE/EN/FR, [ADR-0012](docs/adr/0012-mehrsprachigkeit.md)), responsive (Desktop/Mobil), Tastaturbedienung, WCAG-2.1-AA-Prüfung per axe, WebGL-Fallback
 auf Tabellen, Offline-Betrieb (PWA/Service Worker).
 
 ## Schnellstart

@@ -1,6 +1,6 @@
 # Aufgaben, Status und Testergebnisse
 
-Stand: 2026-12-08 · Branch `claude/gracious-pasteur-557qs2`
+Stand: 2026-12-09 · Branch `claude/gracious-pasteur-557qs2`
 
 Legende: ✅ erledigt und getestet · 🟡 teilweise · ⏳ offen · ⛔ bewusst nicht im MVP
 
@@ -49,28 +49,34 @@ Legende: ✅ erledigt und getestet · 🟡 teilweise · ⏳ offen · ⛔ bewusst
 - ✅ Hautshader (Streulicht, Venen, Raphe, Glanz, Fältelung), Umgebungsverdeckung, Körperkontext im Studio
 - ⏳ Fotorealistische Texturqualität (Referenz: texturbasierte Profi-Modelle) – Optionen siehe Backlog
 
+## Sprachen und Einstellungen (0.3.0) ✅
+- ✅ Deutsch, Englisch, Französisch (typisierte Kataloge, Domain-Meldungen mit `locale`), Sprachwahl lokal gespeichert
+- ✅ Parameterpanel nach Anatomie gegliedert; Breite als Umfang oder Durchmesser
+- ✅ Regler für Kranz-Ausprägung, Unterseitenwulst (beide maßerhaltend), Eichelfarbe, Venenzeichnung
+
 ## Phasen 6/7 ⛔
 - ⛔ Online-Wettbewerbe, Konten, Community, Premium – erst nach Freigabe und Prüfung (siehe `server/README.md`)
 
 ---
 
-## Testergebnisse (tatsächlich ausgeführt am 2026-12-08)
+## Testergebnisse (tatsächlich ausgeführt am 2026-12-09)
 
 | Prüfung | Ergebnis |
 |---|---|
 | `npm run typecheck` | ✅ ohne Fehler |
 | `npm run lint` | ✅ ohne Fehler/Warnungen |
-| `npm run test` (Vitest) | ✅ 10 Dateien, **139 Tests** bestanden |
-| `npm run test:coverage` | Anweisungen 90,8 % · Zweige 76,7 % · Funktionen 90,2 % · Zeilen 93,4 % (domain, storage, rendering/geometry) |
-| `npm run build` | ✅ statischer Export, 9 Routen, Service Worker mit 47 Dateien |
-| `npm run e2e` (Playwright, Chromium) | ✅ **35 Tests** bestanden: 16 Abläufe Desktop, 4 Abläufe Mobil, 15 axe-Prüfungen |
+| `npm run test` (Vitest) | ✅ 13 Dateien, **171 Tests** bestanden |
+| `npm run test:coverage` | Anweisungen 89,9 % · Zweige 77,4 % · Funktionen 78,3 % · Zeilen 91,8 % (domain, storage, rendering/geometry, rendering/human) |
+| `npm run build` | ✅ statischer Export, 9 Routen, Service Worker mit 57 Dateien |
+| `npm run e2e` (Playwright, Chromium) | ✅ **40 Tests** bestanden: 21 Abläufe Desktop, 4 Abläufe Mobil, 15 axe-Prüfungen |
 
 Die E2E-Tests umfassen: Altersabfrage, 3D-Rendering, cm↔inch-Roundtrip, ungültige Eingaben, Kamerawechsel ohne
 Datenänderung, Undo/Redo, Persistenz nach Reload, WebGL-Ausfall, Vergleich mit Protokollwarnung, Statistik-Einordnung,
 Wettbewerb mit Rückzug, verschlüsselter Export → Löschen → Import, Kalibrierung inkl. Invalidierung, Body ohne
-Einfluss auf Genitalmaße, Tastaturnavigation und Offline-Betrieb.
+Einfluss auf Genitalmaße, realistischer Körper, Körperkontext/Hodensack, Sprachwechsel DE/EN/FR, Durchmesser-Eingabe,
+maßerhaltende Formregler, Tastaturnavigation und Offline-Betrieb.
 
-Bundle: statischer Export 2,7 MB. Der größte JS-Chunk (Three.js) ist 140 KB gzip. Der Viewer wird erst bei Bedarf geladen.
+Bundle: statischer Export 5,0 MB (inkl. Körpermodell 1,8 MB). Der größte JS-Chunk (Three.js) ist 140 KB gzip. Der Viewer wird erst bei Bedarf geladen.
 
 ---
 
@@ -86,5 +92,5 @@ Bundle: statischer Export 2,7 MB. Der größte JS-Chunk (Three.js) ist 140 KB gz
 | Lokale Verschlüsselung | IndexedDB unverschlüsselt. Optional: App-Passphrase mit Verschlüsselung auf Feldebene. |
 | Wettbewerbsdateien | Nicht signiert (ohnehin „unverifiziert“). Signaturen erst im Online-Modus. |
 | Weitere Ideen aus dem Briefing | Szenario-Builder und Dashboard noch nicht umgesetzt |
-| i18n | Nur Deutsch. Texte liegen in Komponenten, eine Übersetzungsschicht ist nachrüstbar. |
+| i18n | Deutsch, Englisch, Französisch. axe-Prüfungen bisher nur auf Deutsch; Übersetzungen fachlich gegenlesen lassen. |
 | Population Simulator | Nur klinische Verteilungen (Veale). Selbstmessungs-Simulation bewusst nicht angeboten. |

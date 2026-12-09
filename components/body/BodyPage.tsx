@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import type { CameraMode } from '@/domain/comparison/comparison';
 import { avatarDimensions, bmi } from '@/domain/body/proportions';
 import { issuesFor } from '@/domain/measurement/validation';
-import type { BodyParameters, ProfileContent } from '@/domain/measurement/schema';
+import type { BodyHair, BodyParameters, Build, ProfileContent } from '@/domain/measurement/schema';
 import { heightRatio } from '@/domain/model/metrics';
 import { formatLength, formatNumber, formatPercent, lengthUnitFor } from '@/domain/units';
 import { PageHeader } from '@/components/shell/PageHeader';
@@ -15,7 +15,6 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Switch } from '@/components/ui/Switch';
 import { ViewerPanel } from '@/components/model/ViewerPanel';
 import { useModelData } from '@/components/model/useModelData';
-import { BODY_HAIR_LABEL, BUILD_LABEL } from '@/components/model/labels';
 import { Avatar, avatarBounds, BodyDimensions, pubicFrontX } from '@/rendering/Avatar';
 import { HumanBody } from '@/rendering/HumanBody';
 import { fitHuman, macroFromBody, penisAnchor, type FittedHuman } from '@/rendering/human/humanModel';
@@ -24,10 +23,13 @@ import { useHumanAsset } from '@/components/model/useHumanAsset';
 import type { Bounds } from '@/rendering/parts/Scenery';
 import { useEditor } from '@/state/editor';
 import { useSettings } from '@/state/settings';
+import { useLocale, useT } from '@/i18n';
 
 type BodyKey = keyof BodyParameters;
 
 export function BodyPage() {
+  const t = useT();
+  const locale = useLocale();
   const content = useEditor((s) => s.content);
   const update = useEditor((s) => s.update);
   const alias = useEditor((s) => s.alias);
@@ -40,7 +42,7 @@ export function BodyPage() {
   const [style, setStyle] = useState<'realistic' | 'mannequin'>('realistic');
   const data = useModelData(content, 'low');
   const b = content.bodyParameters;
-  const dims = useMemo(() => avatarDimensions(b), [b]);
+  const dims = useMemo(() => avatarDimensions(b, locale), [b, locale]);
   const { asset, error: assetError } = useHumanAsset(style === 'realistic');
   const human: FittedHuman | null = useMemo(() => {
     if (!asset || style !== 'realistic') return null;
@@ -111,121 +113,123 @@ export function BodyPage() {
 
   return (
     <>
-      <PageHeader title="Body Studio" subtitle={`Proportionen für „${alias}“ – Körperdaten werden im selben Profil gespeichert`} />
+      <PageHeader title={t.body.title} subtitle={t.body.subtitle(alias)} />
       <div className="page">
         <div className="callout info">
           <ShieldCheck size={16} />
           <div className="small">
-            Synthetischer Körper auf Basis des freien MakeHuman-Modells (CC0), exakt auf die eingegebene Körpergröße skaliert; Beinlänge,
-            Schulter- und Hüftbreite werden angepasst. Aus Körpergröße, Gewicht oder Körperbau werden <strong>keine</strong> Genitalmaße
-            abgeleitet; das Modell nutzt ausschließlich die Werte aus dem <Link href="/">Studio</Link>. Keine Nachbildung realer Personen.
+            {t.body.introA}
+            <strong>{t.body.introStrong}</strong>
+            {t.body.introB}
+            <Link href="/">{t.body.introLink}</Link>
+            {t.body.introC}
           </div>
         </div>
         <div className="body-layout">
           <div className="card">
             <details className="section" open>
-              <summary>Körpermaße</summary>
+              <summary>{t.body.sectionMeasures}</summary>
               <div className="section-body">
                 <div className="field">
-                  <span className="field-label">Körpermodell</span>
+                  <span className="field-label">{t.body.bodyModel}</span>
                   <Segmented
-                    label="Körpermodell"
+                    label={t.body.bodyModel}
                     full
                     value={style}
                     onChange={setStyle}
                     options={[
-                      { value: 'realistic', label: 'Realistisch' },
-                      { value: 'mannequin', label: 'Gliederpuppe' },
+                      { value: 'realistic', label: t.body.styleRealistic },
+                      { value: 'mannequin', label: t.body.styleMannequin },
                     ]}
                   />
-                  {style === 'realistic' && !human && !assetError && <span className="field-hint">Körpermodell wird geladen …</span>}
-                  {assetError && <span className="field-msg warning">{assetError} Gliederpuppe wird angezeigt.</span>}
+                  {style === 'realistic' && !human && !assetError && <span className="field-hint">{t.body.modelLoading}</span>}
+                  {assetError && <span className="field-msg warning">{t.body.assetFailed(assetError)}</span>}
                 </div>
-                <LengthField label="Körpergröße" optional valueMm={b.heightMm} assumed={b.heightMm === undefined ? dims.heightMm : undefined} unit={unit} sliderMinMm={1400} sliderMaxMm={2200} issues={iss('heightMm')} onChange={(v) => setBody('heightMm', v)} />
-                <NumberField label="Gewicht" optional value={b.weightKg} min={40} max={160} step={0.5} unit="kg" issues={iss('weightKg')} onChange={(v) => setBody('weightKg', v)} />
+                <LengthField label={t.fields.height} optional valueMm={b.heightMm} assumed={b.heightMm === undefined ? dims.heightMm : undefined} unit={unit} sliderMinMm={1400} sliderMaxMm={2200} issues={iss('heightMm')} onChange={(v) => setBody('heightMm', v)} />
+                <NumberField label={t.fields.weight} optional value={b.weightKg} min={40} max={160} step={0.5} unit="kg" issues={iss('weightKg')} onChange={(v) => setBody('weightKg', v)} />
                 <div className="field">
-                  <span className="field-label">Körperbau</span>
+                  <span className="field-label">{t.body.build}</span>
                   <Segmented
-                    label="Körperbau"
+                    label={t.body.build}
                     full
                     value={b.build ?? 'average'}
                     onChange={(v) => setBody('build', v)}
-                    options={(Object.keys(BUILD_LABEL) as (keyof typeof BUILD_LABEL)[]).map((k) => ({ value: k, label: BUILD_LABEL[k] }))}
+                    options={(Object.keys(t.enums.build) as Build[]).map((k) => ({ value: k, label: t.enums.build[k] }))}
                   />
                 </div>
-                <NumberField label="Körperfett (optional)" optional value={b.bodyFatPct} min={3} max={50} step={0.5} unit="%" issues={iss('bodyFatPct')} onChange={(v) => setBody('bodyFatPct', v)} />
-                <NumberField label="Muskelmasse (optional)" optional value={b.muscleMassKg} min={15} max={80} step={0.5} unit="kg" issues={iss('muscleMassKg')} onChange={(v) => setBody('muscleMassKg', v)} />
+                <NumberField label={t.body.bodyFatOptional} optional value={b.bodyFatPct} min={3} max={50} step={0.5} unit="%" issues={iss('bodyFatPct')} onChange={(v) => setBody('bodyFatPct', v)} />
+                <NumberField label={t.body.muscleMassOptional} optional value={b.muscleMassKg} min={15} max={80} step={0.5} unit="kg" issues={iss('muscleMassKg')} onChange={(v) => setBody('muscleMassKg', v)} />
                 <NumberField
-                  label="Altersbild (Darstellung)"
-                  help="Beeinflusst nur die Körperform des Modells (ab 25 Jahren modelliert). Keine Ableitung von Genitalmaßen."
+                  label={t.body.age}
+                  help={t.body.ageHelp}
                   optional
                   value={b.ageYears}
                   min={18}
                   max={90}
                   step={1}
                   decimals={0}
-                  unit="J."
+                  unit={t.common.years}
                   issues={iss('ageYears')}
                   onChange={(v) => setBody('ageYears', v)}
                 />
               </div>
             </details>
             <details className="section" open>
-              <summary>Proportionen</summary>
+              <summary>{t.body.sectionProportions}</summary>
               <div className="section-body">
-                <LengthField label="Schulterbreite" optional valueMm={b.shoulderWidthMm} assumed={b.shoulderWidthMm === undefined ? dims.shoulderWidthMm : undefined} unit={unit} sliderMinMm={300} sliderMaxMm={550} issues={iss('shoulderWidthMm')} onChange={(v) => setBody('shoulderWidthMm', v)} />
-                <LengthField label="Hüftbreite" optional valueMm={b.hipWidthMm} assumed={b.hipWidthMm === undefined ? dims.hipWidthMm : undefined} unit={unit} sliderMinMm={250} sliderMaxMm={500} issues={iss('hipWidthMm')} onChange={(v) => setBody('hipWidthMm', v)} />
-                <LengthField label="Beinlänge (Schritthöhe)" optional valueMm={b.legLengthMm} assumed={b.legLengthMm === undefined ? dims.legLengthMm : undefined} unit={unit} sliderMinMm={600} sliderMaxMm={1050} issues={iss('legLengthMm')} onChange={(v) => setBody('legLengthMm', v)} />
-                <LengthField label="Fettpolster (suprapubisch)" help="Relevant für Knochen-gedrückte Längenmessung." optional valueMm={b.pubicFatPadMm} unit={unit} sliderMinMm={0} sliderMaxMm={60} issues={iss('pubicFatPadMm')} onChange={(v) => setBody('pubicFatPadMm', v)} />
+                <LengthField label={t.fields.shoulderWidth} optional valueMm={b.shoulderWidthMm} assumed={b.shoulderWidthMm === undefined ? dims.shoulderWidthMm : undefined} unit={unit} sliderMinMm={300} sliderMaxMm={550} issues={iss('shoulderWidthMm')} onChange={(v) => setBody('shoulderWidthMm', v)} />
+                <LengthField label={t.fields.hipWidth} optional valueMm={b.hipWidthMm} assumed={b.hipWidthMm === undefined ? dims.hipWidthMm : undefined} unit={unit} sliderMinMm={250} sliderMaxMm={500} issues={iss('hipWidthMm')} onChange={(v) => setBody('hipWidthMm', v)} />
+                <LengthField label={t.body.legLength} optional valueMm={b.legLengthMm} assumed={b.legLengthMm === undefined ? dims.legLengthMm : undefined} unit={unit} sliderMinMm={600} sliderMaxMm={1050} issues={iss('legLengthMm')} onChange={(v) => setBody('legLengthMm', v)} />
+                <LengthField label={t.fields.fatPad} help={t.body.fatPadHelp} optional valueMm={b.pubicFatPadMm} unit={unit} sliderMinMm={0} sliderMaxMm={60} issues={iss('pubicFatPadMm')} onChange={(v) => setBody('pubicFatPadMm', v)} />
               </div>
             </details>
             <details className="section" open>
-              <summary>Erscheinung</summary>
+              <summary>{t.body.sectionAppearance}</summary>
               <div className="section-body">
                 <div className="field">
                   <span className="field-label" id="body-skin">
-                    Hautton
+                    {t.body.skinTone}
                   </span>
                   <div className="row" role="radiogroup" aria-labelledby="body-skin">
-                    {SKIN_TONES.map((t) => (
+                    {SKIN_TONES.map((s) => (
                       <button
-                        key={t.id}
+                        key={s.id}
                         type="button"
                         className="swatch"
                         role="radio"
-                        aria-checked={content.appearance.skinTone === t.id}
-                        aria-label={t.label}
-                        title={t.label}
-                        style={{ background: t.body }}
-                        onClick={() => update((c) => void (c.appearance.skinTone = t.id), 'appearance.skinTone')}
+                        aria-checked={content.appearance.skinTone === s.id}
+                        aria-label={t.enums.skinTone[s.id]}
+                        title={t.enums.skinTone[s.id]}
+                        style={{ background: s.body }}
+                        onClick={() => update((c) => void (c.appearance.skinTone = s.id), 'appearance.skinTone')}
                       />
                     ))}
                   </div>
                 </div>
                 <div className="field">
-                  <span className="field-label">Körperbehaarung</span>
+                  <span className="field-label">{t.body.bodyHair}</span>
                   <Segmented
-                    label="Körperbehaarung"
+                    label={t.body.bodyHair}
                     full
                     value={content.appearance.bodyHair}
                     onChange={(v) => update((c) => void (c.appearance.bodyHair = v), 'appearance.bodyHair')}
-                    options={(Object.keys(BODY_HAIR_LABEL) as (keyof typeof BODY_HAIR_LABEL)[]).map((k) => ({ value: k, label: BODY_HAIR_LABEL[k] }))}
+                    options={(Object.keys(t.enums.bodyHair) as BodyHair[]).map((k) => ({ value: k, label: t.enums.bodyHair[k] }))}
                   />
                 </div>
                 <div className="field">
-                  <span className="field-label">Kopfhaar</span>
+                  <span className="field-label">{t.body.headHair}</span>
                   <Segmented
-                    label="Kopfhaar"
+                    label={t.body.headHair}
                     full
                     value={content.appearance.headHair ?? 'buzz'}
                     onChange={(v) => update((c) => void (c.appearance.headHair = v), 'appearance.headHair')}
                     options={[
-                      { value: 'buzz', label: 'kurz' },
-                      { value: 'none', label: 'keines' },
+                      { value: 'buzz', label: t.body.headHairOption.buzz },
+                      { value: 'none', label: t.body.headHairOption.none },
                     ]}
                   />
                 </div>
-                <Switch label="Modell maßstabsgetreu einblenden" checked={showModel} onChange={setShowModel} />
+                <Switch label={t.body.showModel} checked={showModel} onChange={setShowModel} />
               </div>
             </details>
           </div>
@@ -236,7 +240,7 @@ export function BodyPage() {
               view={view}
               onViewChange={setView}
               showBasePlane={false}
-              ariaLabel={human ? 'Realistischer synthetischer Körper' : 'Neutraler Körperavatar'}
+              ariaLabel={human ? t.body.ariaRealistic : t.body.ariaAvatar}
               extra={
                 human ? (
                   <>
@@ -256,40 +260,40 @@ export function BodyPage() {
               }
               extraBounds={bounds}
               height="min(70dvh, 720px)"
-              fallback={<p className="muted">Körpermaße: {formatLength(dims.heightMm, unit)}</p>}
+              fallback={<p className="muted">{t.body.fallback(formatLength(dims.heightMm, unit))}</p>}
             />
             <div className="card">
               <div className="card-head">
-                <h2>Kennzahlen</h2>
+                <h2>{t.body.metricsTitle}</h2>
               </div>
               <div className="card-body">
                 <dl className="kv">
-                  <dt>Körpergröße (Modell)</dt>
+                  <dt>{t.body.modelHeight}</dt>
                   <dd data-testid="body-height">{formatLength(human ? human.achieved.heightMm : dims.heightMm, unit)}</dd>
                   {human && (
                     <>
-                      <dt>Beinlänge / Schulter / Hüfte (Modell)</dt>
+                      <dt>{t.body.modelLegShoulderHip}</dt>
                       <dd>
                         {formatLength(human.achieved.legLengthMm, unit)} / {formatLength(human.achieved.shoulderWidthMm, unit)} /{' '}
                         {formatLength(human.achieved.hipWidthMm, unit)}
                       </dd>
                     </>
                   )}
-                  <dt>Länge / Körpergröße</dt>
-                  <dd>{ratio === null ? <span className="faint">Körpergröße fehlt</span> : formatPercent(ratio, 2)}</dd>
-                  <dt>BMI (rechnerisch, ohne Bewertung)</dt>
-                  <dd>{index === null ? <span className="faint">Gewicht/Größe fehlt</span> : formatNumber(index, 1)}</dd>
+                  <dt>{t.body.lengthToHeight}</dt>
+                  <dd>{ratio === null ? <span className="faint">{t.body.heightMissing}</span> : formatPercent(ratio, 2)}</dd>
+                  <dt>{t.body.bmi}</dt>
+                  <dd>{index === null ? <span className="faint">{t.body.weightHeightMissing}</span> : formatNumber(index, 1)}</dd>
                 </dl>
                 {human && human.notes.length > 0 && (
                   <div className="callout warning" data-testid="fit-notes">
                     <Info size={16} />
                     <div className="small">
-                      <strong>Nicht exakt darstellbar</strong> (Grenzen des Körpermodells, Eingabe bleibt unverändert gespeichert):
+                      <strong>{t.body.fitNotesTitle}</strong>
+                      {t.body.fitNotesIntro}
                       <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
                         {human.notes.map((n) => (
                           <li key={n.field}>
-                            {{ legLengthMm: 'Beinlänge', shoulderWidthMm: 'Schulterbreite', hipWidthMm: 'Hüftbreite' }[n.field]}: gewünscht{' '}
-                            {formatLength(n.requestedMm, unit)}, dargestellt {formatLength(n.achievedMm, unit)}
+                            {t.body.fitNote(t.body.fitField[n.field], formatLength(n.requestedMm, unit), formatLength(n.achievedMm, unit))}
                           </li>
                         ))}
                       </ul>
@@ -300,14 +304,15 @@ export function BodyPage() {
                   <div className="callout">
                     <Info size={16} />
                     <div className="small">
-                      <strong>Darstellungsannahmen</strong> (keine Messdaten):
+                      <strong>{t.body.assumptionsTitle}</strong>
+                      {t.body.assumptionsRealistic}
                       <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
-                        {b.heightMm === undefined && <li>Körpergröße nicht angegeben – {formatLength(dims.heightMm, unit)} angenommen</li>}
-                        <li>Körperform aus Gewicht, Körperbau, Muskelmasse und Altersbild über MakeHuman-Formparameter angenähert</li>
-                        {b.legLengthMm === undefined && <li>Beinlänge aus den Proportionen des Körpermodells ({formatLength(human.achieved.legLengthMm, unit)})</li>}
-                        {b.shoulderWidthMm === undefined && <li>Schulterbreite aus den Proportionen des Körpermodells ({formatLength(human.achieved.shoulderWidthMm, unit)})</li>}
-                        {b.hipWidthMm === undefined && <li>Hüftbreite aus den Proportionen des Körpermodells ({formatLength(human.achieved.hipWidthMm, unit)})</li>}
-                        <li>Entspannte Armhaltung (Arme sind nicht Teil der Messungen)</li>
+                        {b.heightMm === undefined && <li>{t.body.assumeHeight(formatLength(dims.heightMm, unit))}</li>}
+                        <li>{t.body.assumeShape}</li>
+                        {b.legLengthMm === undefined && <li>{t.body.assumeLeg(formatLength(human.achieved.legLengthMm, unit))}</li>}
+                        {b.shoulderWidthMm === undefined && <li>{t.body.assumeShoulder(formatLength(human.achieved.shoulderWidthMm, unit))}</li>}
+                        {b.hipWidthMm === undefined && <li>{t.body.assumeHip(formatLength(human.achieved.hipWidthMm, unit))}</li>}
+                        <li>{t.body.assumeArms}</li>
                       </ul>
                     </div>
                   </div>
@@ -316,7 +321,8 @@ export function BodyPage() {
                     <div className="callout">
                       <Info size={16} />
                       <div className="small">
-                        <strong>Darstellungsannahmen</strong> (künstlerische Proportionsregeln, keine Messdaten):
+                        <strong>{t.body.assumptionsTitle}</strong>
+                        {t.body.assumptionsMannequin}
                         <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
                           {dims.assumptions.map((a) => (
                             <li key={a.field}>

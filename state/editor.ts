@@ -62,7 +62,7 @@ export const useEditor = create<EditorState>()(
       };
       return {
         profileId: null,
-        alias: 'Neues Modell',
+        alias: '',
         content: defaultContent(),
         savedSnapshot: null,
         past: [],
@@ -93,7 +93,7 @@ export const useEditor = create<EditorState>()(
         newDraft: () =>
           set({
             profileId: null,
-            alias: 'Neues Modell',
+            alias: '',
             content: defaultContent(),
             savedSnapshot: null,
             past: [],

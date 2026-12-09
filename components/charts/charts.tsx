@@ -7,7 +7,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { normalCdf, normalPdf } from '@/domain/statistics/descriptive';
 import { formatFraction } from '@/domain/statistics/reference';
-import { fromMm, formatLength, formatNumber, type LengthUnit } from '@/domain/units';
+import { fromMm, formatLength, formatNumber, formatPercent, type LengthUnit } from '@/domain/units';
+import { useLocale, useT } from '@/i18n';
 import { currentTheme, seriesColor } from '@/rendering/palette';
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
@@ -45,11 +46,12 @@ function Tooltip({ x, y, width, children }: { x: number; y: number; width: numbe
 }
 
 export function ChartFrame({ title, subtitle, simulated, children }: { title: string; subtitle?: string; simulated?: boolean; children: ReactNode }) {
+  const t = useT().statistics.charts;
   return (
     <figure className="chart">
       <figcaption>
         <span className="chart-title">{title}</span>
-        {simulated && <span className="badge info">Simulation</span>}
+        {simulated && <span className="badge info">{t.simulation}</span>}
         {subtitle && <span className="chart-sub">{subtitle}</span>}
       </figcaption>
       {children}
@@ -61,6 +63,8 @@ export function ChartFrame({ title, subtitle, simulated, children }: { title: st
 export function DensityChart({ meanMm, sdMm, valueMm, unit, height = 200, label }: { meanMm: number; sdMm: number; valueMm?: number; unit: LengthUnit; height?: number; label: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const t = useT().statistics.charts;
+  const locale = useLocale();
   const color = seriesColor(0, currentTheme());
   const clipId = useId().replace(/:/g, '');
   const lo = Math.min(meanMm - 4 * sdMm, valueMm ?? Infinity);
@@ -120,7 +124,7 @@ export function DensityChart({ meanMm, sdMm, valueMm, unit, height = 200, label 
         <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         <line x1={sx(meanMm)} x2={sx(meanMm)} y1={sy(peak)} y2={M.top + ih} className="ref-line" />
         <text x={sx(meanMm)} y={M.top - 8} textAnchor="middle" className="tick">
-          Mittelwert
+          {t.mean}
         </text>
         {valueMm !== undefined && (
           <g>
@@ -133,7 +137,7 @@ export function DensityChart({ meanMm, sdMm, valueMm, unit, height = 200, label 
       {hover !== null && (
         <Tooltip x={sx(hover)} y={M.top} width={width}>
           <strong>{formatLength(hover, unit)}</strong>
-          <span>Anteil kleiner: {formatFraction(normalCdf(hover, meanMm, sdMm))}</span>
+          <span>{t.fractionSmaller(formatFraction(normalCdf(hover, meanMm, sdMm), locale))}</span>
         </Tooltip>
       )}
     </div>
@@ -160,8 +164,9 @@ export function Histogram({ values, binWidthMm, unit, highlightMm, height = 220,
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const bins = useMemo(() => binValues(values, binWidthMm), [values, binWidthMm]);
+  const t = useT().statistics.charts;
   const color = seriesColor(0, currentTheme());
-  if (bins.length === 0) return <div ref={ref} className="chart-body empty small">Keine Daten</div>;
+  if (bins.length === 0) return <div ref={ref} className="chart-body empty small">{t.noData}</div>;
   const x0 = bins[0]!.from;
   const x1 = bins[bins.length - 1]!.to;
   const maxC = Math.max(...bins.map((b) => b.count));
@@ -204,7 +209,7 @@ export function Histogram({ values, binWidthMm, unit, highlightMm, height = 220,
           <g>
             <line x1={sx(highlightMm)} x2={sx(highlightMm)} y1={M.top} y2={M.top + ih} className="marker-line" />
             <text x={sx(highlightMm)} y={M.top - 8} textAnchor="middle" className="tick strong">
-              aktuelles Modell
+              {t.currentModel}
             </text>
           </g>
         )}
@@ -214,9 +219,7 @@ export function Histogram({ values, binWidthMm, unit, highlightMm, height = 220,
           <strong>
             {formatLength(bins[hover]!.from, unit)} – {formatLength(bins[hover]!.to, unit)}
           </strong>
-          <span>
-            {bins[hover]!.count.toLocaleString('de-DE')} simulierte Fälle ({formatNumber((bins[hover]!.count / values.length) * 100, 1)} %)
-          </span>
+          <span>{t.simulatedCases(formatNumber(bins[hover]!.count, 0), formatPercent(bins[hover]!.count / values.length, 1))}</span>
         </Tooltip>
       )}
     </div>
@@ -226,10 +229,11 @@ export function Histogram({ values, binWidthMm, unit, highlightMm, height = 220,
 export function Scatter({ points, unit, highlight, height = 280, label }: { points: readonly [number, number][]; unit: LengthUnit; highlight?: [number, number]; height?: number; label: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const t = useT().statistics.charts;
   const color = seriesColor(0, currentTheme());
   const ml = 44;
   const all = highlight ? [...points, highlight] : points;
-  if (all.length === 0) return <div ref={ref} className="chart-body empty small">Keine Daten</div>;
+  if (all.length === 0) return <div ref={ref} className="chart-body empty small">{t.noData}</div>;
   const xs = all.map((p) => p[0]);
   const ys = all.map((p) => p[1]);
   const [x0, x1] = [Math.min(...xs) - 5, Math.max(...xs) + 5];
@@ -279,7 +283,7 @@ export function Scatter({ points, unit, highlight, height = 280, label }: { poin
           </text>
         ))}
         <text x={4} y={M.top - 8} className="tick">
-          Umfang ({unit}) ↑
+          {t.circumferenceAxis(unit)}
         </text>
         {points.map((p, i) => (
           <circle key={i} cx={sx(p[0])} cy={sy(p[1])} r={2.2} fill={color} opacity={0.35} />
@@ -289,17 +293,15 @@ export function Scatter({ points, unit, highlight, height = 280, label }: { poin
           <g>
             <circle cx={sx(highlight[0])} cy={sy(highlight[1])} r={6} className="highlight-dot" />
             <text x={sx(highlight[0]) + 10} y={sy(highlight[1]) - 8} className="tick strong">
-              aktuelles Modell
+              {t.currentModel}
             </text>
           </g>
         )}
       </svg>
       {hover !== null && points[hover] && (
         <Tooltip x={sx(points[hover]![0])} y={sy(points[hover]![1])} width={width}>
-          <strong>Simulierter Fall</strong>
-          <span>
-            Länge {formatLength(points[hover]![0], unit)} · Umfang {formatLength(points[hover]![1], unit)}
-          </span>
+          <strong>{t.simulatedCase}</strong>
+          <span>{t.lengthAndCircumference(formatLength(points[hover]![0], unit), formatLength(points[hover]![1], unit))}</span>
         </Tooltip>
       )}
     </div>

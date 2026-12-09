@@ -4,7 +4,16 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { DATASETS, SOURCES, type DatasetMeasure, type ReferenceDataset } from '@/domain/statistics/datasets';
 import { pearson, summarize, type Summary } from '@/domain/statistics/descriptive';
-import { collectionStatistics, datasetsFor, formatFraction, nomogram, placement, valueForMeasure, type CompatibilityResult } from '@/domain/statistics/reference';
+import {
+  collectionStatistics,
+  datasetsFor,
+  formatFraction,
+  NOMOGRAM_PERCENTILES,
+  nomogram,
+  placement,
+  valueForMeasure,
+  type CompatibilityResult,
+} from '@/domain/statistics/reference';
 import { simulatePopulation } from '@/domain/statistics/synthetic';
 import { formatLength, formatNumber, formatPercent, lengthUnitFor, type LengthUnit } from '@/domain/units';
 import { PageHeader } from '@/components/shell/PageHeader';
@@ -12,48 +21,52 @@ import { NumberField } from '@/components/ui/NumberField';
 import { Segmented } from '@/components/ui/Segmented';
 import { ProvenanceBadge } from '@/components/ui/ProvenanceBadge';
 import { ChartFrame, DensityChart, Histogram, Scatter } from '@/components/charts/charts';
-import { CIRC_POS_LABEL, STATE_LABEL } from '@/components/model/labels';
+import { useLocale, useT, type Messages } from '@/i18n';
 import { useEditor } from '@/state/editor';
 import { useSettings } from '@/state/settings';
 import { listProfiles } from '@/storage/profiles';
 
-const COMPAT = {
-  compatible: { label: 'vergleichbar', cls: 'success' },
-  uncertain: { label: 'eingeschränkt vergleichbar', cls: 'warning' },
-  incompatible: { label: 'nicht vergleichbar', cls: 'danger' },
-} as const;
+const COMPAT_CLS = { compatible: 'success', uncertain: 'warning', incompatible: 'danger' } as const;
+
+/** Ganzzahl mit Tausendertrennzeichen der gewählten Sprache (z. B. Stichprobengröße). */
+const formatCount = (n: number) => formatNumber(n, 0);
+
+/** Anzahl der im Streudiagramm gezeigten simulierten Fälle. */
+const SCATTER_LIMIT = 1500;
 
 function DatasetCard({ d, unit }: { d: ReferenceDataset; unit: LengthUnit }) {
+  const t = useT().statistics;
+  const locale = useLocale();
   const src = SOURCES[d.source];
   return (
     <article className="dataset">
       <header>
-        <strong>{d.label}</strong>
+        <strong>{d.title[locale]}</strong>
         <span className={`badge ${d.verification === 'primary-fulltext' ? 'success' : 'warning'}`}>
-          {d.verification === 'primary-fulltext' ? 'Volltext geprüft' : 'Sekundärquelle'}
+          {d.verification === 'primary-fulltext' ? t.verifiedFullText : t.secondarySource}
         </span>
       </header>
       <dl className="kv small">
-        <dt>Mittelwert ± SD</dt>
+        <dt>{t.meanSd}</dt>
         <dd>
-          {formatLength(d.distribution.meanMm, unit, { decimals: unit === 'in' ? 2 : 2 })} ± {formatLength(d.distribution.sdMm, unit, { decimals: 2 })}
+          {formatLength(d.distribution.meanMm, unit, { decimals: 2 })} ± {formatLength(d.distribution.sdMm, unit, { decimals: 2 })}
         </dd>
-        <dt>Stichprobe</dt>
-        <dd>n = {d.sampleSize.toLocaleString('de-DE')}</dd>
-        <dt>Messung durch</dt>
-        <dd>{d.protocol.measuredBy === 'clinician' ? 'Fachpersonal' : 'Selbstmessung'}</dd>
+        <dt>{t.sample}</dt>
+        <dd>n = {formatCount(d.sampleSize)}</dd>
+        <dt>{t.measuredBy}</dt>
+        <dd>{d.protocol.measuredBy === 'clinician' ? t.byClinician : t.bySelf}</dd>
       </dl>
-      {d.sampleSizeNote && <p className="small faint">{d.sampleSizeNote}</p>}
-      <p className="small muted">{d.protocol.description}</p>
+      {d.sampleSizeNote && <p className="small faint">{d.sampleSizeNote[locale]}</p>}
+      <p className="small muted">{d.protocol.description[locale]}</p>
       <details className="small">
-        <summary>Population & Limitationen</summary>
-        <p className="muted">{d.population}</p>
+        <summary>{t.populationLimitations}</summary>
+        <p className="muted">{d.population[locale]}</p>
         <ul>
           {d.limitations.map((l) => (
-            <li key={l}>{l}</li>
+            <li key={l.de}>{l[locale]}</li>
           ))}
         </ul>
-        <p className="faint">Verteilung: {d.distribution.assumption}.</p>
+        <p className="faint">{t.distribution(d.distribution.assumption[locale])}</p>
       </details>
       <p className="small faint cite">
         {src.shortCitation} ·{' '}
@@ -66,17 +79,19 @@ function DatasetCard({ d, unit }: { d: ReferenceDataset; unit: LengthUnit }) {
 }
 
 function PlacementBlock({ result, valueMm, unit }: { result: CompatibilityResult; valueMm: number | undefined; unit: LengthUnit }) {
+  const t = useT().statistics;
+  const locale = useLocale();
   const d = result.dataset;
-  const c = COMPAT[result.compatibility];
+  const label = d.title[locale];
   const usable = result.compatibility !== 'incompatible' && valueMm !== undefined;
   const pl = usable ? placement(valueMm, d) : null;
   return (
     <div className="placement">
       <div className="row">
-        <strong>{d.label}</strong>
+        <strong>{label}</strong>
         <span className="small faint">{SOURCES[d.source].shortCitation}</span>
         <span className="spacer" />
-        <span className={`badge ${c.cls}`}>{c.label}</span>
+        <span className={`badge ${COMPAT_CLS[result.compatibility]}`}>{t.compat[result.compatibility]}</span>
       </div>
       {result.reasons.length > 0 && (
         <ul className="small muted reasons">
@@ -87,29 +102,27 @@ function PlacementBlock({ result, valueMm, unit }: { result: CompatibilityResult
       )}
       {usable && pl ? (
         <>
-          <ChartFrame title="Modellverteilung aus Mittelwert ± SD" subtitle={`Normalverteilungsannahme · n = ${d.sampleSize.toLocaleString('de-DE')} · Achse in ${unit}`}>
-            <DensityChart meanMm={d.distribution.meanMm} sdMm={d.distribution.sdMm} valueMm={valueMm} unit={unit} label={`Verteilung ${d.label} mit Markierung des eingegebenen Werts`} />
+          <ChartFrame title={t.densityTitle} subtitle={t.densitySubtitle(formatCount(d.sampleSize), unit)}>
+            <DensityChart meanMm={d.distribution.meanMm} sdMm={d.distribution.sdMm} valueMm={valueMm} unit={unit} label={t.densityLabel(label)} />
           </ChartFrame>
           <dl className="kv">
-            <dt>Dein Wert</dt>
+            <dt>{t.yourValue}</dt>
             <dd>{formatLength(valueMm!, unit)}</dd>
-            <dt>Anteil der Referenzpopulation mit kleinerem Wert</dt>
-            <dd data-testid={`fraction-${d.id}`}>{formatFraction(pl.fractionBelow)}</dd>
-            <dt>Abstand zum Mittelwert</dt>
+            <dt>{t.fractionBelow}</dt>
+            <dd data-testid={`fraction-${d.id}`}>{formatFraction(pl.fractionBelow, locale)}</dd>
+            <dt>{t.distanceToMean}</dt>
             <dd>
-              {formatLength(valueMm! - d.distribution.meanMm, unit)} ({formatNumber(pl.z, 2)} SD)
+              {formatLength(valueMm! - d.distribution.meanMm, unit)} ({formatNumber(pl.z, 2)} {t.table.sd})
             </dd>
           </dl>
           {pl.inTail && (
             <p className="field-msg warning">
-              <AlertTriangle size={14} /> Wert liegt am Rand der Verteilung – hier ist die Normalverteilungsannahme besonders unsicher.
+              <AlertTriangle size={14} /> {t.inTail}
             </p>
           )}
         </>
       ) : (
-        <p className="small muted">
-          {valueMm === undefined ? 'Kein Wert für diese Messgröße eingegeben.' : 'Keine Einordnung: Messprotokoll passt nicht zur Referenz.'}
-        </p>
+        <p className="small muted">{valueMm === undefined ? t.noValue : t.noPlacement}</p>
       )}
     </div>
   );
@@ -133,7 +146,31 @@ function SummaryCells({ s, unit, ratio }: { s: Summary; unit: LengthUnit; ratio?
   );
 }
 
+/** Kopfzeile der Kennzahlentabellen (erste Spalte je nach Tabelle). */
+function SummaryHead({ first, t }: { first: string; t: Messages['statistics'] }) {
+  return (
+    <thead>
+      <tr>
+        <th>{first}</th>
+        <th className="num">n</th>
+        <th className="num">{t.table.mean}</th>
+        <th className="num">{t.table.median}</th>
+        <th className="num">{t.table.sd}</th>
+        <th className="num">{t.table.p5}</th>
+        <th className="num">{t.table.p95}</th>
+        <th className="num">{t.table.range}</th>
+      </tr>
+    </thead>
+  );
+}
+
+/** Perzentil-Spaltenkopf, z. B. „2,5 %“ (de) bzw. „2.5%“ (en). */
+const percentileHead = (p: number) => formatPercent(p, Number.isInteger(Math.round(p * 1000) / 10) ? 0 : 1);
+
 export function StatisticsPage() {
+  const T = useT();
+  const t = T.statistics;
+  const locale = useLocale();
   const content = useEditor((s) => s.content);
   const alias = useEditor((s) => s.alias);
   const unit = lengthUnitFor(useSettings((s) => s.unitSystem));
@@ -145,7 +182,10 @@ export function StatisticsPage() {
   const [rho, setRho] = useState(0);
 
   const proto = content.measurementProtocol;
-  const results = useMemo(() => datasetsFor(measure, proto, content.shape.curvatureDeg), [measure, proto, content.shape.curvatureDeg]);
+  const results = useMemo(
+    () => datasetsFor(measure, proto, content.shape.curvatureDeg, locale),
+    [measure, proto, content.shape.curvatureDeg, locale],
+  );
   const value = valueForMeasure(content, measure);
   const groups = useMemo(() => collectionStatistics(profiles ?? []), [profiles]);
 
@@ -165,7 +205,7 @@ export function StatisticsPage() {
   const sL = useMemo(() => summarize(L), [L]);
   const sC = useMemo(() => summarize(C), [C]);
   const r = useMemo(() => pearson(L, C), [L, C]);
-  const scatterPts = useMemo(() => pop.slice(0, 1500).map((p) => [p.lengthMm, p.circumferenceMm] as [number, number]), [pop]);
+  const scatterPts = useMemo(() => pop.slice(0, SCATTER_LIMIT).map((p) => [p.lengthMm, p.circumferenceMm] as [number, number]), [pop]);
   const curLen = content.measurements.lengthMm;
   const curCirc = valueForMeasure(content, 'circumference');
   const sameState = proto.state === simState;
@@ -173,36 +213,35 @@ export function StatisticsPage() {
 
   return (
     <>
-      <PageHeader title="Statistics Lab" subtitle="Belegte Referenzdaten, eigene Sammlung und klar gekennzeichnete Simulationen" />
+      <PageHeader title={t.title} subtitle={t.subtitle} />
       <div className="page">
         <div className="callout">
           <ShieldAlert size={16} />
           <div className="small">
-            Statistik beschreibt nur Verteilungen in bestimmten Stichproben. Sie ist <strong>keine</strong> medizinische Bewertung und keine
-            Aussage über Normalität, Attraktivität oder den Wert eines Menschen. Klinische Messungen, Selbstauskünfte und Simulationen werden
-            getrennt ausgewiesen.
+            {t.disclaimer.before}
+            <strong>{t.disclaimer.strong}</strong>
+            {t.disclaimer.after}
           </div>
         </div>
 
         <section className="card" aria-labelledby="st-place">
           <div className="card-head">
-            <h2 id="st-place">Einordnung des aktuellen Modells</h2>
+            <h2 id="st-place">{t.placeHeading}</h2>
             <span className="spacer" />
             <Segmented
-              label="Messgröße"
+              label={t.measureLabel}
               value={measure}
               onChange={setMeasure}
               options={[
-                { value: 'length', label: 'Länge' },
-                { value: 'circumference', label: 'Umfang' },
+                { value: 'length', label: T.fields.length },
+                { value: 'circumference', label: t.circumference },
               ]}
             />
           </div>
           <div className="card-body">
             <p className="small muted">
-              „{alias}“ · <ProvenanceBadge provenance={content.provenance} /> · Protokoll: {STATE_LABEL[proto.state]}
-              {measure === 'circumference' && <> · Umfang {CIRC_POS_LABEL[proto.primaryCircumference]}</>}. Es werden nur eingegebene Werte
-              verwendet, keine Modellannahmen.
+              {t.quoted(alias)} · <ProvenanceBadge provenance={content.provenance} /> · {t.protocol(T.enums.state[proto.state])}
+              {measure === 'circumference' && t.circumferenceAt(T.enums.circPos[proto.primaryCircumference])}. {t.onlyEntered}
             </p>
             <div className="placements">
               {results
@@ -213,10 +252,10 @@ export function StatisticsPage() {
             </div>
             {results.some((res) => res.dataset.protocol.state !== proto.state) && (
               <p className="small faint">
-                Nicht vergleichbar (anderer Zustand):{' '}
+                {t.notComparableState}{' '}
                 {results
                   .filter((res) => res.dataset.protocol.state !== proto.state)
-                  .map((res) => `${res.dataset.label} – ${SOURCES[res.dataset.source].shortCitation}`)
+                  .map((res) => `${res.dataset.title[locale]} – ${SOURCES[res.dataset.source].shortCitation}`)
                   .join(' · ')}
               </p>
             )}
@@ -226,7 +265,7 @@ export function StatisticsPage() {
         <section className="card" aria-labelledby="st-ref">
           <div className="card-head">
             <BookOpen size={14} />
-            <h2 id="st-ref">Referenzdatensätze</h2>
+            <h2 id="st-ref">{t.referenceHeading}</h2>
           </div>
           <div className="card-body">
             <div className="datasets">
@@ -235,15 +274,15 @@ export function StatisticsPage() {
               ))}
             </div>
             <details>
-              <summary className="small">Tabellenansicht: Perzentile (Normalverteilungsmodell)</summary>
+              <summary className="small">{t.nomogramSummary}</summary>
               <div className="table-wrap" style={{ marginTop: 8 }}>
                 <table className="table" data-testid="nomogram-table">
                   <thead>
                     <tr>
-                      <th>Datensatz</th>
-                      {['2,5 %', '5 %', '25 %', '50 %', '75 %', '95 %', '97,5 %'].map((p) => (
+                      <th>{t.dataset}</th>
+                      {NOMOGRAM_PERCENTILES.map((p) => (
                         <th key={p} className="num">
-                          P {p}
+                          P {percentileHead(p)}
                         </th>
                       ))}
                     </tr>
@@ -251,7 +290,7 @@ export function StatisticsPage() {
                   <tbody>
                     {DATASETS.map((d) => (
                       <tr key={d.id}>
-                        <td>{d.label}</td>
+                        <td>{d.title[locale]}</td>
                         {nomogram(d).map((n) => (
                           <td key={n.p} className="num">
                             {formatLength(n.valueMm, unit)}
@@ -264,7 +303,7 @@ export function StatisticsPage() {
               </div>
             </details>
             <div className="sources small">
-              <strong>Quellen</strong>
+              <strong>{t.sources}</strong>
               <ul>
                 {Object.values(SOURCES).map((src) => (
                   <li key={src.id}>
@@ -272,67 +311,52 @@ export function StatisticsPage() {
                     <a href={src.url} target="_blank" rel="noopener noreferrer">
                       PubMed {src.pmid}
                     </a>
-                    <span className="faint"> – {src.verificationNote}</span>
+                    <span className="faint"> – {src.verificationNote[locale]}</span>
                   </li>
                 ))}
               </ul>
             </div>
-            <p className="small faint">
-              Korrelationen: Veale et al. berichten schwache bis moderate Zusammenhänge zwischen gestreckter/erigierter Länge und Körpergröße
-              (r = 0,2–0,6), mit anderen Körpermaßen inkonsistent oder schwach. Eine Korrelation zwischen Länge und Umfang ist in den
-              hinterlegten Quellen nicht belegt.
-            </p>
+            <p className="small faint">{t.correlations}</p>
           </div>
         </section>
 
         <section className="card" aria-labelledby="st-own">
           <div className="card-head">
-            <h2 id="st-own">Eigene Sammlung (deskriptiv)</h2>
+            <h2 id="st-own">{t.ownHeading}</h2>
           </div>
           <div className="card-body">
             {groups.length === 0 ? (
-              <p className="small muted">Noch keine gespeicherten Profile.</p>
+              <p className="small muted">{t.noProfiles}</p>
             ) : (
               groups.map((g) => (
                 <div key={`${g.provenance}${g.state}`} className="stack" style={{ gap: 6 }}>
                   <div className="row">
                     <ProvenanceBadge provenance={g.provenance} />
-                    <strong className="small">{STATE_LABEL[g.state]}</strong>
+                    <strong className="small">{T.enums.state[g.state]}</strong>
                     <span className="small faint">n = {g.n}</span>
                     {g.mixedProtocols && (
-                      <span className="badge warning" title="Unterschiedliche Längenbezüge in dieser Gruppe">
-                        gemischte Protokolle
+                      <span className="badge warning" title={t.mixedProtocolsTitle}>
+                        {t.mixedProtocols}
                       </span>
                     )}
                   </div>
                   <div className="table-wrap">
                     <table className="table">
-                      <thead>
-                        <tr>
-                          <th>Größe</th>
-                          <th className="num">n</th>
-                          <th className="num">Mittelwert</th>
-                          <th className="num">Median</th>
-                          <th className="num">SD</th>
-                          <th className="num">P5</th>
-                          <th className="num">P95</th>
-                          <th className="num">Spannweite</th>
-                        </tr>
-                      </thead>
+                      <SummaryHead first={t.table.measure} t={t} />
                       <tbody>
                         <tr>
-                          <td>Länge</td>
+                          <td>{T.fields.length}</td>
                           <SummaryCells s={g.length} unit={unit} />
                         </tr>
                         {g.circumference && (
                           <tr>
-                            <td>Umfang (primär)</td>
+                            <td>{t.circumferencePrimary}</td>
                             <SummaryCells s={g.circumference} unit={unit} />
                           </tr>
                         )}
                         {g.heightRatio && (
                           <tr>
-                            <td>Länge / Körpergröße</td>
+                            <td>{t.lengthToHeight}</td>
                             <SummaryCells s={g.heightRatio} unit={unit} ratio />
                           </tr>
                         )}
@@ -342,87 +366,75 @@ export function StatisticsPage() {
                 </div>
               ))
             )}
-            <p className="small faint">Kleine Sammlungen sind nicht repräsentativ. Herkunftsgruppen werden nie gemischt.</p>
+            <p className="small faint">{t.smallCollections}</p>
           </div>
         </section>
 
         <section className="card" aria-labelledby="st-sim">
           <div className="card-head">
             <FlaskConical size={14} />
-            <h2 id="st-sim">Population Simulator</h2>
-            <span className="badge info">Simulation</span>
+            <h2 id="st-sim">{t.simHeading}</h2>
+            <span className="badge info">{t.simBadge}</span>
           </div>
           <div className="card-body">
             <div className="callout info">
               <Info size={16} />
               <div className="small">
-                Synthetische Population aus den klinischen Mittelwerten und Standardabweichungen (Veale et al. 2015) unter
-                Normalverteilungsannahme. Der Zufallsgenerator ist deterministisch (Seed), Ergebnisse sind reproduzierbar. Die{' '}
-                <strong>Korrelation Länge/Umfang ist eine frei gewählte Annahme</strong> (in den Quellen nicht belegt). Werte ≤ 0 werden
-                verworfen.
+                {t.simInfo.before}
+                <strong>{t.simInfo.strong}</strong>
+                {t.simInfo.after}
               </div>
             </div>
             <div className="sim-controls">
               <div className="field">
-                <span className="field-label">Zustand</span>
+                <span className="field-label">{T.fields.state}</span>
                 <Segmented
-                  label="Zustand der Simulation"
+                  label={t.simStateLabel}
                   full
                   value={simState}
                   onChange={setSimState}
                   options={[
-                    { value: 'erect', label: 'erigiert' },
-                    { value: 'flaccid', label: 'schlaff' },
-                    { value: 'stretched', label: 'gestreckt' },
+                    { value: 'erect', label: T.enums.stateShort.erect },
+                    { value: 'flaccid', label: T.enums.stateShort.flaccid },
+                    { value: 'stretched', label: T.enums.stateShort.stretched },
                   ]}
                 />
               </div>
-              <NumberField label="Größe der Population" value={size} min={100} max={20000} step={100} decimals={0} onChange={(v) => v !== undefined && setSize(Math.round(Math.min(20000, Math.max(100, v))))} />
-              <NumberField label="Seed" value={seed} min={1} max={99999999} step={1} decimals={0} slider={false} onChange={(v) => v !== undefined && setSeed(Math.round(v))} />
-              <NumberField label="Korrelation (Annahme)" value={rho} min={-0.9} max={0.9} step={0.05} decimals={2} onChange={(v) => v !== undefined && setRho(Math.max(-0.95, Math.min(0.95, v)))} />
+              <NumberField label={t.populationSize} value={size} min={100} max={20000} step={100} decimals={0} onChange={(v) => v !== undefined && setSize(Math.round(Math.min(20000, Math.max(100, v))))} />
+              <NumberField label={t.seed} value={seed} min={1} max={99999999} step={1} decimals={0} slider={false} onChange={(v) => v !== undefined && setSeed(Math.round(v))} />
+              <NumberField label={t.correlationAssumption} value={rho} min={-0.9} max={0.9} step={0.05} decimals={2} onChange={(v) => v !== undefined && setRho(Math.max(-0.95, Math.min(0.95, v)))} />
             </div>
             <div className="sim-grid">
-              <ChartFrame title="Länge" subtitle={`n = ${pop.length.toLocaleString('de-DE')} · Seed ${seed} · Achse in ${unit}`} simulated>
-                <Histogram values={L} binWidthMm={unit === 'in' ? 6.35 : 5} unit={unit} {...(sameState ? { highlightMm: curLen } : {})} label="Histogramm der simulierten Längen" />
+              <ChartFrame title={T.fields.length} subtitle={t.simSubtitle(formatCount(pop.length), String(seed), unit)} simulated>
+                <Histogram values={L} binWidthMm={unit === 'in' ? 6.35 : 5} unit={unit} {...(sameState ? { highlightMm: curLen } : {})} label={t.histogramLength} />
               </ChartFrame>
-              <ChartFrame title="Umfang" subtitle={`n = ${pop.length.toLocaleString('de-DE')} · Seed ${seed} · Achse in ${unit}`} simulated>
-                <Histogram values={C} binWidthMm={unit === 'in' ? 6.35 : 5} unit={unit} {...(sameState && curCirc !== undefined ? { highlightMm: curCirc } : {})} label="Histogramm der simulierten Umfänge" />
+              <ChartFrame title={t.circumference} subtitle={t.simSubtitle(formatCount(pop.length), String(seed), unit)} simulated>
+                <Histogram values={C} binWidthMm={unit === 'in' ? 6.35 : 5} unit={unit} {...(sameState && curCirc !== undefined ? { highlightMm: curCirc } : {})} label={t.histogramCircumference} />
               </ChartFrame>
             </div>
-            <ChartFrame title="Länge × Umfang" subtitle={`erste 1.500 Fälle · ρ = ${formatNumber(rho, 2)} (Annahme) · x: Länge, y: Umfang in ${unit}`} simulated>
-              <Scatter points={scatterPts} unit={unit} {...(sameState && curCirc !== undefined ? { highlight: [curLen, curCirc] as [number, number] } : {})} label="Streudiagramm Länge gegen Umfang der simulierten Population" />
+            <ChartFrame title={t.scatterTitle} subtitle={t.scatterSubtitle(formatCount(SCATTER_LIMIT), formatNumber(rho, 2), unit)} simulated>
+              <Scatter points={scatterPts} unit={unit} {...(sameState && curCirc !== undefined ? { highlight: [curLen, curCirc] as [number, number] } : {})} label={t.scatterLabel} />
             </ChartFrame>
             <div className="table-wrap">
               <table className="table" data-testid="sim-summary">
-                <thead>
-                  <tr>
-                    <th>Simuliert</th>
-                    <th className="num">n</th>
-                    <th className="num">Mittelwert</th>
-                    <th className="num">Median</th>
-                    <th className="num">SD</th>
-                    <th className="num">P5</th>
-                    <th className="num">P95</th>
-                    <th className="num">Spannweite</th>
-                  </tr>
-                </thead>
+                <SummaryHead first={t.table.simulated} t={t} />
                 <tbody>
                   <tr>
-                    <td>Länge</td>
+                    <td>{T.fields.length}</td>
                     <SummaryCells s={sL} unit={unit} />
                   </tr>
                   <tr>
-                    <td>Umfang</td>
+                    <td>{t.circumference}</td>
                     <SummaryCells s={sC} unit={unit} />
                   </tr>
                 </tbody>
               </table>
             </div>
             <dl className="kv">
-              <dt>Empirische Korrelation der Simulation</dt>
+              <dt>{t.empiricalCorrelation}</dt>
               <dd>r = {formatNumber(r, 3)}</dd>
-              <dt>Simulierte Fälle mit kleinerer Länge und kleinerem Umfang als das aktuelle Modell</dt>
-              <dd>{joint === null ? <span className="faint">nur bei gleichem Zustand und angegebenem Umfang</span> : formatFraction(joint)}</dd>
+              <dt>{t.jointBelow}</dt>
+              <dd>{joint === null ? <span className="faint">{t.jointUnavailable}</span> : formatFraction(joint, locale)}</dd>
             </dl>
           </div>
         </section>

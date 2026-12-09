@@ -11,6 +11,7 @@
  *   auf 5 mm gerundet.
  * Das sind keine medizinischen Normbereiche und keine Bewertungen.
  */
+import type { LocalizedText } from '../i18n/locale';
 import type { PenileState } from './schema';
 
 export interface Range {
@@ -21,24 +22,24 @@ export interface Range {
 export interface FieldRange {
   hard: Range;
   soft: Range;
-  rationale: string;
+  rationale: LocalizedText;
 }
 
 export const LENGTH_RANGES: Record<PenileState, FieldRange> = {
   erect: {
     hard: { min: 10, max: 400 },
     soft: { min: 40, max: 260 },
-    rationale: 'Spannweite Selbstmessung Herbenick et al. 2014 (4–26 cm)',
+    rationale: { de: 'Spannweite Selbstmessung Herbenick et al. 2014 (4–26 cm)', en: 'self-measured range, Herbenick et al. 2014 (4–26 cm)', fr: 'étendue en automesure, Herbenick et al. 2014 (4–26 cm)' },
   },
   flaccid: {
     hard: { min: 10, max: 400 },
     soft: { min: 30, max: 155 },
-    rationale: 'Mittelwert ± 4 SD, Veale et al. 2015 (9,16 ± 1,57 cm)',
+    rationale: { de: 'Mittelwert ± 4 SD, Veale et al. 2015 (9,16 ± 1,57 cm)', en: 'mean ± 4 SD, Veale et al. 2015 (9.16 ± 1.57 cm)', fr: 'moyenne ± 4 ET, Veale et al. 2015 (9,16 ± 1,57 cm)' },
   },
   stretched: {
     hard: { min: 10, max: 400 },
     soft: { min: 55, max: 210 },
-    rationale: 'Mittelwert ± 4 SD, Veale et al. 2015 (13,24 ± 1,89 cm)',
+    rationale: { de: 'Mittelwert ± 4 SD, Veale et al. 2015 (13,24 ± 1,89 cm)', en: 'mean ± 4 SD, Veale et al. 2015 (13.24 ± 1.89 cm)', fr: 'moyenne ± 4 ET, Veale et al. 2015 (13,24 ± 1,89 cm)' },
   },
 };
 
@@ -46,17 +47,17 @@ export const CIRCUMFERENCE_RANGES: Record<PenileState, FieldRange> = {
   erect: {
     hard: { min: 15, max: 400 },
     soft: { min: 30, max: 190 },
-    rationale: 'Spannweite Selbstmessung Herbenick et al. 2014 (3–19 cm)',
+    rationale: { de: 'Spannweite Selbstmessung Herbenick et al. 2014 (3–19 cm)', en: 'self-measured range, Herbenick et al. 2014 (3–19 cm)', fr: 'étendue en automesure, Herbenick et al. 2014 (3–19 cm)' },
   },
   flaccid: {
     hard: { min: 15, max: 400 },
     soft: { min: 55, max: 130 },
-    rationale: 'Mittelwert ± 4 SD, Veale et al. 2015 (9,31 ± 0,90 cm)',
+    rationale: { de: 'Mittelwert ± 4 SD, Veale et al. 2015 (9,31 ± 0,90 cm)', en: 'mean ± 4 SD, Veale et al. 2015 (9.31 ± 0.90 cm)', fr: 'moyenne ± 4 ET, Veale et al. 2015 (9,31 ± 0,90 cm)' },
   },
   stretched: {
     hard: { min: 15, max: 400 },
     soft: { min: 55, max: 130 },
-    rationale: 'wie schlaff (Umfang wird gestreckt nicht gesondert berichtet)',
+    rationale: { de: 'wie schlaff (Umfang wird gestreckt nicht gesondert berichtet)', en: 'as flaccid (girth is not reported separately when stretched)', fr: 'comme au repos (la circonférence n’est pas rapportée séparément en étirement)' },
   },
 };
 

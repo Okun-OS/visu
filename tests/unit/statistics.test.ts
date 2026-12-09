@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultContent } from '@/domain/measurement/defaults';
-import { DATASETS, datasetById, SOURCES } from '@/domain/statistics/datasets';
+import { DATASETS, datasetById, datasetLabel, SOURCES } from '@/domain/statistics/datasets';
 import { empiricalCdf, mean, median, normalCdf, normalQuantile, pearson, quantile, sampleSd, summarize } from '@/domain/statistics/descriptive';
 import { bivariateNormal, mulberry32, seedFromString } from '@/domain/statistics/random';
 import { collectionStatistics, datasetCompatibility, formatFraction, nomogram, placement } from '@/domain/statistics/reference';
@@ -67,10 +67,19 @@ describe('Referenzdaten', () => {
     for (const d of DATASETS) {
       expect(SOURCES[d.source]).toBeDefined();
       expect(d.sampleSize).toBeGreaterThan(0);
-      expect(d.population.length).toBeGreaterThan(20);
+      for (const l of ['de', 'en', 'fr'] as const) {
+        expect(d.population[l].length).toBeGreaterThan(20);
+        expect(d.protocol.description[l].length).toBeGreaterThan(10);
+        expect(d.title[l].length).toBeGreaterThan(5);
+        for (const lim of d.limitations) expect(lim[l].length).toBeGreaterThan(10);
+      }
       expect(d.limitations.length).toBeGreaterThan(0);
       expect(d.distribution.sdMm).toBeGreaterThan(0);
+      // Rückwärtskompatibel: `label` ist die deutsche Bezeichnung
+      expect(d.label).toBe(d.title.de);
+      expect(datasetLabel(d)).toBe(d.label);
     }
+    expect(datasetLabel(datasetById('veale2015-erect-length')!, 'en')).toBe('Erect length (clinical)');
   });
 
   it('Werte entsprechen den zitierten Publikationen (Veale 2015, Herbenick 2014)', () => {
@@ -97,6 +106,20 @@ describe('Referenzdaten', () => {
     expect(datasetCompatibility(datasetById('herbenick2014-erect-length')!, { ...proto, measuredBy: 'self' }, 0).compatibility).toBe('uncertain');
   });
 
+  it('Begründungen: Deutsch als Standard, Englisch/Französisch über locale', () => {
+    const d = datasetById('veale2015-erect-length')!;
+    const proto = { ...defaultContent().measurementProtocol, measuredBy: 'self' as const, state: 'flaccid' as const };
+    const de = datasetCompatibility(d, proto, 0);
+    expect(de.reasons[0]).toBe('Anderer Zustand (erigiert/schlaff/gestreckt).');
+    expect(de.reasons[1]).toBe('Referenz: Messung durch Fachpersonal; dein Wert: Selbstmessung.');
+    const en = datasetCompatibility(d, proto, 0, 'en');
+    expect(en.compatibility).toBe(de.compatibility);
+    expect(en.reasons).toHaveLength(de.reasons.length);
+    expect(en.reasons[0]).toBe('Different state (erect/flaccid/stretched).');
+    expect(en.reasons[1]).toBe('Reference: measured by health professionals; your value: self-measured.');
+    expect(datasetCompatibility(d, proto, 0, 'fr').reasons[0]).toBe('État différent (en érection/au repos/étiré).');
+  });
+
   it('Einordnung: Mittelwert entspricht 50 %, Ränder ohne Scheingenauigkeit', () => {
     const d = datasetById('veale2015-erect-length')!;
     expect(placement(131.2, d).fractionBelow).toBeCloseTo(0.5, 6);
@@ -105,6 +128,11 @@ describe('Referenzdaten', () => {
     expect(formatFraction(0.00001)).toBe('< 0,1 %');
     expect(formatFraction(0.99999)).toBe('> 99,9 %');
     expect(formatFraction(0.5)).toBe('50,0 %');
+    expect(formatFraction(0.00001, 'en')).toBe('< 0.1%');
+    expect(formatFraction(0.99999, 'en')).toBe('> 99.9%');
+    expect(formatFraction(0.5, 'en')).toBe('50.0%');
+    expect(formatFraction(0.00001, 'fr')).toBe('< 0,1 %');
+    expect(formatFraction(0.5, 'fr')).toBe('50,0 %');
     const nomo = nomogram(d);
     expect(nomo.find((x) => x.p === 0.5)?.valueMm).toBeCloseTo(131.2, 6);
   });

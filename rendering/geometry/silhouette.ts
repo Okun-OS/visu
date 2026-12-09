@@ -55,8 +55,35 @@ export interface SilhouetteItem {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+/** Beschriftungen des SVG (Standard Deutsch; die Oberfläche übergibt die gewählte Sprache). */
+export interface SilhouetteLabels {
+  chord: string;
+  girthMid: string;
+  control: string;
+  footer: (date: string) => string;
+  /** BCP-47-Tag für das Datum. */
+  dateLocale: string;
+}
+
+const DEFAULT_LABELS: SilhouetteLabels = {
+  chord: 'Länge gerade',
+  girthMid: 'Umfang Mitte',
+  control:
+    'Kontrollmaß 100 mm – nach dem Druck nachmessen. Abweichung = Druck nicht maßstabsgetreu (auf „100 %“ / „Tatsächliche Größe“ stellen).',
+  footer: (date) => `Synthetisches Modell, Seitenansicht. Erstellt ${date} mit Visu (lokal).`,
+  dateLocale: 'de-DE',
+};
+
 /** Erzeugt ein eigenständiges SVG (Einheit mm) mit Konturen, Maßangaben und 100-mm-Kontrollmaßstab. */
-export function silhouetteSvg(items: SilhouetteItem[], unit: LengthUnit, now = new Date()): { svg: string; widthMm: number; heightMm: number } {
+export function silhouetteSvg(
+  items: SilhouetteItem[],
+  unit: LengthUnit,
+  labelsOrNow: Partial<SilhouetteLabels> | Date = {},
+  nowArg?: Date,
+): { svg: string; widthMm: number; heightMm: number } {
+  const now = labelsOrNow instanceof Date ? labelsOrNow : (nowArg ?? new Date());
+  const lb: SilhouetteLabels = { ...DEFAULT_LABELS, ...(labelsOrNow instanceof Date ? {} : labelsOrNow) };
+  const fmtL = (mm: number) => formatLength(mm, unit, { locale: lb.dateLocale });
   const margin = 12;
   const gap = 18;
   const outlines = items.map((it) => {
@@ -79,7 +106,7 @@ export function silhouetteSvg(items: SilhouetteItem[], unit: LengthUnit, now = n
       `<text x="${margin}" y="${top - 3}" font-size="3.6" font-weight="600">${esc(o.it.alias)}</text>`,
       `<path d="${path}" fill="#e9eef3" stroke="#111" stroke-width="0.35"/>`,
       `<line x1="${margin}" y1="${top - 1}" x2="${margin}" y2="${oy - o.minY + 2}" stroke="#c00" stroke-width="0.3" stroke-dasharray="1.2 0.8"/>`,
-      `<text x="${margin + 2}" y="${oy - o.minY + 6}" font-size="2.8" fill="#333">Länge gerade: ${esc(formatLength(chord, unit))} · Umfang Mitte: ${esc(formatLength(mid.circumferenceMm, unit))}</text>`,
+      `<text x="${margin + 2}" y="${oy - o.minY + 6}" font-size="2.8" fill="#333">${esc(lb.chord)}: ${esc(fmtL(chord))} · ${esc(lb.girthMid)}: ${esc(fmtL(mid.circumferenceMm))}</text>`,
     );
     y = oy - o.minY + gap;
   }
@@ -93,8 +120,8 @@ export function silhouetteSvg(items: SilhouetteItem[], unit: LengthUnit, now = n
   parts.push(
     `<rect x="${margin}" y="${sy}" width="100" height="1" fill="#111"/>`,
     ...ticks,
-    `<text x="${margin}" y="${sy + 9}" font-size="3" fill="#111">Kontrollmaß 100 mm – nach dem Druck nachmessen. Abweichung = Druck nicht maßstabsgetreu (auf „100 %“ / „Tatsächliche Größe“ stellen).</text>`,
-    `<text x="${margin}" y="${sy + 13.5}" font-size="2.6" fill="#555">Synthetisches Modell, Seitenansicht. Erstellt ${esc(now.toLocaleDateString('de-DE'))} mit Visu (lokal).</text>`,
+    `<text x="${margin}" y="${sy + 9}" font-size="3" fill="#111">${esc(lb.control)}</text>`,
+    `<text x="${margin}" y="${sy + 13.5}" font-size="2.6" fill="#555">${esc(lb.footer(now.toLocaleDateString(lb.dateLocale)))}</text>`,
   );
   const heightMm = Math.ceil(sy + 18);
   const svg = `<?xml version="1.0" encoding="UTF-8"?>

@@ -2,7 +2,27 @@
  * Verschlüsselter Export (ADR-0006): AES-256-GCM, Schlüssel per PBKDF2-SHA-256.
  * Ausschließlich Web Crypto API – keine eigene Kryptografie.
  */
+import type { Locale } from '@/domain/i18n/locale';
+
 export const PBKDF2_ITERATIONS = 600_000;
+
+/** Meldungen in allen Oberflächensprachen (Deutsch = Quellsprache). */
+const de = {
+  passwordTooShort: 'Mindestens 10 Zeichen.',
+  unknownFormat: 'Unbekanntes Format.',
+  decryptFailed: 'Entschlüsselung fehlgeschlagen – falsches Passwort oder beschädigte Datei.',
+};
+const en: typeof de = {
+  passwordTooShort: 'At least 10 characters.',
+  unknownFormat: 'Unknown format.',
+  decryptFailed: 'Decryption failed – wrong password or damaged file.',
+};
+const fr: typeof de = {
+  passwordTooShort: 'Au moins 10 caractères.',
+  unknownFormat: 'Format inconnu.',
+  decryptFailed: 'Échec du déchiffrement – mot de passe incorrect ou fichier endommagé.',
+};
+const MSG: Record<Locale, typeof de> = { de, en, fr };
 
 export interface EncryptedEnvelope {
   format: 'visu-encrypted';
@@ -34,9 +54,9 @@ async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>, iterat
   ]);
 }
 
-export function passwordProblems(password: string): string[] {
+export function passwordProblems(password: string, locale: Locale = 'de'): string[] {
   const p: string[] = [];
-  if (password.length < 10) p.push('Mindestens 10 Zeichen.');
+  if (password.length < 10) p.push(MSG[locale].passwordTooShort);
   return p;
 }
 
@@ -56,14 +76,14 @@ export async function encryptText(plaintext: string, password: string, iteration
 
 export class DecryptionError extends Error {}
 
-export async function decryptText(env: EncryptedEnvelope, password: string): Promise<string> {
-  if (env.format !== 'visu-encrypted' || env.formatVersion !== 1) throw new DecryptionError('Unbekanntes Format.');
+export async function decryptText(env: EncryptedEnvelope, password: string, locale: Locale = 'de'): Promise<string> {
+  if (env.format !== 'visu-encrypted' || env.formatVersion !== 1) throw new DecryptionError(MSG[locale].unknownFormat);
   const key = await deriveKey(password, unb64(env.kdf.salt), env.kdf.iterations);
   try {
     const plain = await globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.cipher.iv) }, key, unb64(env.data));
     return new TextDecoder().decode(plain);
   } catch {
-    throw new DecryptionError('Entschlüsselung fehlgeschlagen – falsches Passwort oder beschädigte Datei.');
+    throw new DecryptionError(MSG[locale].decryptFailed);
   }
 }
 
