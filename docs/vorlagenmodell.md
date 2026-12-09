@@ -30,12 +30,14 @@ Alle Punkte müssen mit „ja“ beantwortet sein. Bei Zweifeln den Anbieter um 
 
 ### Marktplätze im Vergleich (Stand 2026-12-09, keine Rechtsberatung)
 
-| Marktplatz | Web-App erlaubt? | Bearbeitung | Hinweise |
-|---|---|---|---|
-| RenderHub | ja, mit **Extended Use License** („computer/web/mobile games … software“). Eine Pflicht zu einem nicht extrahierbaren Format wurde im Lizenztext nicht gefunden. | ja | Weitergabe nur als Teil eines größeren Werks. „Personal Use Only“ gilt nur für nicht-kommerzielle Nutzung. Quelle: renderhub.com/info/3d-content-licensing |
-| TurboSquid | WebGL nur als Export aus Unity, Unreal, Lumberyard oder Stingray. Andere WebGL-Anwendungen brauchen eine Freigabe über use@turbosquid.com. | ja | Verbietet „pornographic, obscene“ Zwecke. Ohne schriftliche Freigabe nicht geeignet. |
-| CGTrader | als „Incorporated Product“, das ohne Reverse Engineering nicht extrahierbar ist | ja | Viele Angebote sind **3D-Scans realer Personen**; diese sind ausgeschlossen. |
-| Sketchfab-Store / Fab | in Apps und Spielen, solange das Modell nicht einzeln herunterladbar ist | ja | Store-Lizenzen gehen in Fab über; die aktuellen Bedingungen dort prüfen. |
+| Weg | Stand | Hinweise |
+|---|---|---|
+| RenderHub | **keine Erwachseneninhalte mehr** | Seit Juli 2026 von der Plattform genommen (Ankündigung im RenderHub-Forum, Thread 14774). Frühere Angebote sind nicht mehr erreichbar (404). |
+| CGTrader | ungeeignet | Die Content Policy unterstützt keine Erwachseneninhalte („We also do not support adult or violent content“), die AGB verbieten „pornographic, obscene“ Uploads. Viele noch auffindbare Angebote sind zudem **3D-Scans realer Personen**; diese sind ausgeschlossen. |
+| TurboSquid | nur mit schriftlicher Freigabe | WebGL nur als Export aus Unity, Unreal, Lumberyard oder Stingray, andere Web-Anwendungen nur nach Freigabe über use@turbosquid.com. Die Lizenz verbietet „pornographic, obscene“ Zwecke. |
+| Daz 3D | je Produkt prüfen | Für Apps ist eine **Interactive License** nötig. Ob sie angeboten wird, entscheidet der Urheber je Produkt. Die Inhalte dürfen Endnutzern nicht im Originalformat zugänglich sein, und der Lizenznehmer muss sie bestmöglich schützen (z. B. Verschlüsselung). Die Maskierung in Visu ist kein solcher Schutz und müsste dafür verstärkt werden. Ein offizielles Genital-Produkt für Genesis 9 konnte nicht bestätigt werden. |
+| Sketchfab-Store / Fab | ungeklärt | Die Store-Lizenzen gehen in Fab über. Ob Fab Erwachseneninhalte zulässt und ob die Standardlizenz Web-Apps abdeckt, war nicht prüfbar. |
+| **Auftragsarbeit** | empfehlenswert, falls A gewünscht | Eine 3D-Künstlerin oder ein 3D-Künstler modelliert ein Modell nach Vorgabe. Der Vertrag regelt die Rechte ausdrücklich: Bearbeitung, Auslieferung in einer Web-App an Endnutzer, Erwachsenen-Kontext, keine Vorlage nach einer realen Person. |
 
 ## 3. Einbinden
 
