@@ -18,7 +18,11 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test --trace off",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build && npm run e2e"
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build && npm run e2e",
+    "server:dev": "tsx server/src/main.ts",
+    "server:start": "tsx server/src/main.ts",
+    "server:seed": "tsx server/src/seed.ts",
+    "test:server": "vitest run tests/server"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.5",

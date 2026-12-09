@@ -8,12 +8,12 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./', import.meta.url)) },
   },
   test: {
-    include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx', 'tests/integration/**/*.test.ts', 'tests/integration/**/*.test.tsx'],
+    include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx', 'tests/integration/**/*.test.ts', 'tests/integration/**/*.test.tsx', 'tests/server/**/*.test.ts'],
     environment: 'node',
     setupFiles: ['tests/setup.ts'],
     coverage: {
       provider: 'v8',
-      include: ['domain/**', 'storage/**', 'rendering/geometry/**', 'rendering/human/**', 'rendering/template/**'],
+      include: ['domain/**', 'storage/**', 'server/src/**', 'rendering/geometry/**', 'rendering/human/**', 'rendering/template/**'],
       reporter: ['text', 'html'],
     },
   },

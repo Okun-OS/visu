@@ -161,6 +161,8 @@ export const CardSchema = z.object({
   updatedAt: iso(),
   /** Immer unverifiziert (Selbstauskunft) bzw. synthetisch. */
   verification: z.enum(['unverified', 'synthetic']),
+  /** Ergänzung: von der Moderation ausgeblendet (nur für Eigentümer und Moderation sichtbar). */
+  hidden: z.boolean().optional(),
 });
 export type Card = z.infer<typeof CardSchema>;
 
@@ -207,6 +209,8 @@ export const PostSchema = z.object({
   createdAt: iso(),
   editedAt: iso().nullable(),
   hidden: z.boolean(),
+  /** Ergänzung: vom Verfasser gelöscht (Text „[gelöscht]“). */
+  deleted: z.boolean().optional(),
 });
 export const ThreadSchema = z.object({
   id: id(),
@@ -281,7 +285,13 @@ export const ReportSchema = z.object({
   resolvedAt: iso().nullable(),
   note: z.string().nullable(),
 });
-export const ResolveReportSchema = z.object({ status: z.enum(['actioned', 'dismissed']), action: z.enum(['none', 'hide', 'suspendUser', 'deleteContent']).default('none'), note: z.string().max(500).default('') });
+export const ResolveReportSchema = z.object({
+  status: z.enum(['actioned', 'dismissed']),
+  action: z.enum(['none', 'hide', 'suspendUser', 'deleteContent']).default('none'),
+  note: z.string().max(500).default(''),
+  /** Ergänzung: Dauer der Sperre bei `suspendUser` (Tage). */
+  suspendDays: z.number().int().min(1).max(3650).default(7),
+});
 export const ModerateContentSchema = z.object({ hidden: z.boolean().optional(), locked: z.boolean().optional(), pinned: z.boolean().optional() });
 export const ModerateUserSchema = z.object({
   suspendedUntil: iso().nullable().optional(),
@@ -385,6 +395,10 @@ export const ENDPOINTS = {
   enter: 'POST /competitions/:id/entries',
   withdraw: 'DELETE /competitions/:id/entries/me',
   closeCompetition: 'POST /competitions/:id/close',
+  // --- Ergänzungen (Server-Implementierung) ---
+  notifications: 'GET /notifications',
+  readNotifications: 'POST /notifications/read',
+  competitionInvite: 'POST /competitions/:id/invites',
 } as const;
 
 /** Grenzen je Konto (Premium erhöht sie). Keine Zahlungsabwicklung im Code – Premium wird von Admins vergeben. */
@@ -392,3 +406,184 @@ export const LIMITS = {
   free: { cards: 3, ownedGroups: 1, groupMembers: 50 },
   premium: { cards: 20, ownedGroups: 10, groupMembers: 500 },
 } as const;
+
+// ------------------------------------------------------------------- Ergänzungen (Server-Implementierung, additiv) --
+// Antwort- und Abfrageschemas, die der ursprüngliche Vertrag offen ließ. Bestehende Schemas bleiben unverändert gültig.
+
+/** Seitengröße aller seitenweise gelieferten Listen. */
+export const PAGE_SIZE = 20;
+export const OkSchema = z.object({ ok: z.literal(true) });
+export const PageQuerySchema = z.object({ page: z.coerce.number().int().min(1).max(1000).default(1) });
+/** Seitenweise Liste: `total` = Anzahl aller Treffer für die anfragende Person. */
+export function pageOf<T extends z.ZodType>(item: T) {
+  return z.object({ items: z.array(item), page: z.number().int(), pageSize: z.number().int(), total: z.number().int() });
+}
+
+export const HealthSchema = z.object({ ok: z.literal(true), ageVerification: z.enum(['self', 'external']), version: z.string() });
+
+/** Öffentliches Profil (`GET /users/:pseudonym`); Karten über `GET /cards?owner=…`. */
+export const PublicProfileSchema = z.object({ user: UserSummarySchema, bio: z.string(), createdAt: iso(), cardCount: z.number().int() });
+export const BlockSchema = z.object({ user: UserSummarySchema, createdAt: iso() });
+export const BlockListSchema = z.object({ items: z.array(BlockSchema) });
+
+/** `PATCH /cards/:id`: Teiländerung; jede Änderung erfordert erneut die ausdrückliche Bestätigung. */
+export const CardUpdateSchema = z.object({
+  title: z.string().trim().min(1).max(60).optional(),
+  content: CardContentSchema.optional(),
+  visibility: VisibilitySchema.optional(),
+  ranked: z.boolean().optional(),
+  publishConsent: z.literal(true),
+});
+
+export const ForumCategoryListSchema = z.object({ items: z.array(ForumCategorySchema) });
+export const ThreadDetailSchema = z.object({
+  thread: ThreadSchema,
+  posts: z.array(PostSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+});
+
+export const GroupListQuerySchema = z.object({
+  /** Nur Gruppen, in denen die anfragende Person Mitglied ist. */
+  mine: z.stringbool().optional(),
+  q: z.string().trim().max(60).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export const GroupMemberSchema = z.object({ user: UserSummarySchema, role: z.enum(['owner', 'member']), joinedAt: iso() });
+/** `members` nur für Mitglieder (sonst `null`). */
+export const GroupDetailSchema = GroupSchema.extend({ members: z.array(GroupMemberSchema).nullable() });
+/** Einladungscodes privater Gruppen: standardmäßig einmalig und 7 Tage gültig. */
+export const GroupInviteInputSchema = z.object({
+  maxUses: z.number().int().min(1).max(100).default(1),
+  expiresInHours: z.number().int().min(1).max(720).default(168),
+});
+export const GroupInviteSchema = z.object({ groupId: id(), code: z.string(), maxUses: z.number().int(), uses: z.number().int(), expiresAt: iso(), createdAt: iso() });
+
+/** Blättern in Chat und Nachrichten: `before`/`after` = ID einer Nachricht; ohne Angabe die neuesten. Aufsteigend sortiert. */
+export const CursorQuerySchema = z
+  .object({
+    before: id().optional(),
+    after: id().optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .refine((q) => !(q.before && q.after), 'Entweder before oder after');
+export const ChatPageSchema = z.object({ items: z.array(ChatMessageSchema), hasMore: z.boolean() });
+export const MessagePageSchema = z.object({ items: z.array(DirectMessageSchema), hasMore: z.boolean() });
+export const ConversationListSchema = z.object({ items: z.array(ConversationSchema) });
+
+export const NotificationSchema = z.object({
+  id: id(),
+  kind: z.enum(['reply', 'report', 'moderation', 'group']),
+  /** Bezug, z. B. `thread:<id>`, `report:<id>`, `group:<id>`. Enthält nie Messwerte. */
+  ref: z.string(),
+  createdAt: iso(),
+  readAt: iso().nullable(),
+});
+/** `POST /notifications/read`: ohne `ids` alle als gelesen markieren. */
+export const ReadNotificationsSchema = z.object({ ids: z.array(id()).max(100).optional() });
+
+export const ReportListQuerySchema = z.object({
+  status: z.enum(['open', 'actioned', 'dismissed']).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export const ModUserResultSchema = z.object({ user: UserSummarySchema, suspendedUntil: iso().nullable(), premiumUntil: iso().nullable() });
+
+export const OnlineEntrySchema = z.object({
+  id: id(),
+  competitionId: id(),
+  user: UserSummarySchema,
+  value: z.number(),
+  protocol: ProfileSchema.shape.measurementProtocol.omit({ notes: true }),
+  submittedAt: iso(),
+  withdrawnAt: iso().nullable(),
+  /** Selbstauskunft – immer unverifiziert. */
+  verification: z.literal('unverified'),
+});
+export const OnlineCompetitionSchema = z.object({
+  id: id(),
+  title: z.string(),
+  description: z.string(),
+  metric: CompetitionMetricSchema,
+  direction: z.enum(['desc', 'asc']),
+  format: CompetitionFormatSchema,
+  tiePolicy: TiePolicySchema,
+  protocol: ProfileSchema.shape.measurementProtocol.omit({ notes: true }),
+  visibility: z.enum(['public', 'group', 'invite']),
+  groupId: id().nullable(),
+  participantLimit: z.number().int(),
+  startAt: iso(),
+  endAt: iso(),
+  organizer: UserSummarySchema,
+  phase: z.enum(['scheduled', 'open', 'closed']),
+  closedAt: iso().nullable(),
+  entryCount: z.number().int(),
+  /** Eigener aktiver Eintrag der anfragenden Person. */
+  myEntry: OnlineEntrySchema.nullable(),
+  /** Nur für die veranstaltende Person (Sichtbarkeit `invite`), sonst `null`. */
+  inviteCodes: z.array(z.object({ code: z.string(), createdAt: iso(), revokedAt: iso().nullable() })).nullable(),
+  hidden: z.boolean(),
+  createdAt: iso(),
+});
+export const OnlineRankingRowSchema = z.object({ rank: z.number().int(), tied: z.boolean(), entry: OnlineEntrySchema });
+export const OnlineBracketSchema = z.object({
+  size: z.number().int(),
+  seeds: z.array(z.object({ entryId: id(), seed: z.number().int() })),
+  rounds: z.array(
+    z.array(
+      z.object({
+        round: z.number().int(),
+        index: z.number().int(),
+        a: id().nullable(),
+        b: id().nullable(),
+        winner: id().nullable(),
+        bye: z.boolean(),
+        tie: z.boolean(),
+      }),
+    ),
+  ),
+  winner: id().nullable(),
+});
+export const OnlineCompetitionDetailSchema = OnlineCompetitionSchema.extend({
+  ranking: z.array(OnlineRankingRowSchema),
+  /** Nur bei Format `knockout`. */
+  bracket: OnlineBracketSchema.nullable(),
+});
+export const CompetitionListQuerySchema = z.object({
+  /** Nur selbst veranstaltete oder eigene Teilnahmen. */
+  mine: z.stringbool().optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+/** `GET /competitions/:id?inviteCode=…`: Einsicht in Einladungs-Wettbewerbe vor der Teilnahme. */
+export const CompetitionQuerySchema = z.object({ inviteCode: z.string().max(64).optional() });
+export const CompetitionInviteSchema = z.object({ code: z.string(), createdAt: iso() });
+
+/** Datenexport (`GET /me/export`, Art. 15/20 DSGVO). */
+export const AccountExportSchema = z.object({
+  format: z.literal('visu-account-export'),
+  formatVersion: z.literal(1),
+  exportedAt: iso(),
+  account: z.object({
+    user: UserSummarySchema,
+    bio: z.string(),
+    profileVisibility: VisibilitySchema,
+    createdAt: iso(),
+    consentsAt: iso(),
+    ageVerification: z.enum(['self', 'external']),
+    premiumUntil: iso().nullable(),
+    suspendedUntil: iso().nullable(),
+    keys: MeSchema.shape.keys,
+    authSalt: b64(64),
+  }),
+  cards: z.array(CardSchema),
+  threads: z.array(ThreadSchema),
+  posts: z.array(PostSchema),
+  groups: z.array(GroupSchema),
+  chatMessages: z.array(ChatMessageSchema),
+  directMessages: z.array(DirectMessageSchema),
+  competitions: z.array(OnlineCompetitionSchema),
+  entries: z.array(OnlineEntrySchema),
+  reports: z.array(ReportSchema),
+  blocks: z.array(BlockSchema),
+  notifications: z.array(NotificationSchema),
+});
