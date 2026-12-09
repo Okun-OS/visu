@@ -54,6 +54,12 @@ Legende: ✅ erledigt und getestet · 🟡 teilweise · ⏳ offen · ⛔ bewusst
 - ✅ Parameterpanel nach Anatomie gegliedert; Breite als Umfang oder Durchmesser
 - ✅ Regler für Kranz-Ausprägung, Unterseitenwulst (beide maßerhaltend), Eichelfarbe, Venenzeichnung
 
+## Vorlagenmodell, Variante A (0.4.0) 🟡
+- ✅ Recherche: kein frei lizenziertes fotorealistisches Modell verfügbar; realistische Modelle sind Kaufmodelle
+- ✅ Pipeline: Import (OBJ/GLB), Lizenzprüfung, maskiertes Format, maßtreue Verformung, texturiertes Material, Schalter im Studio
+- ✅ Tests: Verformung (Umfänge ≤ 0,6 %, Eichelumfang ≤ 2 %, Spitze ≤ 1,5 mm), Import, Lizenz, E2E
+- ⏳ Modell auswählen, kaufen und Lizenz prüfen (Entscheidung Nutzer, siehe `docs/vorlagenmodell.md`), danach einbinden
+
 ## Phasen 6/7 ⛔
 - ⛔ Online-Wettbewerbe, Konten, Community, Premium – erst nach Freigabe und Prüfung (siehe `server/README.md`)
 
@@ -84,7 +90,7 @@ Bundle: statischer Export 5,0 MB (inkl. Körpermodell 1,8 MB). Der größte JS-C
 
 | Thema | Status / nächster Schritt |
 |---|---|
-| Realismus | Prozedurale Geometrie/Materialien, MakeHuman-Körper (CC0). Für Fotorealismus wie texturbasierte Profi-Modelle: lizenziertes, hochaufgelöstes Basismodell mit maßtreuer Verformung oder prozedural erzeugte Texturkarten (Entscheidung offen). Schamhaar nicht modelliert. |
+| Realismus | Pipeline für lizenzierte Vorlage fertig (ADR-0013). Es fehlt ein gekauftes, lizenzgeprüftes Modell. Alternativ prozedurale Texturkarten. Schamhaar nicht modelliert. |
 | Anatomische Plausibilität | Modellannahmen dokumentiert; fachliche Prüfung vor Veröffentlichung empfohlen |
 | Herbenick 2014 | Standardabweichungen und Messprotokoll am Volltext verifizieren |
 | Browser-Zoom in Safari | Safari ändert das Pixelverhältnis beim Zoom nicht, daher ist die Invalidierung dort nicht zuverlässig erkennbar. Ein Hinweis in den Settings ist vorhanden. |

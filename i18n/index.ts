@@ -8,6 +8,7 @@
  */
 import type { Locale } from '@/domain/i18n/locale';
 import { useSettings } from '@/state/settings';
+import { useHydrated } from '@/components/shell/useHydrated';
 import { de, type Messages as CoreMessages } from './de';
 import { en } from './en';
 import { fr } from './fr';
@@ -48,10 +49,15 @@ function build(l: Locale): Messages {
 
 export const MESSAGES: Record<Locale, Messages> = { de: build('de'), en: build('en'), fr: build('fr') };
 
-export function useT(): Messages {
-  return MESSAGES[useSettings((s) => s.language)];
+/**
+ * Gewählte Sprache, hydrationssicher: Der statische Export ist deutsch vorgerendert; bis zur Hydration
+ * wird deshalb Deutsch geliefert, danach die gespeicherte Sprache (sonst Abweichung Server ↔ Client).
+ */
+export function useLocale(): Locale {
+  const language = useSettings((s) => s.language);
+  return useHydrated() ? language : 'de';
 }
 
-export function useLocale(): Locale {
-  return useSettings((s) => s.language);
+export function useT(): Messages {
+  return MESSAGES[useLocale()];
 }

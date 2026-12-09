@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 – 2026-12-09 (Vorlagenmodell, Variante A)
+
+### Hinzugefügt
+- Optionales, lizenziertes Vorlagenmodell (fotorealistisch, texturiert), maßtreu auf die Eingaben verformt:
+  Länge, Umfänge, Eichelumfang/-länge, Krümmung und Seitenverhältnis aus dem Modell; Feinform und Hautbild aus der Vorlage
+  (ADR-0013, Anleitung `docs/vorlagenmodell.md`)
+- Build-Skript mit Lizenzprüfung (Bearbeitung, Auslieferung in Apps, Erwachsenen-Inhalte, kein Scan realer Personen);
+  OBJ- und GLB-Import, eigenes maskiertes Format; Vorlagen werden nie eingecheckt (`.gitignore`)
+- Studio: Schalter „Fotorealistische Vorlage verwenden“ mit Quellenangabe (nur sichtbar, wenn eine Vorlage gebaut wurde)
+- Tests: Parametrisierung und Verformung mit synthetischer Vorlage (fremde Einheit, Lage, Eigenkrümmung), Import/Format,
+  Lizenzprüfung, E2E für den Vorlagenmodus
+
+### Behoben
+- Abweichung zwischen vorgerendertem und hydriertem Text (React-Fehler 418): Die Sprache ist bis zur Hydration Deutsch,
+  die Browsersprache wird nur im Browser erkannt
+
 ## 0.3.0 – 2026-12-09 (Sprachen und Einstellungen)
 
 ### Hinzugefügt

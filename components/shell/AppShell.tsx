@@ -6,7 +6,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Toaster } from '@/components/ui/toast';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { setDefaultNumberLocale } from '@/domain/units';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 import { useSettings } from '@/state/settings';
 import { AgeGate } from './AgeGate';
 import { isActive, NAV } from './nav';
@@ -29,7 +29,7 @@ function useThemeSync() {
 
 /** Sprache: <html lang> und Zahlenformat (13,1 vs. 13.1) synchron halten. */
 function useLanguageSync() {
-  const language = useSettings((s) => s.language);
+  const language = useLocale();
   // Zahlenformat sofort setzen (vor dem Rendern der Kinder), damit keine gemischten Formate entstehen
   setDefaultNumberLocale(LOCALE_TAG[language]);
   useEffect(() => {

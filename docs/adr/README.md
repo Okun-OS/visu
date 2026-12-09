@@ -16,3 +16,4 @@ Format: Kontext → Entscheidung → Konsequenzen. Status: *akzeptiert*, *ersetz
 | [0010](0010-realistischer-koerper-makehuman.md) | Realistischer Körper auf Basis von MakeHuman (CC0) | akzeptiert |
 | [0011](0011-anatomische-darstellung-und-hautshader.md) | Anatomische Detaillierung und prozeduraler Hautshader | akzeptiert |
 | [0012](0012-mehrsprachigkeit.md) | Mehrsprachigkeit (Deutsch, Englisch, Französisch) | akzeptiert |
+| [0013](0013-lizenzierte-vorlage-masstreu.md) | Lizenziertes Vorlagenmodell, maßtreu verformt (optional, nie im Repository) | akzeptiert |

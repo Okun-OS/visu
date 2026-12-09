@@ -137,6 +137,8 @@ test.describe('Module', () => {
   });
 
   test('Vergleich: Differenzen und Protokollwarnungen', async ({ page }) => {
+    // Langer Ablauf über drei Seiten mit Software-WebGL: großzügigere Zeitgrenze
+    test.slow();
     await saveDraftAs(page, 'Klinisch', 'ref-veale-erect');
     await saveDraftAs(page, 'Selbst', 'ref-herbenick-erect');
     await page.goto('/library/');

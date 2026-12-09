@@ -2,7 +2,7 @@
 import { Languages, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { LOCALES, type Locale } from '@/domain/i18n/locale';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 import { useSettings } from '@/state/settings';
 import { Segmented } from '@/components/ui/Segmented';
 
@@ -25,7 +25,7 @@ export function UnitToggle() {
 
 /** Sprachauswahl (Deutsch, Englisch, Französisch). */
 export function LanguageSelect() {
-  const language = useSettings((s) => s.language);
+  const language = useLocale();
   const setLanguage = useSettings((s) => s.setLanguage);
   const t = useT();
   return (

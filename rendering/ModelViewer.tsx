@@ -21,6 +21,7 @@ import type { LengthUnit } from '@/domain/units';
 import type { ModelMeshes } from './geometry/mesh';
 import { boundingBox } from './geometry/measure';
 import { AnatomicalModel } from './parts/AnatomicalModel';
+import { TemplateModel, type LoadedTemplate } from './parts/TemplateModel';
 import { Dimensions } from './parts/Dimensions';
 import { Scrotum } from './parts/Scrotum';
 import { scrotumDimensions } from './geometry/scrotum';
@@ -44,6 +45,18 @@ export interface ViewerModel {
   appearance?: Appearance;
 }
 
+/**
+ * Vorlage nur im realistischen Modus, ohne Einfärbung und bei passendem Beschneidungsstatus
+ * (sonst wäre die Darstellung nicht das eingestellte Modell → parametrisches Netz).
+ */
+export function usesTemplate(template: LoadedTemplate | null | undefined, m: ViewerModel, medical: boolean): boolean {
+  if (!template || medical || m.tint) return false;
+  const v = template.asset.manifest.variant;
+  if (!v) return true;
+  const circumcised = m.meshes.profile.model.circumcised;
+  return v === (circumcised ? 'circumcised' : 'uncircumcised');
+}
+
 export interface PlacedReference {
   obj: ReferenceObject;
   position: [number, number, number];
@@ -51,6 +64,8 @@ export interface PlacedReference {
 
 export interface ModelViewerProps {
   models: ViewerModel[];
+  /** Lizenziertes Vorlagenmodell (optional, ADR-0013); ersetzt im realistischen Modus das parametrische Netz. */
+  template?: LoadedTemplate | null;
   view: CameraMode;
   medical: boolean;
   showGrid: boolean;
@@ -153,6 +168,7 @@ function CameraRig({ view, bounds, oneToOne, fitToken }: { view: CameraMode; bou
     userMoved.current = false;
     const state = get();
     fitCamera(state.camera as THREE.OrthographicCamera, state.controls as unknown as OrbitControlsImpl | null, view, bounds, width, height, oneToOne);
+    state.invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, boundsKey, width, height, oneToOne, fitToken, controls, get]);
   return null;
@@ -229,6 +245,8 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
       <div ref={labelLayer} className="label-layer" />
       <Canvas
         orthographic
+        // Nur bei Änderungen rendern (Kamera, Props, Größe) – spart Rechenzeit und Akku.
+        frameloop="demand"
         dpr={[1, 2]}
         gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
         camera={{ position: [0, 0, 2000], zoom: 2, near: 1, far: 6000 }}
@@ -258,7 +276,17 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
               />
             )}
             <group rotation={[0, 0, m.elevationRad]}>
-              <AnatomicalModel meshes={m.meshes} skin={m.skin} medical={medical} veins={m.appearance?.veinProminence ?? 0.5} glansTone={m.appearance?.glansTone ?? 0} {...(m.tint ? { tint: m.tint } : {})} {...(m.opacity !== undefined ? { opacity: m.opacity } : {})} />
+              {usesTemplate(props.template, m, medical) ? (
+                <TemplateModel
+                  template={props.template!}
+                  profile={m.meshes.profile}
+                  skin={m.skin}
+                  veins={m.appearance?.veinProminence ?? 0.5}
+                  {...(m.opacity !== undefined ? { opacity: m.opacity } : {})}
+                />
+              ) : (
+                <AnatomicalModel meshes={m.meshes} skin={m.skin} medical={medical} veins={m.appearance?.veinProminence ?? 0.5} glansTone={m.appearance?.glansTone ?? 0} {...(m.tint ? { tint: m.tint } : {})} {...(m.opacity !== undefined ? { opacity: m.opacity } : {})} />
+              )}
               {showDimensions && m.showDimensions !== false && (
                 <Dimensions meshes={m.meshes} metrics={m.metrics} unit={unit} view={view} showCenterline={showCenterline} compact={!!m.compactLabels} />
               )}

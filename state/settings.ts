@@ -27,19 +27,22 @@ export interface SettingsState {
   showBodyContext: boolean;
   /** Hohe Qualität: Umgebungsverdeckung und Kantenglättung (rechenintensiver). */
   highQuality: boolean;
+  /** Lizenziertes Vorlagenmodell verwenden, falls lokal vorhanden (ADR-0013). */
+  useTemplateModel: boolean;
   ageConfirmedAt: string | null;
   setLanguage: (l: Locale) => void;
   setUnitSystem: (u: UnitSystem) => void;
   setGirthInput: (g: GirthInput) => void;
   setTheme: (t: ThemePreference) => void;
   setDisplayMode: (m: DisplayMode) => void;
-  toggle: (key: 'showGrid' | 'showDimensions' | 'showCenterline' | 'showBodyContext' | 'highQuality') => void;
+  toggle: (key: 'showGrid' | 'showDimensions' | 'showCenterline' | 'showBodyContext' | 'highQuality' | 'useTemplateModel') => void;
   confirmAge: () => void;
   resetAll: () => void;
 }
 
 const DEFAULTS = {
-  language: (typeof navigator !== 'undefined' ? detectLocale(navigator.languages) : 'de') as Locale,
+  // Nur im Browser erkennen: Node stellt beim statischen Export ebenfalls `navigator` bereit (immer Englisch).
+  language: (typeof window !== 'undefined' ? detectLocale(navigator.languages) : 'de') as Locale,
   unitSystem: 'metric' as UnitSystem,
   girthInput: 'circumference' as GirthInput,
   theme: 'system' as ThemePreference,
@@ -49,6 +52,7 @@ const DEFAULTS = {
   showCenterline: false,
   showBodyContext: true,
   highQuality: true,
+  useTemplateModel: true,
   ageConfirmedAt: null as string | null,
 };
 
@@ -72,7 +76,7 @@ export const useSettings = create<SettingsState>()(
       name: SETTINGS_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ language, unitSystem, girthInput, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, ageConfirmedAt }) => ({
+      partialize: ({ language, unitSystem, girthInput, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, useTemplateModel, ageConfirmedAt }) => ({
         language,
         unitSystem,
         girthInput,
@@ -83,6 +87,7 @@ export const useSettings = create<SettingsState>()(
         showCenterline,
         showBodyContext,
         highQuality,
+        useTemplateModel,
         ageConfirmedAt,
       }),
     },

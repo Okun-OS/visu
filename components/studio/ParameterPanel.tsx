@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * Parameterpanel des Studios, gegliedert nach Anatomie:
  * Schaft · Eichel · Vorhaut · Hodensack · Haut & Details · Krümmung & Pose · Messprotokoll · Körperbezug.
@@ -7,49 +7,32 @@
  * kreisäquivalenter Durchmesser (Umfang ÷ π) eingegeben werden; gespeichert wird stets der Umfang.
  * Formregler (Kranz, Unterseitenwulst, Querschnitt) ändern nur die Form – alle Umfänge bleiben exakt.
  */
-import Link from "next/link";
-import type { ReactNode } from "react";
-import type { ProfileContent } from "@/domain/measurement/schema";
-import type { Assumption } from "@/domain/measurement/resolve";
-import {
-  issuesFor,
-  type ValidationResult,
-} from "@/domain/measurement/validation";
-import { LENGTH_RANGES } from "@/domain/measurement/ranges";
-import { lengthUnitFor, type UnitSystem } from "@/domain/units";
-import { LengthField } from "@/components/ui/LengthField";
-import { NumberField } from "@/components/ui/NumberField";
-import { Segmented } from "@/components/ui/Segmented";
-import { SelectField } from "@/components/ui/SelectField";
-import { IssueMessages } from "@/components/ui/IssueList";
-import { InfoTip } from "@/components/ui/InfoTip";
-import { Switch } from "@/components/ui/Switch";
-import { useT } from "@/i18n";
-import { useSettings } from "@/state/settings";
-import { SKIN_TONES } from "@/rendering/skin";
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import type { ProfileContent } from '@/domain/measurement/schema';
+import type { Assumption } from '@/domain/measurement/resolve';
+import { issuesFor, type ValidationResult } from '@/domain/measurement/validation';
+import { LENGTH_RANGES } from '@/domain/measurement/ranges';
+import { lengthUnitFor, type UnitSystem } from '@/domain/units';
+import { LengthField } from '@/components/ui/LengthField';
+import { NumberField } from '@/components/ui/NumberField';
+import { Segmented } from '@/components/ui/Segmented';
+import { SelectField } from '@/components/ui/SelectField';
+import { IssueMessages } from '@/components/ui/IssueList';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { Switch } from '@/components/ui/Switch';
+import { useT } from '@/i18n';
+import { useSettings } from '@/state/settings';
+import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
+import { SKIN_TONES } from '@/rendering/skin';
 
 type Update = (mutator: (c: ProfileContent) => void, key?: string) => void;
 
-const opts = <T extends string>(m: Record<T, string>) =>
-  (Object.keys(m) as T[]).map((value) => ({ value, label: m[value] }));
+const opts = <T extends string>(m: Record<T, string>) => (Object.keys(m) as T[]).map((value) => ({ value, label: m[value] }));
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const GIRTH_KEYS = [
-  "circumferenceBaseMm",
-  "circumferenceMidMm",
-  "circumferenceDistalMm",
-] as const;
+const GIRTH_KEYS = ['circumferenceBaseMm', 'circumferenceMidMm', 'circumferenceDistalMm'] as const;
 
-function Section({
-  title,
-  children,
-  open = true,
-  testId,
-}: {
-  title: string;
-  children: ReactNode;
-  open?: boolean;
-  testId?: string;
-}) {
+function Section({ title, children, open = true, testId }: { title: string; children: ReactNode; open?: boolean; testId?: string }) {
   return (
     <details className="section" open={open} data-testid={testId}>
       <summary>{title}</summary>
@@ -75,10 +58,12 @@ export function ParameterPanel({
   const tp = t.studio.panel;
   const girthInput = useSettings((s) => s.girthInput);
   const setGirthInput = useSettings((s) => s.setGirthInput);
-  const asDiameter = girthInput === "diameter";
+  const useTemplateModel = useSettings((s) => s.useTemplateModel);
+  const toggleSetting = useSettings((s) => s.toggle);
+  const template = useGenitalTemplate(true);
+  const asDiameter = girthInput === 'diameter';
   // Umrechnung Umfang ↔ kreisäquivalenter Durchmesser (nur Anzeige/Eingabe).
-  const toView = (c: number | undefined) =>
-    c === undefined ? undefined : asDiameter ? c / Math.PI : c;
+  const toView = (c: number | undefined) => (c === undefined ? undefined : asDiameter ? c / Math.PI : c);
   const fromView = (v: number) => (asDiameter ? v * Math.PI : v);
 
   const unit = lengthUnitFor(unitSystem);
@@ -87,15 +72,13 @@ export function ParameterPanel({
   const ap = content.appearance;
   const p = content.measurementProtocol;
   const lr = LENGTH_RANGES[p.state];
-  const assumed = (field: string) =>
-    assumptions.find((a) => a.field === field)?.value;
+  const assumed = (field: string) => assumptions.find((a) => a.field === field)?.value;
   const assumedView = (field: string) => {
     const v = toView(assumed(field));
     return v === undefined ? {} : { assumed: v };
   };
   const iss = (path: string) => issuesFor(validation, path);
-  const percent = (v: number | undefined, def: number) =>
-    Math.round((v ?? def) * 100);
+  const percent = (v: number | undefined, def: number) => Math.round((v ?? def) * 100);
 
   return (
     <div className="card params" aria-label={tp.aria}>
@@ -109,28 +92,14 @@ export function ParameterPanel({
           unit={unit}
           sliderMinMm={lr.soft.min}
           sliderMaxMm={lr.soft.max}
-          issues={iss("measurements.lengthMm")}
-          onChange={(v) =>
-            v !== undefined &&
-            update(
-              (c) => void (c.measurements.lengthMm = v),
-              "measurements.lengthMm",
-            )
-          }
+          issues={iss('measurements.lengthMm')}
+          onChange={(v) => v !== undefined && update((c) => void (c.measurements.lengthMm = v), 'measurements.lengthMm')}
         />
         <div className="field" data-testid="girth-mode">
           <span className="field-label">
-            {tp.girthMode}{" "}
-            <InfoTip text={tp.girthModeHelp} label={tp.girthMode} />
+            {tp.girthMode} <InfoTip text={tp.girthModeHelp} label={tp.girthMode} />
           </span>
-          <Segmented
-            label={tp.girthMode}
-            full
-            size="sm"
-            value={girthInput}
-            onChange={setGirthInput}
-            options={opts(tp.girthModes)}
-          />
+          <Segmented label={tp.girthMode} full size="sm" value={girthInput} onChange={setGirthInput} options={opts(tp.girthModes)} />
         </div>
         {GIRTH_KEYS.map((key) => {
           const g = tp.girth[key];
@@ -138,7 +107,7 @@ export function ParameterPanel({
             <LengthField
               key={key}
               label={asDiameter ? g.dLabel : g.label}
-              help={`${g.help} ${asDiameter ? `${tp.diameterNote} ` : ""}${tp.emptyIsAssumption}`}
+              help={`${g.help} ${asDiameter ? `${tp.diameterNote} ` : ''}${tp.emptyIsAssumption}`}
               testId={`field-${key}`}
               optional
               valueMm={toView(m[key])}
@@ -165,14 +134,8 @@ export function ParameterPanel({
           max={1.3}
           step={0.01}
           decimals={2}
-          issues={iss("shape.crossSectionRatio")}
-          onChange={(v) =>
-            v !== undefined &&
-            update(
-              (c) => void (c.shape.crossSectionRatio = v),
-              "shape.crossSectionRatio",
-            )
-          }
+          issues={iss('shape.crossSectionRatio')}
+          onChange={(v) => v !== undefined && update((c) => void (c.shape.crossSectionRatio = v), 'shape.crossSectionRatio')}
         />
         <NumberField
           label={tp.ventralRidge}
@@ -183,14 +146,8 @@ export function ParameterPanel({
           step={1}
           decimals={0}
           unit="%"
-          issues={iss("shape.ventralRidge")}
-          onChange={(v) =>
-            v !== undefined &&
-            update(
-              (c) => void (c.shape.ventralRidge = clamp01(v / 100)),
-              "shape.ventralRidge",
-            )
-          }
+          issues={iss('shape.ventralRidge')}
+          onChange={(v) => v !== undefined && update((c) => void (c.shape.ventralRidge = clamp01(v / 100)), 'shape.ventralRidge')}
         />
       </Section>
 
@@ -202,50 +159,45 @@ export function ParameterPanel({
             help={tp.glansLengthHelp}
             optional
             valueMm={m.glansLengthMm}
-            {...(assumed("measurements.glansLengthMm") !== undefined
-              ? { assumed: assumed("measurements.glansLengthMm")! }
-              : {})}
+            {...(assumed('measurements.glansLengthMm') !== undefined ? { assumed: assumed('measurements.glansLengthMm')! } : {})}
             unit={unit}
             sliderMinMm={10}
             sliderMaxMm={60}
-            issues={iss("measurements.glansLengthMm")}
+            issues={iss('measurements.glansLengthMm')}
             onChange={(v) =>
               update((c) => {
                 if (v === undefined) delete c.measurements.glansLengthMm;
                 else c.measurements.glansLengthMm = v;
-              }, "measurements.glansLengthMm")
+              }, 'measurements.glansLengthMm')
             }
           />
           <LengthField
             label={asDiameter ? tp.glansDiameter : tp.glansCirc}
-            help={`${tp.glansCircHelp}${asDiameter ? ` ${tp.diameterNote}` : ""}`}
+            help={`${tp.glansCircHelp}${asDiameter ? ` ${tp.diameterNote}` : ''}`}
             optional
             valueMm={toView(m.glansCircumferenceMm)}
-            {...assumedView("measurements.glansCircumferenceMm")}
+            {...assumedView('measurements.glansCircumferenceMm')}
             unit={unit}
             sliderMinMm={asDiameter ? 40 / Math.PI : 40}
             sliderMaxMm={asDiameter ? 200 / Math.PI : 200}
-            issues={iss("measurements.glansCircumferenceMm")}
+            issues={iss('measurements.glansCircumferenceMm')}
             onChange={(v) =>
               update((c) => {
                 if (v === undefined) delete c.measurements.glansCircumferenceMm;
                 else c.measurements.glansCircumferenceMm = fromView(v);
-              }, "measurements.glansCircumferenceMm")
+              }, 'measurements.glansCircumferenceMm')
             }
           />
         </div>
         <div className="field">
           <span className="field-label">
-            {tp.glansShape}{" "}
-            <InfoTip text={tp.glansShapeHelp} label={tp.glansShape} />
+            {tp.glansShape} <InfoTip text={tp.glansShapeHelp} label={tp.glansShape} />
           </span>
           <Segmented
             label={tp.glansShape}
             full
             value={s.glansShape}
-            onChange={(v) =>
-              update((c) => void (c.shape.glansShape = v), "shape.glansShape")
-            }
+            onChange={(v) => update((c) => void (c.shape.glansShape = v), 'shape.glansShape')}
             options={opts(t.enums.glansShape)}
           />
         </div>
@@ -258,14 +210,8 @@ export function ParameterPanel({
           step={1}
           decimals={0}
           unit="%"
-          issues={iss("shape.coronaProminence")}
-          onChange={(v) =>
-            v !== undefined &&
-            update(
-              (c) => void (c.shape.coronaProminence = clamp01(v / 100)),
-              "shape.coronaProminence",
-            )
-          }
+          issues={iss('shape.coronaProminence')}
+          onChange={(v) => v !== undefined && update((c) => void (c.shape.coronaProminence = clamp01(v / 100)), 'shape.coronaProminence')}
         />
 
         <NumberField
@@ -277,15 +223,9 @@ export function ParameterPanel({
           step={0.01}
           decimals={2}
           unit="×"
-          disabled={
-            m.glansLengthMm !== undefined &&
-            m.glansCircumferenceMm !== undefined
-          }
-          issues={iss("shape.glansScale")}
-          onChange={(v) =>
-            v !== undefined &&
-            update((c) => void (c.shape.glansScale = v), "shape.glansScale")
-          }
+          disabled={m.glansLengthMm !== undefined && m.glansCircumferenceMm !== undefined}
+          issues={iss('shape.glansScale')}
+          onChange={(v) => v !== undefined && update((c) => void (c.shape.glansScale = v), 'shape.glansScale')}
         />
         <NumberField
           label={tp.glansTone}
@@ -295,17 +235,9 @@ export function ParameterPanel({
           max={100}
           step={1}
           decimals={0}
-          issues={iss("appearance.glansTone")}
+          issues={iss('appearance.glansTone')}
           onChange={(v) =>
-            v !== undefined &&
-            update(
-              (c) =>
-                void (c.appearance.glansTone = Math.max(
-                  -1,
-                  Math.min(1, v / 100),
-                )),
-              "appearance.glansTone",
-            )
+            v !== undefined && update((c) => void (c.appearance.glansTone = Math.max(-1, Math.min(1, v / 100))), 'appearance.glansTone')
           }
         />
       </Section>
@@ -318,16 +250,11 @@ export function ParameterPanel({
             label={tp.circumcision}
             full
             value={s.circumcision}
-            onChange={(v) =>
-              update(
-                (c) => void (c.shape.circumcision = v),
-                "shape.circumcision",
-              )
-            }
+            onChange={(v) => update((c) => void (c.shape.circumcision = v), 'shape.circumcision')}
             options={opts(t.enums.circumcision)}
           />
         </div>
-        {s.circumcision === "uncircumcised" ? (
+        {s.circumcision === 'uncircumcised' ? (
           <NumberField
             label={tp.foreskinCoverage}
             help={tp.foreskinCoverageHelp}
@@ -337,20 +264,12 @@ export function ParameterPanel({
             step={1}
             decimals={0}
             unit="%"
-            onChange={(v) =>
-              v !== undefined &&
-              update(
-                (c) => void (c.shape.foreskinCoverage = clamp01(v / 100)),
-                "shape.foreskinCoverage",
-              )
-            }
+            onChange={(v) => v !== undefined && update((c) => void (c.shape.foreskinCoverage = clamp01(v / 100)), 'shape.foreskinCoverage')}
           />
         ) : (
           <p className="small muted">{tp.circumcisedNote}</p>
         )}
-        {s.circumcision === "uncircumcised" && (
-          <IssueMessages issues={iss("shape.foreskinCoverage")} />
-        )}
+        {s.circumcision === 'uncircumcised' && <IssueMessages issues={iss('shape.foreskinCoverage')} />}
       </Section>
 
       {/* --- Hodensack ---------------------------------------------------------------------- */}
@@ -358,12 +277,7 @@ export function ParameterPanel({
         <Switch
           label={tp.showScrotum}
           checked={ap.showScrotum !== false}
-          onChange={(v) =>
-            update(
-              (c) => void (c.appearance.showScrotum = v),
-              "appearance.showScrotum",
-            )
-          }
+          onChange={(v) => update((c) => void (c.appearance.showScrotum = v), 'appearance.showScrotum')}
         />
         {ap.showScrotum !== false && (
           <>
@@ -376,14 +290,8 @@ export function ParameterPanel({
               step={0.01}
               decimals={2}
               unit="×"
-              issues={iss("appearance.scrotumScale")}
-              onChange={(v) =>
-                v !== undefined &&
-                update(
-                  (c) => void (c.appearance.scrotumScale = v),
-                  "appearance.scrotumScale",
-                )
-              }
+              issues={iss('appearance.scrotumScale')}
+              onChange={(v) => v !== undefined && update((c) => void (c.appearance.scrotumScale = v), 'appearance.scrotumScale')}
             />
             <NumberField
               label={tp.scrotumHang}
@@ -395,11 +303,7 @@ export function ParameterPanel({
               decimals={0}
               unit="%"
               onChange={(v) =>
-                v !== undefined &&
-                update(
-                  (c) => void (c.appearance.scrotumHang = clamp01(v / 100)),
-                  "appearance.scrotumHang",
-                )
+                v !== undefined && update((c) => void (c.appearance.scrotumHang = clamp01(v / 100)), 'appearance.scrotumHang')
               }
             />
           </>
@@ -414,9 +318,7 @@ export function ParameterPanel({
           </span>
           <div className="row" role="radiogroup" aria-labelledby="skin-label">
             {SKIN_TONES.map((tone) => {
-              const name =
-                t.enums.skinTone[tone.id as keyof typeof t.enums.skinTone] ??
-                tone.label;
+              const name = t.enums.skinTone[tone.id as keyof typeof t.enums.skinTone] ?? tone.label;
               return (
                 <button
                   key={tone.id}
@@ -429,12 +331,7 @@ export function ParameterPanel({
                   style={{
                     background: `linear-gradient(135deg, ${tone.shaft} 55%, ${tone.glans} 55%)`,
                   }}
-                  onClick={() =>
-                    update(
-                      (c) => void (c.appearance.skinTone = tone.id),
-                      "appearance.skinTone",
-                    )
-                  }
+                  onClick={() => update((c) => void (c.appearance.skinTone = tone.id), 'appearance.skinTone')}
                 />
               );
             })}
@@ -450,13 +347,26 @@ export function ParameterPanel({
           decimals={0}
           unit="%"
           onChange={(v) =>
-            v !== undefined &&
-            update(
-              (c) => void (c.appearance.veinProminence = clamp01(v / 100)),
-              "appearance.veinProminence",
-            )
+            v !== undefined && update((c) => void (c.appearance.veinProminence = clamp01(v / 100)), 'appearance.veinProminence')
           }
         />
+        {template && (
+          <div className="stack" style={{ gap: 6 }} data-testid="template-model">
+            <div className="row" style={{ gap: 6 }}>
+              <Switch label={tp.template} checked={useTemplateModel} onChange={() => toggleSetting('useTemplateModel')} />
+              <InfoTip text={tp.templateHelp} label={tp.template} />
+            </div>
+            <p className="small faint">
+              {template.asset.manifest.license.attributionText ??
+                tp.templateSource(template.asset.manifest.license.title, template.asset.manifest.license.author, template.asset.manifest.license.license)}
+            </p>
+            {useTemplateModel &&
+              template.asset.manifest.variant &&
+              template.asset.manifest.variant !== (s.circumcision === 'circumcised' ? 'circumcised' : 'uncircumcised') && (
+                <p className="small muted">{tp.templateVariantMismatch}</p>
+              )}
+          </div>
+        )}
       </Section>
 
       {/* --- Krümmung & Pose ---------------------------------------------------------------- */}
@@ -470,32 +380,21 @@ export function ParameterPanel({
           step={1}
           decimals={0}
           unit="°"
-          issues={iss("shape.curvatureDeg")}
-          onChange={(v) =>
-            v !== undefined &&
-            update((c) => void (c.shape.curvatureDeg = v), "shape.curvatureDeg")
-          }
+          issues={iss('shape.curvatureDeg')}
+          onChange={(v) => v !== undefined && update((c) => void (c.shape.curvatureDeg = v), 'shape.curvatureDeg')}
         />
         <div className="field">
           <span className="field-label">{tp.curvatureDirection}</span>
           <Segmented
             label={tp.curvatureDirection}
             full
-            value={String(
-              (((Math.round(s.curvatureDirectionDeg / 90) * 90) % 360) + 360) %
-                360,
-            )}
-            onChange={(v) =>
-              update(
-                (c) => void (c.shape.curvatureDirectionDeg = Number(v)),
-                "shape.curvatureDirectionDeg",
-              )
-            }
+            value={String((((Math.round(s.curvatureDirectionDeg / 90) * 90) % 360) + 360) % 360)}
+            onChange={(v) => update((c) => void (c.shape.curvatureDirectionDeg = Number(v)), 'shape.curvatureDirectionDeg')}
             options={[
-              { value: "0", label: t.enums.directionShort.up },
-              { value: "90", label: t.enums.directionShort.right },
-              { value: "180", label: t.enums.directionShort.down },
-              { value: "270", label: t.enums.directionShort.left },
+              { value: '0', label: t.enums.directionShort.up },
+              { value: '90', label: t.enums.directionShort.right },
+              { value: '180', label: t.enums.directionShort.down },
+              { value: '270', label: t.enums.directionShort.left },
             ]}
           />
         </div>
@@ -508,10 +407,7 @@ export function ParameterPanel({
           step={1}
           decimals={0}
           unit="°"
-          onChange={(v) =>
-            v !== undefined &&
-            update((c) => void (c.shape.elevationDeg = v), "shape.elevationDeg")
-          }
+          onChange={(v) => v !== undefined && update((c) => void (c.shape.elevationDeg = v), 'shape.elevationDeg')}
         />
       </Section>
 
@@ -524,12 +420,7 @@ export function ParameterPanel({
             label={tp.state}
             full
             value={p.state}
-            onChange={(v) =>
-              update(
-                (c) => void (c.measurementProtocol.state = v),
-                "measurementProtocol.state",
-              )
-            }
+            onChange={(v) => update((c) => void (c.measurementProtocol.state = v), 'measurementProtocol.state')}
             options={opts(t.enums.stateShort)}
           />
         </div>
@@ -538,24 +429,14 @@ export function ParameterPanel({
           help={tp.lengthRefHelp}
           value={p.lengthReference}
           options={opts(t.enums.lengthRef)}
-          onChange={(v) =>
-            update(
-              (c) => void (c.measurementProtocol.lengthReference = v),
-              "measurementProtocol.lengthReference",
-            )
-          }
+          onChange={(v) => update((c) => void (c.measurementProtocol.lengthReference = v), 'measurementProtocol.lengthReference')}
         />
         <SelectField
           label={tp.lengthPath}
           help={tp.lengthPathHelp}
           value={p.lengthPath}
           options={opts(t.enums.lengthPath)}
-          onChange={(v) =>
-            update(
-              (c) => void (c.measurementProtocol.lengthPath = v),
-              "measurementProtocol.lengthPath",
-            )
-          }
+          onChange={(v) => update((c) => void (c.measurementProtocol.lengthPath = v), 'measurementProtocol.lengthPath')}
         />
         <div className="grid-2">
           <SelectField
@@ -563,32 +444,22 @@ export function ParameterPanel({
             value={p.primaryCircumference}
             options={opts(t.enums.circPos)}
             onChange={(v) =>
-              update(
-                (c) => void (c.measurementProtocol.primaryCircumference = v),
-                "measurementProtocol.primaryCircumference",
-              )
+              update((c) => void (c.measurementProtocol.primaryCircumference = v), 'measurementProtocol.primaryCircumference')
             }
           />
           <SelectField
             label={tp.measuredBy}
             value={p.measuredBy}
             options={opts(t.enums.measuredBy)}
-            onChange={(v) =>
-              update(
-                (c) => void (c.measurementProtocol.measuredBy = v),
-                "measurementProtocol.measuredBy",
-              )
-            }
+            onChange={(v) => update((c) => void (c.measurementProtocol.measuredBy = v), 'measurementProtocol.measuredBy')}
           />
         </div>
         <SelectField
           label={tp.provenance}
           help={tp.provenanceHelp}
           value={content.provenance}
-          options={(["selfReported", "synthetic", "reference"] as const).map(
-            (value) => ({ value, label: t.provenance[value].option }),
-          )}
-          onChange={(v) => update((c) => void (c.provenance = v), "provenance")}
+          options={(['selfReported', 'synthetic', 'reference'] as const).map((value) => ({ value, label: t.provenance[value].option }))}
+          onChange={(v) => update((c) => void (c.provenance = v), 'provenance')}
         />
       </Section>
 
@@ -602,12 +473,12 @@ export function ParameterPanel({
           unit={unit}
           sliderMinMm={1400}
           sliderMaxMm={2200}
-          issues={iss("bodyParameters.heightMm")}
+          issues={iss('bodyParameters.heightMm')}
           onChange={(v) =>
             update((c) => {
               if (v === undefined) delete c.bodyParameters.heightMm;
               else c.bodyParameters.heightMm = v;
-            }, "bodyParameters.heightMm")
+            }, 'bodyParameters.heightMm')
           }
         />
         <LengthField
@@ -618,12 +489,12 @@ export function ParameterPanel({
           unit={unit}
           sliderMinMm={0}
           sliderMaxMm={60}
-          issues={iss("bodyParameters.pubicFatPadMm")}
+          issues={iss('bodyParameters.pubicFatPadMm')}
           onChange={(v) =>
             update((c) => {
               if (v === undefined) delete c.bodyParameters.pubicFatPadMm;
               else c.bodyParameters.pubicFatPadMm = v;
-            }, "bodyParameters.pubicFatPadMm")
+            }, 'bodyParameters.pubicFatPadMm')
           }
         />
         <p className="small muted">

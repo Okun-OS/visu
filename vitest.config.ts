@@ -13,7 +13,7 @@ export default defineConfig({
     setupFiles: ['tests/setup.ts'],
     coverage: {
       provider: 'v8',
-      include: ['domain/**', 'storage/**', 'rendering/geometry/**', 'rendering/human/**'],
+      include: ['domain/**', 'storage/**', 'rendering/geometry/**', 'rendering/human/**', 'rendering/template/**'],
       reporter: ['text', 'html'],
     },
   },

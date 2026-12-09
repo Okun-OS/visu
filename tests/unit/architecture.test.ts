@@ -16,11 +16,11 @@ function files(dir: string): string[] {
 const FORBIDDEN = [/from ['"]react/, /from ['"]three/, /from ['"]@react-three/, /from ['"]dexie/, /from ['"]next/, /from ['"]@\/(components|state|storage|app|rendering)/];
 
 describe('Architektur', () => {
-  it.each([['domain'], ['rendering/geometry'], ['rendering/human']])('%s importiert keine UI/3D/Persistenz-Bibliotheken', (dir) => {
+  it.each([['domain'], ['rendering/geometry'], ['rendering/human'], ['rendering/template']])('%s importiert keine UI/3D/Persistenz-Bibliotheken', (dir) => {
     for (const f of files(dir)) {
       const src = readFileSync(f, 'utf8');
       for (const rule of FORBIDDEN) {
-        if (dir === 'rendering/geometry' && rule.source.includes('rendering')) continue;
+        if ((dir === 'rendering/geometry' || dir === 'rendering/template') && rule.source.includes('rendering')) continue;
         expect(rule.test(src), `${f} verletzt ${rule}`).toBe(false);
       }
     }

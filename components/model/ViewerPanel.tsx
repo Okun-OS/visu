@@ -7,6 +7,7 @@ import type { CameraMode } from '@/domain/comparison/comparison';
 import { formatNumber, lengthUnitFor } from '@/domain/units';
 import { Segmented } from '@/components/ui/Segmented';
 import { useCalibration } from '@/components/calibration/useCalibration';
+import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
 import { useSettings } from '@/state/settings';
 import { hasWebGL } from '@/rendering/toThree';
 import type { ModelViewerProps } from '@/rendering/ModelViewer';
@@ -54,6 +55,7 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
   // Wird nur clientseitig gerendert (AppShell wartet auf Hydration); WebGL einmalig prüfen.
   const [webgl] = useState<boolean | null>(() => (typeof window === 'undefined' ? null : hasWebGL()));
   const { calibration, check } = useCalibration();
+  const template = useGenitalTemplate(settings.useTemplateModel && settings.displayMode === 'realistic');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -124,6 +126,7 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
         ) : webgl ? (
           <ModelViewer
             models={models}
+            template={template}
             references={references ?? []}
             view={view}
             medical={settings.displayMode === 'medical'}

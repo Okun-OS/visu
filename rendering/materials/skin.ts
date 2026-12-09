@@ -310,3 +310,23 @@ export function setBodySkinLandmarks(
   u.uHeadBackX!.value = l.headBackX;
   u.uCrotchY!.value = l.crotchY;
 }
+
+/**
+ * Nur das Streulicht (Subsurface-Näherung) auf ein beliebiges physikalisches Material anwenden –
+ * z. B. für das texturierte Vorlagenmodell (ADR-0013), dessen Farbe/Relief aus Texturen stammt.
+ */
+export function applySkinScattering(mat: THREE.MeshPhysicalMaterial, sss = 0.6): THREE.MeshPhysicalMaterial {
+  const uniforms = {
+    uSkinWrap: { value: 0.45 },
+    uSkinSSS: { value: sss },
+    uSkinSSSColor: { value: new THREE.Color('#ff6a4a') },
+  };
+  mat.customProgramCacheKey = () => 'skin-scatter-only';
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform float uSkinWrap;\nuniform float uSkinSSS;\nuniform vec3 uSkinSSSColor;`)
+      .replace('#include <lights_physical_pars_fragment>', skinLightsChunk());
+  };
+  return mat;
+}

@@ -5,6 +5,7 @@ import type { ProfileContent } from '@/domain/measurement/schema';
 import { validateProfile, type ValidationOptions, type ValidationResult } from '@/domain/measurement/validation';
 import { lengthUnitFor } from '@/domain/units';
 import { useSettings } from '@/state/settings';
+import { useLocale } from '@/i18n';
 import { computeModelMetrics, type ModelMetrics } from '@/domain/model/metrics';
 import { buildModelMeshes, type ModelMeshes } from '@/rendering/geometry/mesh';
 
@@ -31,7 +32,7 @@ export function computeModelData(
 }
 
 export function useModelData(content: ProfileContent, quality: 'high' | 'low' = 'high'): ModelData & { stale: boolean } {
-  const locale = useSettings((s) => s.language);
+  const locale = useLocale();
   const lengthUnit = lengthUnitFor(useSettings((s) => s.unitSystem));
   const deferred = useDeferredValue(content);
   const key = JSON.stringify(deferred);

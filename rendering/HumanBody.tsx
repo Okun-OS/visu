@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
 import type { FittedHuman } from './human/humanModel';
 import { createSkinMaterial, setBodySkinLandmarks } from './materials/skin';
 
@@ -84,6 +85,7 @@ export function HumanBody({ human, skinColor, areolaColor, hairDensity, headHair
   }, [medical, skinColor, areolaColor, hairDensity, headHair, clippingPlanes, crop]);
   useEffect(() => () => material.dispose(), [material]);
 
+  const invalidate = useThree((st) => st.invalidate);
   useEffect(() => {
     // Kopfgeometrie für den Haaransatz bestimmen
     const p = human.positions;
@@ -105,7 +107,8 @@ export function HumanBody({ human, skinColor, areolaColor, hairDensity, headHair
       crotchY: human.landmarks.crotch[1],
       heightMm: human.achieved.heightMm,
     });
-  }, [material, human]);
+    invalidate();
+  }, [material, human, invalidate]);
 
   const eyeMaterial = useMemo(
     () => new THREE.MeshPhysicalMaterial({ map: medical ? null : getEyeTexture(), color: medical ? '#d8dee6' : '#ffffff', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 }),
