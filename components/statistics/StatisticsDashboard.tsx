@@ -88,7 +88,12 @@ function MetricCard({ view, selectedId, selectedName, showOthers, system }: { vi
   const marks = shown.map((r) => `${r.name} ${fmt(r.value)}`).join(', ');
   const sentence = (r: Reading) =>
     r.fractionBelow === null ? null : (quantity === 'mass' ? t.sentenceWeight : t.sentence)(r.name, `${r.approximate ? '≈ ' : ''}${fmt(r.value)}`, shareText(r.fractionBelow, t, locale), src.text);
-  const studioHref = metric.kind === 'penis' ? '/' : '/body/';
+  // Körper- und Penisdaten liegen im selben Studio; Ansicht und Eingabegruppe passend vorwählen
+  const openStudio = () => {
+    const st = useSettings.getState();
+    st.setStudioFilter(metric.kind === 'penis' ? 'penis' : 'body');
+    if (metric.kind !== 'penis') st.setStudioView('body');
+  };
 
   return (
     <article className="sd-card" data-testid={`metric-${metric.id}`} aria-labelledby={`sd-h-${metric.id}`}>
@@ -145,7 +150,9 @@ function MetricCard({ view, selectedId, selectedName, showOthers, system }: { vi
           </div>
           <p className="sd-sentence muted">
             {selectedName}: {t.notGiven} ·{' '}
-            <Link href={studioHref}>{metric.kind === 'penis' ? t.enterInStudio : t.enterInBody}</Link>
+            <Link href="/" onClick={openStudio}>
+              {metric.kind === 'penis' ? t.enterInStudio : t.enterInBody}
+            </Link>
           </p>
         </div>
       )}
