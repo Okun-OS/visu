@@ -30,8 +30,9 @@ export function scrotumDimensions(spec: ScrotumSpec): { width: number; depth: nu
   const depth = SCROTUM_DEFAULTS.depthMm * k;
   const height = SCROTUM_DEFAULTS.heightMm * k * (1 + 0.45 * spec.hang);
   const baseR = spec.baseCircumferenceMm / (2 * Math.PI);
-  // Ansatz unterhalb der Penisbasis, leicht zum Körper hin versetzt
-  const center: [number, number, number] = [depth * 0.1, -(baseR * 0.6 + height * 0.5), 0];
+  // Ansatz an der Unterseite der Penisbasis: Der Hals reicht bis in den Schaft hinein (dort verdeckt),
+  // sodass der Übergang von der Schaftunterseite in den Hodensack fließend wirkt.
+  const center: [number, number, number] = [depth * 0.02, -(baseR * 0.3 + height * 0.5), 0];
   return { width, depth, height, center };
 }
 
@@ -53,14 +54,16 @@ export function buildScrotum(spec: ScrotumSpec, rings = 56, segments = 72): Mesh
       const sy = Math.cos(th);
       const sz = Math.sin(th) * Math.sin(ph);
       let r = 1;
-      // zwei Hodenwölbungen und Raphe-Furche in der unteren Hälfte
-      r *= 1 + 0.07 * (gauss(sz - 0.55, 0.38) + gauss(sz + 0.55, 0.38)) * lower;
-      r *= 1 - 0.08 * gauss(sz, 0.16) * lower;
-      // Hals oben schmaler (Übergang zum Körper)
-      r *= 0.72 + 0.28 * smoothstep(th / 1.0);
-      let x = sx * rx * r;
+      // zwei Hodenwölbungen (unteres Zweidrittel) und Raphe-Furche
+      const testes = smoothstep((th - 0.7) / 0.8);
+      r *= 1 + 0.09 * (gauss(sz - 0.52, 0.34) + gauss(sz + 0.52, 0.34)) * testes;
+      r *= 1 - 0.09 * gauss(sz, 0.14) * lower;
+      // Birnenform: oben schmalerer, aber kräftiger Hals, unten breiter
+      r *= 0.8 + 0.2 * smoothstep(th / 1.1);
+      const pear = 1 + 0.06 * smoothstep((th - 1.3) / 1.0);
+      let x = sx * rx * r * pear;
       let y = sy * ry * r;
-      const z = sz * rz * r;
+      const z = sz * rz * r * (1 + 0.04 * smoothstep((th - 1.3) / 1.0));
       // linke Seite (−Z) etwas tiefer, Hängegrad verlängert den unteren Teil
       y -= 3 * spec.scale * smoothstep((-sz - 0.1) / 0.5) * lower;
       y -= spec.hang * 7 * spec.scale * ((1 - sy) / 2) ** 2;

@@ -105,7 +105,10 @@ Sie sind gestalterische Annahmen für eine plausible Darstellung und stammen **n
 | Vorhaut | separate Schale, 1,6 mm stark, Bedeckung 0–100 % (Längen beziehen sich immer auf die Eichelspitze) |
 | Kranz-Ausprägung (0–100 %, Standard 50 %) | Kranzfurche: Tiefe 7 % × (0,3 + 1,4 · k), Anstieg des Koronarands 12 % × (1,5 − k) der Eichellänge; der Eichelumfang bleibt exakt |
 | Wulst der Unterseite (0–100 %, Standard 50 %) | skaliert Corpus spongiosum und seitliche Furchen mit 2 · w; jeder Ring bleibt auf den Sollumfang normiert |
-| Venenzeichnung (0–100 %), Eichelfarbe (−100 … +100) | reine Schattierung, keine Geometrie |
+| Venenzeichnung (0–100 %), Venenmuster | Venen als Geometrie im Schaft (Höhe 0,1 … 1,8 mm), jeder Schaftring danach exakt auf den Sollumfang skaliert; Netzvolumen dadurch < 2 % (50 %) bzw. < 4,5 % (100 %) unter der Modellschätzung (ADR-0014) |
+| Organische Unregelmäßigkeit | etwa ±1 % des Radius, niederfrequent, nur Schaft, umfangserhaltend |
+| Zurückgezogene Vorhaut (Bedeckung < 35 %) | Wulst hinter dem Kranz bis etwa 2,6 mm mit Längsfalten, halbrund eingerollte Lippe |
+| Eichelfarbe (−100 … +100) | reine Schattierung, keine Geometrie |
 | Pose (Darstellungswinkel) | nur Darstellung, kein Messwert |
 
 Eine fachliche Prüfung der anatomischen Plausibilität vor einer Veröffentlichung wird empfohlen.

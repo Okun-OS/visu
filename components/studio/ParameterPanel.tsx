@@ -350,6 +350,22 @@ export function ParameterPanel({
             v !== undefined && update((c) => void (c.appearance.veinProminence = clamp01(v / 100)), 'appearance.veinProminence')
           }
         />
+        <div className="field" data-testid="vein-pattern">
+          <span className="field-label">
+            {tp.veinPattern} <InfoTip text={tp.veinPatternHelp} label={tp.veinPattern} />
+          </span>
+          <div className="row" style={{ gap: 8 }}>
+            <span className="small muted">{tp.veinPatternLabel(ap.veinPattern ?? 1)}</span>
+            <span className="spacer" />
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => update((c) => void (c.appearance.veinPattern = ((c.appearance.veinPattern ?? 1) % 9999) + 1), 'appearance.veinPattern')}
+            >
+              {tp.veinPatternNext}
+            </button>
+          </div>
+        </div>
         {template && (
           <div className="stack" style={{ gap: 6 }} data-testid="template-model">
             <div className="row" style={{ gap: 6 }}>

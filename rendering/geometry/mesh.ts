@@ -12,6 +12,7 @@ import { MODEL } from '@/domain/measurement/model-constants';
 import { addScaled, smoothstep, sub, normalize, type Vec3 } from '@/domain/model/math';
 import { createModelProfile, type ModelProfile } from '@/domain/model/profile';
 import type { ResolvedModel } from '@/domain/measurement/resolve';
+import { createSurfaceDetail, type SurfaceDetail, type SurfaceDetailOptions } from './surfaceDetail';
 
 export interface MeshData {
   positions: Float32Array;
@@ -23,6 +24,8 @@ export interface MeshData {
   surf?: Float32Array;
   /** Lokaler mittlerer Radius (mm) für Shader-Details in echten Millimetern. */
   radius?: Float32Array;
+  /** Venenanteil 0…1 je Vertex (Schattierung der geometrischen Venen). */
+  vein?: Float32Array;
 }
 
 export interface MeasureRing {
@@ -54,6 +57,11 @@ export interface MeshOptions {
   shaftStepMm?: number;
   /** Anzahl Ringe in der Eichelzone (Standard 110). */
   glansRings?: number;
+  /**
+   * Oberflächendetail (Venen als Geometrie, organische Unregelmäßigkeit). Ohne Angabe glatt.
+   * Erhöht die Standardauflösung (192 Segmente, 1-mm-Ringe im Schaft).
+   */
+  detail?: SurfaceDetailOptions | null;
 }
 
 /** Polygonumfang der Querschnittsform an Stelle s mit `segments` Ecken. */
@@ -125,10 +133,13 @@ function computeNormals(positions: Float32Array, indices: Uint32Array): Float32A
   return normals;
 }
 
-function buildBody(profile: ModelProfile, opts: Required<MeshOptions>) {
+function buildBody(profile: ModelProfile, opts: Required<MeshOptions>, detail: SurfaceDetail | null) {
   const M = opts.segments;
   const stations = bodyRingStations(profile, opts);
   const L = profile.model.visibleLengthMm;
+  const vein: number[] = [];
+  const ringW = new Float64Array(M);
+  const ringU = new Float64Array(M);
 
   const pos: number[] = [];
   const region: number[] = [];
@@ -140,18 +151,48 @@ function buildBody(profile: ModelProfile, opts: Required<MeshOptions>) {
     const f = centerlineFrame(profile.spec, s);
     const k = polygonFactor(profile, s, M);
     rings.push({ s, start: pos.length / 3 });
+    // Querschnitt der Anatomie; Schaftringe haben als Polygon exakt den Sollumfang.
+    for (let j = 0; j < M; j++) {
+      const o = profile.localOffset(s, (j / M) * Math.PI * 2);
+      ringW[j] = k * o.w;
+      ringU[j] = k * o.u;
+    }
+    // Oberflächendetail (Venen, Unregelmäßigkeit) radial aufbringen, danach den Ring wieder exakt auf den
+    // Umfang ohne Detail skalieren: Die Form ändert sich, der gemessene Umfang nicht.
+    if (detail && s <= detail.zoneEnd) {
+      let p0 = 0;
+      let p1 = 0;
+      const w1 = new Float64Array(M);
+      const u1 = new Float64Array(M);
+      for (let j = 0; j < M; j++) {
+        const rr = Math.hypot(ringW[j]!, ringU[j]!) || 1;
+        const h = detail.height(s, (j / M) * Math.PI * 2, rr);
+        w1[j] = ringW[j]! * (1 + h / rr);
+        u1[j] = ringU[j]! * (1 + h / rr);
+      }
+      for (let j = 0; j < M; j++) {
+        const jn = (j + 1) % M;
+        p0 += Math.hypot(ringW[jn]! - ringW[j]!, ringU[jn]! - ringU[j]!);
+        p1 += Math.hypot(w1[jn]! - w1[j]!, u1[jn]! - u1[j]!);
+      }
+      const q = p1 > 0 ? p0 / p1 : 1;
+      for (let j = 0; j < M; j++) {
+        ringW[j] = w1[j]! * q;
+        ringU[j] = u1[j]! * q;
+      }
+    }
     for (let j = 0; j < M; j++) {
       const a = (j / M) * Math.PI * 2;
-      // Querschnitt der Anatomie; Schaftringe haben als Polygon exakt den Sollumfang.
-      const o = profile.localOffset(s, a);
-      let pt = addScaled(addScaled(f.p, f.w, k * o.w), f.u, k * o.u);
+      let pt = addScaled(addScaled(f.p, f.w, ringW[j]!), f.u, ringU[j]!);
       const inset = profile.meatusInset(s, a);
       if (inset > 0) pt = addScaled(pt, normalize(sub(pt, f.p)), -inset);
       pos.push(pt[0], pt[1], pt[2]);
       const tc = profile.coronaS(a);
       region.push(smoothstep((s - tc + 0.4) / 1.2));
       surf.push(s, j / M);
-      radius.push(profile.equivalentCircumference(s, a) / (2 * Math.PI));
+      const rLocal = profile.equivalentCircumference(s, a) / (2 * Math.PI);
+      radius.push(rLocal);
+      vein.push(detail ? detail.vein(s, a, rLocal) : 0);
     }
   }
   // Spitze (Apex) und Basismittelpunkt
@@ -161,11 +202,13 @@ function buildBody(profile: ModelProfile, opts: Required<MeshOptions>) {
   region.push(1);
   surf.push(L, 0.5);
   radius.push(0.5);
+  vein.push(0);
   const baseIndex = pos.length / 3;
   pos.push(0, 0, 0);
   region.push(0);
   surf.push(0, 0);
   radius.push(1);
+  vein.push(0);
 
   const idx: number[] = [];
   for (let r = 0; r < rings.length - 1; r++) {
@@ -193,6 +236,7 @@ function buildBody(profile: ModelProfile, opts: Required<MeshOptions>) {
       region: new Float32Array(region),
       surf: new Float32Array(surf),
       radius: new Float32Array(radius),
+      vein: new Float32Array(vein),
     },
     rings,
   };
@@ -209,6 +253,17 @@ function buildForeskin(profile: ModelProfile, opts: Required<MeshOptions>): Mesh
   const ws = profile.sulcusWidth;
   const openC = 0.22 * profile.rimEquivalentCircumference;
   const rows = 70;
+  // Zurückgezogene Vorhaut staut sich hinter dem Kranz zu einem Wulst mit unregelmäßigen Längsfalten
+  // (Darstellungsannahme). Wirkt nur bei geringer Bedeckung, verschwindet ab 35 %.
+  const bunch = 1 - smoothstep(c / 0.35);
+  const rollMm = 2.6;
+  const fold = (a: number, s: number) =>
+    0.5 + 0.5 * Math.sin(11 * a + 1.3 * Math.sin(3 * a + 0.7) + 0.08 * s) * (0.7 + 0.3 * Math.sin(5 * a - 1.1));
+  const rollAt = (tau: number, a: number, s: number) =>
+    bunch > 0
+      ? bunch * rollMm * Math.exp(-(((tau - 0.93) / 0.13) ** 2)) * (0.72 + 0.28 * fold(a, s)) +
+        bunch * 0.35 * smoothstep((tau - 0.4) / 0.4) * fold(a * 1.7 + 2, s)
+      : 0;
 
   const envelope = (s: number, a: number) => {
     const tc = profile.coronaS(a);
@@ -220,8 +275,9 @@ function buildForeskin(profile: ModelProfile, opts: Required<MeshOptions>): Mesh
   const region: number[] = [];
   const surf: number[] = [];
   const radius: number[] = [];
-  // Zeilen: 0..rows-1 äußere Schale, danach 2 Lippenringe (Umkehr nach innen)
-  const totalRows = rows + 2;
+  // Zeilen: 0..rows-1 äußere Schale, danach eine halbrund eingerollte Lippe (Umkehr nach innen)
+  const lipRows = 8;
+  const totalRows = rows + lipRows;
   for (let r = 0; r < totalRows; r++) {
     for (let j = 0; j < M; j++) {
       const a = (j / M) * Math.PI * 2;
@@ -235,12 +291,13 @@ function buildForeskin(profile: ModelProfile, opts: Required<MeshOptions>): Mesh
         const tau = r / (rows - 1);
         s = sStart + tau * (sEnd - sStart);
         thick = t * smoothstep(tau / 0.35);
-      } else if (r === rows) {
-        s = sEnd + t * 0.5;
-        thick = t * 0.5;
+        thick += rollAt(tau, a, s);
       } else {
-        s = sEnd;
-        thick = 0.05;
+        // Halbkreis von der Außenseite zurück auf die Haut darunter: abgerundete, eingerollte Lippe
+        const end = t + rollAt(1, a, sEnd);
+        const phi = (Math.PI * (r - rows + 1)) / lipRows;
+        s = sEnd + 0.5 * end * Math.sin(phi);
+        thick = Math.max(0.05, end * (1 + Math.cos(phi)) * 0.5);
       }
       const sc = Math.min(s, L);
       const f = centerlineFrame(profile.spec, sc);
@@ -285,13 +342,16 @@ function loop(points: Vec3[]): Float32Array {
 }
 
 export function buildModelMeshes(model: ResolvedModel, options: MeshOptions = {}): ModelMeshes {
+  const withDetail = !!options.detail;
   const opts: Required<MeshOptions> = {
-    segments: options.segments ?? 96,
-    shaftStepMm: options.shaftStepMm ?? 2,
+    segments: options.segments ?? (withDetail ? 192 : 96),
+    shaftStepMm: options.shaftStepMm ?? (withDetail ? 1 : 2),
     glansRings: options.glansRings ?? 110,
+    detail: options.detail ?? null,
   };
   const profile = createModelProfile(model);
-  const { mesh: body, rings } = buildBody(profile, opts);
+  const detail = opts.detail ? createSurfaceDetail(profile, opts.detail) : null;
+  const { mesh: body, rings } = buildBody(profile, opts, detail);
   const M = opts.segments;
 
   const measureRings: MeasureRing[] = (

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 – 2026-12-09 (Variante B: Realismus aus eigener Erzeugung)
+
+### Hinzugefügt
+- Venen als echte Geometrie: dorsale Vene, laterale Hauptvenen, Seitenäste; Höhe und Breite über die Venenzeichnung,
+  wählbares Venenmuster („Anderes Muster“); die Umfänge bleiben exakt (ADR-0014)
+- Organische Unregelmäßigkeit des Schafts, feine Querfältchen, Farbmarmorierung, feucht glänzende Eichel
+- Zurückgezogene Vorhaut als Wulst mit Falten und eingerollter Lippe
+- Hodensack in Birnenform mit fließendem Ansatz und deutlicheren Hodenwölbungen
+- Tests: Umfangstreue mit Venen, Relief je Venenzeichnung, unveränderte Eichel, Volumenabweichung, Determinismus, Vorhautwulst
+
+### Geändert
+- Ringförmiges Studiolicht durch weiche Fläche ersetzt (kein Ringreflex auf der Eichel)
+- E2E-Test des Vorlagenmodus blockiert den Service Worker (sonst zeitabhängig)
+
 ## 0.4.0 – 2026-12-09 (Vorlagenmodell, Variante A)
 
 ### Hinzugefügt

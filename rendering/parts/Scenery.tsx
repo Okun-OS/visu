@@ -25,7 +25,7 @@ export function Lighting({ medical }: { medical: boolean }) {
         <Environment resolution={128} frames={1}>
           <Lightformer form="rect" intensity={2.2} position={[0, 5, 6]} scale={[10, 4, 1]} />
           <Lightformer form="rect" intensity={1.2} position={[-6, 2, -4]} scale={[4, 6, 1]} color="#d6e6ff" />
-          <Lightformer form="ring" intensity={0.8} position={[6, 0, 2]} scale={3} />
+          <Lightformer form="circle" intensity={0.6} position={[6, 0, 2]} scale={4} />
         </Environment>
       )}
     </>

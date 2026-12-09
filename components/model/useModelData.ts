@@ -26,7 +26,13 @@ export function computeModelData(
   if (validation.hasErrors) return { validation, model: null, meshes: null, metrics: null };
   const r = resolveModel(content, opts.locale);
   if (!r.ok) return { validation, model: null, meshes: null, metrics: null };
-  const meshes = buildModelMeshes(r.model, quality === 'high' ? {} : { segments: 48, glansRings: 60, shaftStepMm: 4 });
+  const ap = content.appearance;
+  const meshes = buildModelMeshes(
+    r.model,
+    quality === 'high'
+      ? { detail: { veins: ap.veinProminence ?? 0.5, seed: ap.veinPattern ?? 1 } }
+      : { segments: 48, glansRings: 60, shaftStepMm: 4 },
+  );
   const metrics = computeModelMetrics(r.model, meshes.profile);
   return { validation, model: r.model, meshes, metrics };
 }

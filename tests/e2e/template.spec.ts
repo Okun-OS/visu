@@ -8,6 +8,9 @@ import { packTemplate } from '../../scripts/lib/template-io.mjs';
 import { makeSyntheticTemplate } from '../fixtures/syntheticTemplate';
 import { confirmAgeBeforeLoad, summaryText } from './helpers';
 
+// Der Service Worker würde Anfragen am Netzwerk-Abfang vorbei stellen – hier blockieren.
+test.use({ serviceWorkers: 'block' });
+
 const synth = makeSyntheticTemplate({ rings: 120, segments: 48 });
 const { manifest, bin } = packTemplate({
   positions: synth.mesh.positions,

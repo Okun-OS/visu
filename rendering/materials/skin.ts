@@ -144,19 +144,21 @@ export function createSkinMaterial(o: SkinOptions): THREE.MeshPhysicalMaterial {
 attribute vec2 aSurf;
 attribute float aRadius;
 attribute float aRegion;
+attribute float aVein;
 varying vec3 vObjPos;
 varying vec2 vSurf;
 varying float vRadius;
-varying float vRegion;`,
+varying float vRegion;
+varying float vVein;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
 vObjPos = position;
 #if SKIN_MODE == 1
-  vSurf = aSurf; vRadius = aRadius; vRegion = aRegion;
+  vSurf = aSurf; vRadius = aRadius; vRegion = aRegion; vVein = aVein;
 #else
-  vSurf = vec2( 0.0 ); vRadius = 1.0; vRegion = 0.0;
+  vSurf = vec2( 0.0 ); vRadius = 1.0; vRegion = 0.0; vVein = 0.0;
 #endif`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -184,6 +186,7 @@ varying vec3 vObjPos;
 varying vec2 vSurf;
 varying float vRadius;
 varying float vRegion;
+varying float vVein;
 ${NOISE_GLSL}
 float skDetailHeight;
 float skHairMask;
@@ -211,31 +214,33 @@ float skGloss;`,
   skHairMask = 0.0;
   skGloss = 0.0;
 #if SKIN_MODE == 1
-  // Penis: Venen (dorsal/lateral), ventrale Raphe, Glanz der Eichel
+  // Penis: Venen (Geometrie aus dem Netz, hier nur Farbe), Querfältchen, Marmorierung, Raphe, feuchte Eichel
   float sMm = vSurf.x;
   float a = vSurf.y * 6.2831853;
-  float shaft = ( 1.0 - smoothstep( 0.05, 0.6, vRegion ) ) * smoothstep( 6.0, 18.0, sMm );
-  float veins = 0.0;
-  for ( int k = 0; k < 4; k ++ ) {
-    float fk = float( k );
-    float base = ( fk < 2.0 ? ( fk == 0.0 ? 0.55 : -0.62 ) : ( fk == 2.0 ? 1.25 : -1.18 ) );
-    float va = base + 0.22 * sin( sMm / ( 13.0 + 4.0 * fk ) + fk * 1.7 ) + 0.08 * sin( sMm / 4.7 + fk );
-    float d = abs( atan( sin( a - va ), cos( a - va ) ) ) * vRadius;
-    float w = ( 0.95 + 0.35 * sin( sMm / 9.0 + fk ) ) * ( 0.75 + 0.6 * uVeins );
-    float start = smoothstep( 8.0 + 12.0 * fk, 22.0 + 12.0 * fk, sMm );
-    veins = max( veins, exp( -pow( d / w, 2.0 ) ) * start * ( 0.55 + 0.45 * skNoise( vec3( sMm * 0.08, fk, 0.0 ) ) ) );
-  }
-  veins *= shaft;
-  // Ausprägung: 0 = kaum sichtbar, 0,5 = Standard, 1 = sehr ausgeprägt (Relief und Farbe)
-  float vk = uVeins * 2.0;
-  skDetailHeight += veins * 0.55 * vk * ( 0.6 + 0.4 * vk );
-  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.76, 0.72, 0.93 ), clamp( veins * 0.55 * vk, 0.0, 0.85 ) );
+  float circ = a * vRadius; // mm entlang des Umfangs
+  float shaft = ( 1.0 - smoothstep( 0.05, 0.6, vRegion ) ) * smoothstep( 3.0, 12.0, sMm );
+  // Venen: bläulich durchscheinend; Stärke folgt der Venenzeichnung
+  float veins = vVein;
+  // weicher, bläulich-grünlicher Farbsaum (breiter als die Erhebung, wie durch die Haut schimmernd)
+  float veinTint = pow( clamp( veins, 0.0, 1.0 ), 0.55 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.74, 0.73, 0.9 ), clamp( veinTint * ( 0.2 + 0.75 * uVeins ), 0.0, 0.8 ) );
+  // feine Querfältchen der Schafthaut (dicht in Längsrichtung, lang gezogen um den Umfang), zur Basis hin stärker
+  float wr = skNoise( vec3( sMm * 1.7, circ * 0.11, 3.7 ) );
+  float wr2 = sin( sMm * 3.2 + 2.6 * skNoise( vec3( circ * 0.05, sMm * 0.12, 1.3 ) ) ) * 0.5 + 0.5;
+  float wrinkles = ( wr * 0.55 + wr2 * 0.45 ) * shaft * ( 0.5 + 0.5 * ( 1.0 - smoothstep( 12.0, 55.0, sMm ) ) );
+  skDetailHeight += wrinkles * 0.14 * wFine;
+  // Farbmarmorierung (leicht rötlich/bräunlich), Pigment zur Basis hin etwas dunkler
+  float blot = skFbm( p * 0.11 + 7.0 );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.05, 0.95, 0.93 ), smoothstep( 0.35, 0.75, blot ) * 0.6 );
+  diffuseColor.rgb *= 1.0 - 0.08 * ( 1.0 - smoothstep( 0.0, 25.0, sMm ) ) * ( 1.0 - vRegion );
   float raphe = exp( -pow( abs( atan( sin( a - 3.14159265 ), cos( a - 3.14159265 ) ) ) * vRadius / 0.7, 2.0 ) ) * shaft;
   diffuseColor.rgb *= 1.0 - 0.1 * raphe;
   skDetailHeight -= raphe * 0.12;
   skGloss = smoothstep( 0.3, 0.9, vRegion );
-  // Eichel: glattere, feuchter wirkende Oberfläche
-  skDetailHeight *= mix( 1.0, 0.35, skGloss );
+  // Eichel: leicht gesprenkelte Färbung, glatte und feucht wirkende Oberfläche
+  float speck = skNoise( p * 0.9 + 2.0 );
+  diffuseColor.rgb *= mix( 1.0, 0.96 + 0.08 * speck, skGloss );
+  skDetailHeight *= mix( 1.0, 0.3, skGloss );
 #elif SKIN_MODE == 2
   // Hodensack: quer verlaufende Fältelung, mittige Raphe, dunkler
   // unregelmäßige, verzweigte Querfalten (Rugae)
@@ -290,6 +295,15 @@ float skGloss;`,
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
 roughnessFactor = mix( roughnessFactor, 0.3, skGloss );`,
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
+#ifdef USE_CLEARCOAT
+  // Feuchter Glanz der Eichel: stärkere, glattere Klarlackschicht nur dort
+  material.clearcoat = mix( material.clearcoat, 0.85, skGloss );
+  material.clearcoatRoughness = mix( material.clearcoatRoughness, 0.16, skGloss );
+#endif`,
       );
   };
   return mat;

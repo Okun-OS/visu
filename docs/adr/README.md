@@ -17,3 +17,4 @@ Format: Kontext → Entscheidung → Konsequenzen. Status: *akzeptiert*, *ersetz
 | [0011](0011-anatomische-darstellung-und-hautshader.md) | Anatomische Detaillierung und prozeduraler Hautshader | akzeptiert |
 | [0012](0012-mehrsprachigkeit.md) | Mehrsprachigkeit (Deutsch, Englisch, Französisch) | akzeptiert |
 | [0013](0013-lizenzierte-vorlage-masstreu.md) | Lizenziertes Vorlagenmodell, maßtreu verformt (optional, nie im Repository) | akzeptiert |
+| [0014](0014-oberflaechendetail-eigene-erzeugung.md) | Oberflächendetail aus eigener Erzeugung: Venen als Geometrie, Vorhautwulst, Hodensack (Variante B) | akzeptiert |

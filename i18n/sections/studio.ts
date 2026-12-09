@@ -95,6 +95,10 @@ const de = {
     skinTone: 'Hautton',
     veins: 'Venenzeichnung',
     veinsHelp: 'Wie deutlich die Adern hervortreten – von kaum sichtbar bis sehr ausgeprägt. Nur Darstellung, keine Maßänderung.',
+    veinPattern: 'Venenmuster',
+    veinPatternHelp: 'Verlauf der Venen (dorsale Vene, seitliche Hauptvenen, Seitenäste). Jedes Muster ist fest reproduzierbar; nur Darstellung, keine Maßänderung.',
+    veinPatternNext: 'Anderes Muster',
+    veinPatternLabel: (n: number) => `Muster ${n}`,
     template: 'Fotorealistische Vorlage verwenden',
     templateHelp:
       'Lizenziertes Vorlagenmodell, maßtreu auf die Eingaben verformt (Länge, alle Umfänge, Eichellänge und -umfang, Krümmung). Feinform und Hautbild stammen aus der Vorlage; Kranz-, Unterseiten- und Eichelfarben-Regler wirken nur auf das parametrische Modell.',
@@ -295,6 +299,10 @@ const en: Section = {
     skinTone: 'Skin tone',
     veins: 'Vein visibility',
     veinsHelp: 'How clearly the veins stand out – from barely visible to very pronounced. Display only, no change to measurements.',
+    veinPattern: 'Vein pattern',
+    veinPatternHelp: 'Course of the veins (dorsal vein, lateral main veins, side branches). Each pattern is reproducible; display only, no change to measurements.',
+    veinPatternNext: 'Different pattern',
+    veinPatternLabel: (n) => `Pattern ${n}`,
     template: 'Use photorealistic template',
     templateHelp:
       'Licensed template model, deformed to match your input exactly (length, all girths, glans length and girth, curvature). Fine shape and skin detail come from the template; the corona, underside and glans color sliders only affect the parametric model.',
@@ -493,6 +501,10 @@ const fr: Section = {
     skinTone: 'Teint',
     veins: 'Visibilité des veines',
     veinsHelp: 'À quel point les veines ressortent – de peu visibles à très marquées. Affichage uniquement, aucune modification des mesures.',
+    veinPattern: 'Motif veineux',
+    veinPatternHelp: 'Tracé des veines (veine dorsale, veines latérales principales, ramifications). Chaque motif est reproductible ; affichage uniquement, aucune modification des mesures.',
+    veinPatternNext: 'Autre motif',
+    veinPatternLabel: (n) => `Motif ${n}`,
     template: 'Utiliser le modèle photoréaliste',
     templateHelp:
       'Modèle sous licence, déformé pour correspondre exactement à vos saisies (longueur, toutes les circonférences, longueur et circonférence du gland, courbure). La forme fine et l’aspect de la peau proviennent du modèle ; les curseurs couronne, face inférieure et couleur du gland n’agissent que sur le modèle paramétrique.',

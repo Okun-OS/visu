@@ -130,6 +130,8 @@ export const AppearanceSchema = z.object({
   headHair: HeadHairSchema.optional(),
   /** Ausprägung der Venenzeichnung 0 (kaum sichtbar) … 1 (sehr ausgeprägt); nur Darstellung. */
   veinProminence: finite().optional(),
+  /** Venenmuster (Darstellung): ganzzahliger Musterwert, gleiches Muster → gleiches Venennetz. */
+  veinPattern: z.number().int().min(0).max(9999).optional(),
   /** Farbton der Eichel −1 (blasser) … +1 (kräftiger gerötet); nur Darstellung. */
   glansTone: finite().optional(),
 });
