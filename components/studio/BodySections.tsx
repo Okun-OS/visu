@@ -64,8 +64,8 @@ export function BodySections({
           valueMm={b.heightMm}
           {...(b.heightMm === undefined ? { assumed: dims.heightMm } : {})}
           unit={unit}
-          sliderMinMm={1400}
-          sliderMaxMm={2200}
+          sliderMinMm={1000}
+          sliderMaxMm={2300}
           issues={iss('heightMm')}
           onChange={(v) => setBody('heightMm', v)}
         />
@@ -106,8 +106,8 @@ export function BodySections({
           valueMm={b.legLengthMm}
           {...(b.legLengthMm === undefined ? { assumed: achieved?.legLengthMm ?? dims.legLengthMm } : {})}
           unit={unit}
-          sliderMinMm={600}
-          sliderMaxMm={1050}
+          sliderMinMm={350}
+          sliderMaxMm={1200}
           issues={iss('legLengthMm')}
           onChange={(v) => setBody('legLengthMm', v)}
         />
@@ -119,8 +119,8 @@ export function BodySections({
           valueMm={b.hipHeightMm}
           {...(b.hipHeightMm === undefined && achieved ? { assumed: achieved.hipHeightMm } : {})}
           unit={unit}
-          sliderMinMm={700}
-          sliderMaxMm={1150}
+          sliderMinMm={400}
+          sliderMaxMm={1250}
           issues={iss('hipHeightMm')}
           onChange={(v) => setBody('hipHeightMm', v)}
         />
@@ -132,8 +132,8 @@ export function BodySections({
           valueMm={b.footLengthMm}
           {...(b.footLengthMm === undefined && footShown !== undefined ? { assumed: footShown } : {})}
           unit={unit}
-          sliderMinMm={200}
-          sliderMaxMm={340}
+          sliderMinMm={150}
+          sliderMaxMm={350}
           issues={iss('footLengthMm')}
           onChange={(v) => setBody('footLengthMm', v)}
         />
@@ -193,8 +193,8 @@ export function BodySections({
           valueMm={b.shoulderWidthMm}
           {...(b.shoulderWidthMm === undefined ? { assumed: achieved?.shoulderWidthMm ?? dims.shoulderWidthMm } : {})}
           unit={unit}
-          sliderMinMm={300}
-          sliderMaxMm={550}
+          sliderMinMm={220}
+          sliderMaxMm={600}
           issues={iss('shoulderWidthMm')}
           onChange={(v) => setBody('shoulderWidthMm', v)}
         />
@@ -204,8 +204,8 @@ export function BodySections({
           valueMm={b.hipWidthMm}
           {...(b.hipWidthMm === undefined ? { assumed: achieved?.hipWidthMm ?? dims.hipWidthMm } : {})}
           unit={unit}
-          sliderMinMm={250}
-          sliderMaxMm={500}
+          sliderMinMm={180}
+          sliderMaxMm={550}
           issues={iss('hipWidthMm')}
           onChange={(v) => setBody('hipWidthMm', v)}
         />

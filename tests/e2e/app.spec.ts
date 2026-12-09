@@ -231,6 +231,12 @@ test.describe('Module', () => {
     await expect(feet).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('feet-table')).toContainText('30,8 cm');
     await expect(page.getByTestId('feet-table')).toContainText('24,6 cm');
+    // Standard: aufrecht in einer Reihe; Draufsicht im Raster umschaltbar
+    await expect(page.getByTestId('feet-upright')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('foot-label')).toHaveCount(11);
+    await page.getByTestId('feet-grid').click();
+    await expect(page.getByTestId('foot-label')).toHaveCount(11);
+    await expect(page.getByTestId('feet-table')).toContainText('30,8 cm');
   });
 
   test('Vergleich: aufrecht am Boden, schlaff/erigiert, Überblenden, Querschnitt, Ratemodus', async ({ page }) => {

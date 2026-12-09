@@ -86,8 +86,13 @@ function MetricCard({ view, selectedId, selectedName, showOthers, system }: { vi
   const shown = sel ? [sel, ...others] : others;
   const markers: ChartMarker[] = shown.map((r) => ({ key: r.personId, name: r.name, value: r.value, selected: r === sel, fraction: r.fractionBelow }));
   const marks = shown.map((r) => `${r.name} ${fmt(r.value)}`).join(', ');
-  const sentence = (r: Reading) =>
-    r.fractionBelow === null ? null : (quantity === 'mass' ? t.sentenceWeight : t.sentence)(r.name, `${r.approximate ? '≈ ' : ''}${fmt(r.value)}`, shareText(r.fractionBelow, t, locale), src.text);
+  const sentence = (r: Reading) => {
+    if (r.fractionBelow === null) return null;
+    const v = `${r.approximate ? '≈ ' : ''}${fmt(r.value)}`;
+    // Ganz unten: als „kleiner/leichter als mehr als 99,9 %“ formulieren statt „größer als weniger als 0,1 %“
+    if (r.fractionBelow < 0.001) return (quantity === 'mass' ? t.sentenceLighter : t.sentenceSmaller)(r.name, v, shareText(1 - r.fractionBelow, t, locale), src.text);
+    return (quantity === 'mass' ? t.sentenceWeight : t.sentence)(r.name, v, shareText(r.fractionBelow, t, locale), src.text);
+  };
   // Körper- und Penisdaten liegen im selben Studio; Ansicht und Eingabegruppe passend vorwählen
   const openStudio = () => {
     const st = useSettings.getState();

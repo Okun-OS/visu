@@ -10,7 +10,8 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { effectiveFootLength, shoeSizeFromFootLength } from '@/domain/body/feet';
 import { placePoint } from '@/domain/comparison/arrangement';
-import { applyOrder, feetGrid, type FeetFootprint } from '@/domain/comparison/lineup';
+import { applyOrder, feetGrid, feetRow, type FeetFootprint } from '@/domain/comparison/lineup';
+import type { FeetLayout } from '@/state/compare';
 import type { ProfileContent, ShoeSizeSystem } from '@/domain/measurement/schema';
 import { formatLength, formatNumber, formatPercent, type LengthUnit, type UnitSystem } from '@/domain/units';
 import { HumanBody } from '@/rendering/HumanBody';
@@ -40,6 +41,8 @@ export interface FeetPerson {
   /** Deckflächen der Schnittkante (je Bein konvexe Hülle in x, z) und ihre Höhe. */
   caps: [number, number][][];
   capY: number;
+  /** Aufrecht: rechter Fuß, Ferse am Boden, Zehen nach oben; Lage in der Reihe (z) und Fußmaße (lokal). */
+  upright?: { rowZ: number; heelX: number; midZ: number; halfW: number; length: number };
 }
 
 export interface FeetScene {
@@ -49,6 +52,10 @@ export interface FeetScene {
 
 /** Ausschnitt: alles unterhalb von 11 % der Körpergröße (Knöchel bei ≈ 4 %), weich ausgeblendet. */
 const CROP_SHARE = 0.11;
+/** Aufrecht: kürzerer Ausschnitt (knapp über dem Knöchel), damit nur der Fuß steht. */
+const UPRIGHT_SHARE = 0.07;
+/** Aufrecht: freier Abstand zwischen den Füßen (Platz für Maßband und Beschriftung), mm. */
+const UPRIGHT_GAP_MM = 150;
 /** Abstand der Spalten (Platz vor den Zehen) und der Reihen (Beschriftung oben, Maßband unten), mm. */
 const GAP_X_MM = 150;
 const GAP_Z_MM = 280;
@@ -65,7 +72,7 @@ function footprint(h: FittedHuman): FeetFootprint {
   return { heelX: Math.min(L.heel[0], R.heel[0]), toeX: Math.max(L.toe[0], R.toe[0]), minZ: Math.min(L.minZ, R.minZ), maxZ: Math.max(L.maxZ, R.maxZ) };
 }
 
-export function useFeetScene(fitted: FittedPerson[], order: readonly string[]): FeetScene {
+export function useFeetScene(fitted: FittedPerson[], order: readonly string[], layout: FeetLayout = 'grid'): FeetScene {
   return useMemo((): FeetScene => {
     if (!fitted.length) return { persons: [], bounds: null };
     const byId = new Map(fitted.map((f) => [f.id, f]));
@@ -73,6 +80,7 @@ export function useFeetScene(fitted: FittedPerson[], order: readonly string[]): 
       fitted.map((f) => f.id),
       order,
     ).map((id) => byId.get(id)!);
+    if (layout === 'upright') return uprightScene(chosen);
     const prints = chosen.map((f) => footprint(f.human));
     const grid = feetGrid(prints, { gapXMm: GAP_X_MM, gapZMm: GAP_Z_MM, snapMm: 50, aspect: VIEW_ASPECT });
     const min: [number, number, number] = [Infinity, 0, Infinity];
@@ -110,7 +118,75 @@ export function useFeetScene(fitted: FittedPerson[], order: readonly string[]): 
       };
     });
     return { persons, bounds: { min, max } };
-  }, [fitted, order]);
+  }, [fitted, order, layout]);
+}
+
+/** Füße aufrecht in einer Reihe: je Person der rechte Fuß, Ferse am Boden, Zehen nach oben, Sohle zur Kamera (+x). */
+function uprightScene(chosen: FittedPerson[]): FeetScene {
+  const feet = chosen.map((f) => f.human.landmarks.feet.R);
+  const rowZ = feetRow(
+    feet.map((r) => r.maxZ - r.minZ),
+    UPRIGHT_GAP_MM,
+  );
+  const min: [number, number, number] = [Infinity, -60, Infinity];
+  const max: [number, number, number] = [60, -Infinity, -Infinity];
+  const persons = chosen.map((f, i): FeetPerson => {
+    const r = feet[i]!;
+    const H = f.human.achieved.heightMm;
+    const top = UPRIGHT_SHARE * H;
+    const halfW = (r.maxZ - r.minZ) / 2;
+    const z = rowZ[i]!;
+    min[0] = Math.min(min[0], -top - 20);
+    min[2] = Math.min(min[2], z - halfW - UPRIGHT_GAP_MM / 2);
+    max[2] = Math.max(max[2], z + halfW + UPRIGHT_GAP_MM / 2);
+    // Platz über den Zehen für die Beschriftung
+    max[1] = Math.max(max[1], r.lengthMm + 150);
+    const given = effectiveFootLength(f.content.bodyParameters);
+    const capY = top - 1.5;
+    const sec = legSections(f.human.positions, f.human.indices, f.human.renderVertexCount, capY);
+    return {
+      id: f.id,
+      alias: f.alias,
+      content: f.content,
+      human: f.human,
+      placement: { x: 0, z, yaw: 0 },
+      footMm: f.human.achieved.footLengthMm,
+      basis: given ? given.source : 'model',
+      // Nur der rechte Fuß (z > 0)
+      crop: { min: [-1e5, -100, 0], max: [1e5, top, 1e5], fade: 2 },
+      caps: sec.R.length >= 3 ? [sec.R] : [],
+      capY,
+      upright: { rowZ: z, heelX: r.heel[0], midZ: (r.minZ + r.maxZ) / 2, halfW, length: r.lengthMm },
+    };
+  });
+  return { persons, bounds: { min, max } };
+}
+
+/** Maßband senkrecht neben dem aufrechten Fuß (in der Frontansicht rechts davon), Skala ab dem Boden. */
+function UprightTape({ z, halfW, length, unit }: { z: number; halfW: number; length: number; unit: LengthUnit }) {
+  const z0 = z - halfW - TAPE_OFFSET_MM;
+  const z1 = z0 - TAPE_WIDTH_MM;
+  const geometry = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const x = 2;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([x, 0, z0, x, length, z0, x, 0, z1, x, length, z1]), 3));
+    const u1 = length / TAPE_MM;
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 1, u1, 1, 0, 0, u1, 0]), 2));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]), 3));
+    g.setIndex([0, 2, 1, 1, 2, 3]);
+    return g;
+  }, [z0, z1, length]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ map: tapeTexture(unit), roughness: 0.6, side: THREE.DoubleSide }), [unit]);
+  useEffect(() => () => material.dispose(), [material]);
+  const zl = z + halfW + 6;
+  return (
+    <group>
+      <mesh geometry={geometry} material={material} renderOrder={4} />
+      <Line points={[[3, 0.5, zl], [3, 0.5, z1]]} color="#f2c230" lineWidth={1.5} />
+      <Line points={[[3, length, zl], [3, length, z1]]} color="#f2c230" lineWidth={1.5} />
+    </group>
+  );
 }
 
 /** Schuhsystem für die Anzeige: EU (metrisch) bzw. US (imperial). */
@@ -187,7 +263,9 @@ export function FeetBodies({ persons, items, unit, unitSystem }: { persons: Feet
         const fp = footprint(p.human);
         const shoe = tc.shoeSize(tc.shoeSystem[system], formatShoe(shoeSizeFromFootLength(system, p.footMm)));
         const lines = [...p.alias.split(' · '), `${formatLength(p.footMm, unit)} · ${shoe}`, ...(p.basis === 'measured' ? [] : [tc.feetBasisShort[p.basis]])];
-        const anchor = placePoint(p.placement, [(fp.heelX + fp.toeX) / 2, CROP_SHARE * p.human.achieved.heightMm + 10, fp.minZ - 20]);
+        const anchor: [number, number, number] = p.upright
+          ? [0, p.upright.length + 28, p.upright.rowZ]
+          : placePoint(p.placement, [(fp.heelX + fp.toeX) / 2, CROP_SHARE * p.human.achieved.heightMm + 10, fp.minZ - 20]);
         return { anchor, lines, size: estimateLabelSize(lines, LABEL_MAX_W), nameLines: p.alias.split(' · ').length };
       }),
     [persons, unit, system, tc],
@@ -205,6 +283,29 @@ export function FeetBodies({ persons, items, unit, unitSystem }: { persons: Feet
         const label = labels[idx]!;
         return (
           <group key={p.id}>
+            {p.upright ? (
+              <>
+                {/* Ferse an den Ursprung, dann um +90° um z drehen: Zehen nach oben, Sohle zur Kamera (+x) */}
+                <group position={[0, 0, p.upright.rowZ]} rotation={[0, 0, Math.PI / 2]}>
+                  <group position={[-p.upright.heelX, 0, -p.upright.midZ]}>
+                    <HumanBody
+                      human={p.human}
+                      skinColor={tone.body}
+                      areolaColor={tone.glans}
+                      hairDensity={HAIR[it.content.appearance.bodyHair]}
+                      headHair={false}
+                      medical={false}
+                      crop={p.crop}
+                      showEyes={false}
+                    />
+                    {p.caps.map((hull, i) => (
+                      <LegCap key={i} hull={hull} y={p.capY} color={tone.body} />
+                    ))}
+                  </group>
+                </group>
+                <UprightTape z={p.upright.rowZ} halfW={p.upright.halfW} length={p.upright.length} unit={unit} />
+              </>
+            ) : (
             <group position={[p.placement.x, 0, p.placement.z]}>
               <HumanBody
                 human={p.human}
@@ -221,6 +322,7 @@ export function FeetBodies({ persons, items, unit, unitSystem }: { persons: Feet
               ))}
               <FootTape foot={p.human.landmarks.feet.R} unit={unit} />
             </group>
+            )}
             <Label position={label.anchor} testId="foot-label">
               <div className="dim-label person feet" style={{ borderLeftColor: it.color, maxWidth: LABEL_MAX_W, transform: labelShift(levels[idx] ?? 0, label.size) }}>
                 {label.lines.slice(0, label.nameLines).map((l, i) => (

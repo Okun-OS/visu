@@ -155,3 +155,17 @@ export function staggerLevels(boxes: readonly LabelBox[], gapPx = 4): number[] {
   }
   return levels;
 }
+
+// ------------------------------------------------------------------------ Füße aufrecht in einer Reihe --
+
+/**
+ * Füße aufrecht nebeneinander (Ferse am Boden, Zehen nach oben, Sohle zur Kamera): Mittelpunkte der Füße entlang z.
+ * Platz 1 steht in der Frontansicht links (dort zeigt +z nach links), die Reihe ist um z = 0 zentriert.
+ * `widths`: Fußbreite je Person (mm), `gapMm`: freier Abstand zwischen den Füßen.
+ */
+export function feetRow(widths: readonly number[], gapMm: number): number[] {
+  if (!widths.length) return [];
+  const slot = Math.max(...widths) + gapMm;
+  const n = widths.length;
+  return widths.map((_, i) => ((n - 1) / 2 - i) * slot);
+}

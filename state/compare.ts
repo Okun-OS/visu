@@ -12,6 +12,8 @@ export type CompareScene = 'models' | 'people' | 'feet';
 export type ModelArrangement = 'sideBySide' | 'overlay' | 'tipToTip' | 'upright' | 'blend' | 'sections';
 /** Angezeigter Zustand: wie gespeichert oder umgeschaltet (nur mit eingegebenen Maßen des anderen Zustands). */
 export type StateView = 'stored' | 'erect' | 'flaccid';
+/** Fußvergleich: aufrecht (Ferse am Boden, Zehen nach oben, eine Reihe) oder Draufsicht im Raster. */
+export type FeetLayout = 'upright' | 'grid';
 
 export interface CompareSelectionState {
   ids: string[];
@@ -28,6 +30,7 @@ export interface CompareSelectionState {
   stateOverrides: Record<string, 'erect' | 'flaccid'>;
   /** Maßband an den Modellen. */
   tape: boolean;
+  feetLayout: FeetLayout;
   /** Reihenfolge der Personen in der Reihe (Kennungen; leer = wie ausgewählt). */
   personOrder: string[];
   /** Von Hand verschobene Standorte nebeneinander: Kennung → [x, z] in mm (Boden). */
@@ -36,7 +39,7 @@ export interface CompareSelectionState {
   set: (ids: string[]) => void;
   toggle: (id: string) => void;
   setIncludeDraft: (v: boolean) => void;
-  setView: (v: Partial<Pick<CompareSelectionState, 'scene' | 'modelArrangement' | 'peopleArrangement' | 'partnerId' | 'hands' | 'stateView' | 'stateOverrides' | 'tape'>>) => void;
+  setView: (v: Partial<Pick<CompareSelectionState, 'scene' | 'modelArrangement' | 'peopleArrangement' | 'partnerId' | 'hands' | 'stateView' | 'stateOverrides' | 'tape' | 'feetLayout'>>) => void;
   /** Standort einer Person festhalten (nach dem Verschieben). */
   setPersonPosition: (id: string, x: number, z: number) => void;
   /** Neue Reihenfolge; von Hand verschobene Standorte der genannten Personen (oder aller) entfallen. */
@@ -58,6 +61,7 @@ export const useCompareSelection = create<CompareSelectionState>()(
       stateView: 'stored',
       stateOverrides: {},
       tape: false,
+      feetLayout: 'upright',
       personOrder: [],
       personPositions: {},
       setStateFor: (id, state) => set({ stateOverrides: { ...get().stateOverrides, [id]: state } }),

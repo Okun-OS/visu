@@ -104,7 +104,7 @@ export function ComparePage() {
   const referenceList = referenceObjects(locale);
   // Startansicht passend zur gespeicherten Szene (nebeneinander von vorne, Füße von oben)
   const [view, setView] = useState<CameraMode>(() =>
-    sel.scene === 'feet' ? 'top' : sel.scene === 'people' && sel.peopleArrangement === 'sideBySide' ? 'front' : 'side',
+    sel.scene === 'feet' ? (sel.feetLayout === 'upright' ? 'front' : 'top') : sel.scene === 'people' && sel.peopleArrangement === 'sideBySide' ? 'front' : 'side',
   );
   const scene = sel.scene;
   const modelArr = sel.modelArrangement;
@@ -186,7 +186,7 @@ export function ComparePage() {
     [sel.personOrder, sel.personPositions, dragPos],
   );
   const people = usePeopleScene(scene === 'people' ? fitted : NO_PEOPLE, peopleArr, pair, layout);
-  const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder);
+  const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder, sel.feetLayout);
   const peopleLoading = scene !== 'models' && items.length > 0 && fitted.length === 0;
   const canDrag = scene === 'people' && peopleArr === 'sideBySide';
   // „Vergleich in Worten“: Maße im gezeigten Zustand; Körperpunkte und Modellfüße nur, wenn Körper angepasst sind
@@ -460,7 +460,7 @@ export function ComparePage() {
                   value={scene}
                   onChange={(v) => {
                     sel.setView({ scene: v });
-                    setView(v === 'feet' ? 'top' : v === 'people' ? (peopleArr === 'sideBySide' ? 'front' : 'side') : 'side');
+                    setView(v === 'feet' ? (sel.feetLayout === 'upright' ? 'front' : 'top') : v === 'people' ? (peopleArr === 'sideBySide' ? 'front' : 'side') : 'side');
                   }}
                   options={[
                     { value: 'models', label: tc.sceneModels, testId: 'scene-models' },
@@ -469,6 +469,24 @@ export function ComparePage() {
                   ]}
                 />
               </div>
+              {scene === 'feet' && (
+                <div className="field" data-testid="feet-layout">
+                  <span className="field-label">{tc.feetLayout}</span>
+                  <Segmented
+                    label={tc.feetLayout}
+                    full
+                    value={sel.feetLayout}
+                    onChange={(v) => {
+                      sel.setView({ feetLayout: v });
+                      setView(v === 'upright' ? 'front' : 'top');
+                    }}
+                    options={[
+                      { value: 'upright', label: tc.feetUpright, testId: 'feet-upright' },
+                      { value: 'grid', label: tc.feetGrid, testId: 'feet-grid' },
+                    ]}
+                  />
+                </div>
+              )}
               {scene !== 'feet' && (
               <div className="field">
                 <span className="field-label">{tc.arrangement}</span>
@@ -517,7 +535,7 @@ export function ComparePage() {
                   onReset={sel.resetLayout}
                   canReset={Object.keys(sel.personPositions).some((id) => rowIds.includes(id))}
                   showReset={canDrag}
-                  hint={scene === 'feet' ? tc.feetHint : tc.dragHint}
+                  hint={scene === 'feet' ? (sel.feetLayout === 'upright' ? tc.feetUprightHint : tc.feetHint) : tc.dragHint}
                 />
               )}
               {scene !== 'feet' && (
@@ -726,7 +744,7 @@ export function ComparePage() {
               onViewChange={setView}
               ariaLabel={tc.viewerAria(items.length)}
               extra={nameLabels}
-              refitKey={`${scene}-${peopleZoom}-${modelArr}-${peopleArr}`}
+              refitKey={`${scene}-${peopleZoom}-${modelArr}-${peopleArr}-${sel.feetLayout}`}
               {...(scene === 'people' && people.fitKey ? { fitKey: people.fitKey } : {})}
               {...(scene === 'feet' && feet.bounds
                 ? { extraBounds: feet.bounds }

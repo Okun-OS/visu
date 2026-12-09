@@ -79,17 +79,18 @@ export const SHAPE_RANGES = {
 } as const;
 
 export const BODY_RANGES = {
-  heightMm: { hard: { min: 500, max: 2800 }, soft: { min: 1400, max: 2200 } },
+  /** Weich: auch sehr kleine und sehr große Erwachsene ohne Warnung (z. B. Kleinwuchs ab ≈ 1,00 m). */
+  heightMm: { hard: { min: 500, max: 2800 }, soft: { min: 1000, max: 2300 } },
   weightKg: { hard: { min: 10, max: 400 }, soft: { min: 40, max: 200 } },
   bodyFatPct: { hard: { min: 0, max: 100 }, soft: { min: 3, max: 60 } },
   muscleMassKg: { hard: { min: 1, max: 150 }, soft: { min: 15, max: 80 } },
-  shoulderWidthMm: { hard: { min: 150, max: 900 }, soft: { min: 300, max: 550 } },
-  hipWidthMm: { hard: { min: 150, max: 900 }, soft: { min: 250, max: 500 } },
-  legLengthMm: { hard: { min: 200, max: 1600 }, soft: { min: 600, max: 1050 } },
-  /** Weich: ANSUR II Männer Trochanterhöhe Minimum/Maximum (731–1 095 mm), gerundet und leicht erweitert. */
-  hipHeightMm: { hard: { min: 250, max: 1700 }, soft: { min: 700, max: 1150 } },
-  /** Weich: ANSUR II Männer Fußlänge Minimum/Maximum (216–323 mm), gerundet und leicht erweitert. */
-  footLengthMm: { hard: { min: 100, max: 450 }, soft: { min: 200, max: 340 } },
+  shoulderWidthMm: { hard: { min: 150, max: 900 }, soft: { min: 220, max: 600 } },
+  hipWidthMm: { hard: { min: 150, max: 900 }, soft: { min: 180, max: 550 } },
+  legLengthMm: { hard: { min: 200, max: 1600 }, soft: { min: 350, max: 1200 } },
+  /** Weich: großzügig um ANSUR II (Trochanterhöhe 731–1 095 mm), damit auch sehr kleine/große Erwachsene passen. */
+  hipHeightMm: { hard: { min: 250, max: 1700 }, soft: { min: 400, max: 1250 } },
+  /** Weich: großzügig um ANSUR II (Fußlänge 216–323 mm). */
+  footLengthMm: { hard: { min: 100, max: 450 }, soft: { min: 150, max: 350 } },
   pubicFatPadMm: { hard: { min: 0, max: 150 }, soft: { min: 0, max: 60 } },
   ageYears: { hard: { min: 18, max: 120 }, soft: { min: 18, max: 90 } },
 } as const;

@@ -128,3 +128,15 @@ describe('Versetzte Beschriftungen', () => {
     ])).toEqual([0, 0]);
   });
 });
+
+describe('Füße aufrecht in einer Reihe', () => {
+  it('zentriert, gleicher Abstand, Platz 1 bei größtem z (in der Frontansicht links)', async () => {
+    const { feetRow } = await import('@/domain/comparison/lineup');
+    expect(feetRow([], 100)).toEqual([]);
+    expect(feetRow([100], 150)).toEqual([0]);
+    const z = feetRow([100, 110, 90], 150);
+    expect(z[0]).toBeCloseTo(260, 9);
+    expect(z[1]).toBeCloseTo(0, 9);
+    expect(z[2]).toBeCloseTo(-260, 9);
+  });
+});
