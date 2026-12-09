@@ -11,7 +11,7 @@ import { fromMm, formatLength, formatNumber, formatPercent, type LengthUnit } fr
 import { useLocale, useT } from '@/i18n';
 import { currentTheme, seriesColor } from '@/rendering/palette';
 
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [w, setW] = useState(600);
   useEffect(() => {
@@ -36,7 +36,7 @@ function niceTicks(min: number, max: number, count = 6): number[] {
   return out;
 }
 
-function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
+export function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
   const left = Math.min(Math.max(x + 12, 4), width - 190);
   return (
     <div className="chart-tip" style={{ left, top: Math.max(0, y - 10) }} role="presentation">
