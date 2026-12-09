@@ -25,3 +25,10 @@ export function createCode(length = 10): string {
   while (out.length < length) out.push(createCode(1));
   return out.join('');
 }
+
+/** Zufälliger, gut lesbarer Seed (0 … 999 999) für reproduzierbare Auslosungen. */
+export function createSeed(): number {
+  const b = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(b);
+  return b[0]! % 1_000_000;
+}

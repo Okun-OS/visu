@@ -3,6 +3,7 @@ import type { Competition, Entry } from '@/domain/competition/competition';
 import { setDbForTesting, VisuDatabase } from '@/storage/db';
 import { deleteCompetition, deleteEntry, listCompetitions, listEntries, localOwnerId, putCompetition, putEntries, putEntry } from '@/storage/competitions';
 import { clearCalibrations, latestCalibration, saveCalibration } from '@/storage/calibrations';
+import { commitGuessTarget } from '@/storage/commitment';
 import { clearHistory, listHistory, recordHistory } from '@/storage/history';
 import { getProfile, saveProfile } from '@/storage/profiles';
 import { defaultContent } from '@/domain/measurement/defaults';
@@ -74,6 +75,20 @@ describe('Wettbewerbsspeicher', () => {
     await deleteCompetition('c1');
     expect(await getProfile(p.id)).toBeDefined();
     expect(JSON.stringify(await db.entries.toArray())).not.toContain(p.id);
+  });
+
+  it('Formate, Klassen, Teams und verdeckter Zielwert werden gespeichert und gelesen (ADR-0017)', async () => {
+    const guess = await commitGuessTarget('c1', 142.5, 'manual');
+    const c: Competition = { ...comp, format: 'guess', guess, heightClasses: { boundariesMm: [1700, 1850] }, teams: { minSize: 2 } };
+    await putCompetition(c);
+    await putEntry({ ...entry('a'), bodyHeightMm: 1777, team: 'Nord' });
+    const [stored] = await listCompetitions();
+    expect(stored).toEqual(c);
+    expect(stored!.guess!.reveal).toEqual(guess.reveal);
+    expect((await listEntries('c1'))[0]).toMatchObject({ bodyHeightMm: 1777, team: 'Nord' });
+    // Ältere Datensätze ohne die neuen Felder bleiben lesbar
+    await putCompetition({ ...comp, id: 'old' });
+    expect((await listCompetitions()).find((x) => x.id === 'old')?.format).toBeUndefined();
   });
 
   it('Lokale Besitzer-ID ist stabil und zufällig', async () => {

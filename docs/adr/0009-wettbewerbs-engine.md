@@ -20,3 +20,5 @@ Wettbewerbe sollen freiwillig, privat und ohne Online-Infrastruktur funktioniere
 ## Konsequenzen
 - Private Wettbewerbe funktionieren sofort und offline.
 - Ein späterer Online-Modus (Phase 6) kann dieselbe Engine serverseitig nutzen.
+- Formate (K.-o.-Duelle, Schätz-Duell), Ziel „Körpergröße“, Größenklassen, Team-Wertung und Aufstellung ergänzt
+  [ADR-0017](0017-wettbewerbsformate.md) – abwärtskompatibel, ohne neue Schema-Version.

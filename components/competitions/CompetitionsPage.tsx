@@ -6,14 +6,17 @@ import {
   acceptEntryFile,
   activeEntries,
   CompetitionPackageSchema,
+  competitionFormat,
+  competitionFormatLabel,
+  competitionFromPackage,
   competitionPhase,
-  computeRanking,
   createCompetitionPackage,
   createEntryFile,
   generateSyntheticEntries,
   metricLabel,
-  metricUnit,
   phaseLabel,
+  rankableEntries,
+  requiredExtras,
   revokeInvite,
   submitEntry,
   valueFromProfile,
@@ -21,9 +24,12 @@ import {
   type Competition,
   type Entry,
 } from '@/domain/competition/competition';
+import { DEFAULT_KNOCKOUT } from '@/domain/competition/bracket';
+import { competitionRanking, heightClassesFrom } from '@/domain/competition/formats';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { createCode, createId } from '@/domain/id';
-import { formatLength, formatNumber, formatPercent, formatVolume, lengthUnitFor, parseDecimal, toMm, type UnitSystem } from '@/domain/units';
+import { datasetById, datasetLabel, SOURCES } from '@/domain/statistics/datasets';
+import { formatLength, fromMm, lengthUnitFor, parseDecimal, toMm } from '@/domain/units';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Dialog } from '@/components/ui/Dialog';
 import { toast } from '@/components/ui/toast';
@@ -34,27 +40,13 @@ import { useSettings } from '@/state/settings';
 import { deleteCompetition, deleteEntry, listCompetitions, listEntries, localOwnerId, putCompetition, putEntries, putEntry } from '@/storage/competitions';
 import { listProfiles } from '@/storage/profiles';
 import { CompetitionForm } from './CompetitionForm';
+import { BracketCard, ClassRankingCard, GuessCard, heightClassLabel, LineupCard, TeamRankingCard } from './CompetitionResults';
+import { formatDateTimeShort, formatMetricValue, inputNumber, metricInputUnit, parseMetricInput } from './metricInput';
 
 const PHASE_CLS = { draft: '', scheduled: 'info', open: 'success', closed: '', archived: '' } as const;
 export const EXTERNAL_OWNER = 'external';
 
-export function formatMetricValue(c: Competition, v: number, unitSystem: UnitSystem): string {
-  switch (metricUnit(c.metric)) {
-    case 'mm':
-      return formatLength(v, lengthUnitFor(unitSystem));
-    case 'mm3':
-      return formatVolume(v, unitSystem);
-    case 'ratio':
-      return formatPercent(v, 2);
-    case 'custom':
-      return `${formatNumber(v, 2)}${c.metric.kind === 'custom' && c.metric.unit ? ` ${c.metric.unit}` : ''}`;
-  }
-}
-
-/** Datum und Uhrzeit (kurz) in der Schreibweise der gewählten Sprache. */
-function formatDateTimeShort(iso: string, tag: string): string {
-  return new Date(iso).toLocaleString(tag, { dateStyle: 'short', timeStyle: 'short' });
-}
+const bySubmission = (a: Entry, b: Entry) => Date.parse(a.submittedAt) - Date.parse(b.submittedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** Lokale Besitzer-ID (wird beim ersten Aufruf geschrieben – daher nicht in einer Live-Query). */
 function useOwnerId(): string | undefined {
@@ -112,7 +104,7 @@ export function CompetitionsPage() {
           if (!f) return;
           try {
             const pkg = CompetitionPackageSchema.parse(JSON.parse(await f.text()));
-            const c: Competition = { ...pkg.competition, ownerId: EXTERNAL_OWNER, inviteCodes: pkg.inviteCode ? [{ code: pkg.inviteCode, createdAt: pkg.exportedAt }] : [] };
+            const c: Competition = competitionFromPackage(pkg, EXTERNAL_OWNER);
             await putCompetition(c);
             setSelectedId(c.id);
             toast.success(tc.inviteImported(c.title));
@@ -149,7 +141,9 @@ export function CompetitionsPage() {
                       <span className={`badge ${PHASE_CLS[phase]}`}>{phaseLabel(phase, locale)}</span>
                     </span>
                     <span className="small muted">
-                      {metricLabel(c.metric, locale)} · {tc.direction[c.direction]}
+                      {competitionFormat(c) !== 'ranking' && `${competitionFormatLabel(competitionFormat(c), locale)} · `}
+                      {metricLabel(c.metric, locale)}
+                      {competitionFormat(c) !== 'guess' && ` · ${tc.direction[c.direction]}`}
                       {c.ownerId === EXTERNAL_OWNER && ` · ${tc.invitation}`}
                     </span>
                   </button>
@@ -201,9 +195,21 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
   const unitSystem = useSettings((s) => s.unitSystem);
   const entries = useLiveQuery(() => listEntries(c.id), [c.id]);
   const profiles = useLiveQuery(() => listProfiles(), []);
-  const ranking = useMemo(() => computeRanking(c, entries ?? []), [c, entries]);
   const phase = competitionPhase(c, new Date());
+  const format = competitionFormat(c);
+  const isGuess = format === 'guess';
+  // Rangliste gemäß Format; beim Schätz-Duell erst nach dem Ende. Die Phase löst die Neuberechnung aus,
+  // weil die Auflösung vom aktuellen Zeitpunkt abhängt.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ranking = useMemo(() => competitionRanking(c, entries ?? [], new Date()), [c, entries, phase]);
+  const rows = useMemo(
+    () => ranking ?? rankableEntries(c, entries ?? []).sort(bySubmission).map((entry) => ({ entry, rank: null, tied: false, score: null })),
+    [ranking, c, entries],
+  );
   const external = c.ownerId === EXTERNAL_OWNER;
+  const unit = lengthUnitFor(unitSystem);
+  const dataset = c.metric.kind === 'referenceDeviation' ? datasetById(c.metric.datasetId) : undefined;
+  const knockout = c.knockout ?? DEFAULT_KNOCKOUT;
   const [joinOpen, setJoinOpen] = useState(false);
   const [synthN, setSynthN] = useState(12);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -235,10 +241,36 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
         <div className="card-body">
           {c.description && <p className="muted">{c.description}</p>}
           <dl className="kv">
+            <dt>{tc.format}</dt>
+            <dd data-testid="competition-format-label">{competitionFormatLabel(format, locale)}</dd>
             <dt>{tc.criterion}</dt>
-            <dd>
-              {metricLabel(c.metric, locale)} – {tc.directionWins[c.direction]}
-            </dd>
+            <dd>{metricLabel(c.metric, locale)}</dd>
+            <dt>{tc.goal}</dt>
+            <dd>{isGuess ? tc.goalGuess : tc.directionWins[c.direction]}</dd>
+            {dataset && (
+              <>
+                <dt>{tc.average}</dt>
+                <dd className="small">{tc.averageValue(formatLength(dataset.distribution.meanMm, unit), datasetLabel(dataset, locale), SOURCES[dataset.source].shortCitation)}</dd>
+              </>
+            )}
+            {format === 'knockout' && (
+              <>
+                <dt>{tc.seeding}</dt>
+                <dd>{knockout.seeding === 'value' ? tc.seedingValue : tc.seedingRandom(knockout.seed)}</dd>
+              </>
+            )}
+            {c.heightClasses && (
+              <>
+                <dt>{tc.classes}</dt>
+                <dd className="small">{heightClassesFrom(c.heightClasses.boundariesMm).map((k) => heightClassLabel(k, tc.classRanking, unitSystem)).join(' · ')}</dd>
+              </>
+            )}
+            {c.teams && (
+              <>
+                <dt>{tc.teams}</dt>
+                <dd>{tc.teamsMin(c.teams.minSize)}</dd>
+              </>
+            )}
             <dt>{tc.protocol}</dt>
             <dd className="small">
               {t.enums.state[p.state]}, {t.enums.lengthRef[p.lengthReference]}, {t.enums.lengthPath[p.lengthPath]}, {tc.circumferenceAt(t.enums.circPos[p.primaryCircumference])},{' '}
@@ -292,13 +324,17 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
         </div>
       </div>
 
+      {isGuess && <GuessCard c={c} external={external} />}
+      {format === 'knockout' && <BracketCard c={c} entries={entries ?? []} provisional={phase === 'open' || phase === 'scheduled'} />}
+
       <div className="card">
         <div className="card-head">
           <h2>{tc.ranking}</h2>
           <span className="small faint">{tc.rankingHint}</span>
         </div>
         <div className="card-body">
-          {ranking.length === 0 ? (
+          {isGuess && !ranking && rows.length > 0 && <p className="small muted">{tc.guessPending}</p>}
+          {rows.length === 0 ? (
             <p className="small muted">{tc.noEntries}</p>
           ) : (
             <div className="table-wrap">
@@ -307,7 +343,9 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
                   <tr>
                     <th className="num">{tc.col.rank}</th>
                     <th>{tc.col.pseudonym}</th>
-                    <th className="num">{tc.col.value}</th>
+                    <th className="num">{isGuess ? tc.col.guess : tc.col.value}</th>
+                    {isGuess && <th className="num">{tc.col.difference}</th>}
+                    {c.teams && <th>{tc.col.team}</th>}
                     <th>{tc.col.provenance}</th>
                     <th>{tc.col.submitted}</th>
                     <th className="num">
@@ -316,16 +354,22 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
                   </tr>
                 </thead>
                 <tbody>
-                  {ranking.map((r) => (
+                  {rows.map((r) => (
                     <tr key={r.entry.id}>
                       <td className="num">
-                        {r.rank}
+                        {r.rank ?? '–'}
                         {r.tied && <span className="faint small"> {tc.tied}</span>}
                       </td>
                       <td>{r.entry.pseudonym}</td>
                       <td className="num">{formatMetricValue(c, r.entry.submittedValue, unitSystem)}</td>
+                      {isGuess && <td className="num">{r.score === null ? '–' : formatMetricValue(c, r.score, unitSystem)}</td>}
+                      {c.teams && <td>{r.entry.team ?? '–'}</td>}
                       <td>
-                        {r.entry.provenance === 'synthetic' ? <span className="badge info">{tc.synthetic}</span> : <span className="badge warning">{t.provenance.selfReported.badge}</span>}
+                        {r.entry.provenance === 'synthetic' ? (
+                          <span className="badge info">{tc.synthetic}</span>
+                        ) : (
+                          <span className="badge warning">{isGuess ? tc.guessBadge : t.provenance.selfReported.badge}</span>
+                        )}
                       </td>
                       <td className="small muted">{formatDateTimeShort(r.entry.submittedAt, tag)}</td>
                       <td className="num">
@@ -369,6 +413,10 @@ function CompetitionDetail({ c, onEdit, onDeleted }: { c: Competition; onEdit: (
           )}
         </div>
       </div>
+
+      <ClassRankingCard c={c} entries={entries ?? []} />
+      <TeamRankingCard c={c} entries={entries ?? []} />
+      {!isGuess && (phase === 'open' || phase === 'closed' || phase === 'archived') && ranking && <LineupCard c={c} ranking={ranking} />}
 
       {!external && (
         <div className="grid-2 comp-tools">
@@ -537,25 +585,45 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
   const locale = useLocale();
   const unitSystem = useSettings((s) => s.unitSystem);
   const unit = lengthUnitFor(unitSystem);
-  const [source, setSource] = useState<'profile' | 'manual'>(profiles.length ? 'profile' : 'manual');
+  const sep = locale === 'en' ? '.' : ',';
+  const isGuess = competitionFormat(c) === 'guess';
+  // Ein Tipp stammt nie aus einem Profil.
+  const [source, setSource] = useState<'profile' | 'manual'>(profiles.length && !isGuess ? 'profile' : 'manual');
   const [profileId, setProfileId] = useState(profiles[0]?.id ?? '');
   const [manual, setManual] = useState('');
   const [pseudonym, setPseudonym] = useState('');
   const [consent, setConsent] = useState(false);
   const [invite, setInvite] = useState(c.inviteCodes.length === 1 && external ? c.inviteCodes[0]!.code : '');
-  const mu = metricUnit(c.metric);
+  // Zusatzangaben (nur, wenn der Wettbewerb sie benötigt; jeweils eigene Freigabe)
+  const extras = requiredExtras(c);
+  const [heightText, setHeightText] = useState('');
+  const [heightConsent, setHeightConsent] = useState(false);
+  const [team, setTeam] = useState('');
+  const [teamConsent, setTeamConsent] = useState(false);
 
+  const dataset = c.metric.kind === 'referenceDeviation' ? datasetById(c.metric.datasetId) : undefined;
   const profile = profiles.find((p) => p.id === profileId);
   const fromProfile = useMemo(() => {
     if (!profile) return null;
     const d = computeModelData(profile, 'low', { locale, lengthUnit: unit });
     return d.metrics ? valueFromProfile(c.metric, profile, d.metrics) : null;
   }, [profile, c.metric, locale, unit]);
-  const manualParsed = parseDecimal(manual);
-  const manualValue = manualParsed === null ? null : mu === 'mm' ? toMm(manualParsed, unit) : mu === 'mm3' ? manualParsed * (unitSystem === 'imperial' ? 16387.064 : 1000) : mu === 'ratio' ? manualParsed / 100 : manualParsed;
+  // „Am nächsten am Durchschnitt“: Eingabe ist der Messwert, übermittelt wird nur |Wert − Mittelwert|.
+  const manualParsed = parseMetricInput(c, manual, unitSystem);
+  const manualValue = manualParsed === null ? null : dataset ? Math.abs(manualParsed - dataset.distribution.meanMm) : manualParsed;
   const value = source === 'profile' ? fromProfile : manualValue;
-  const protocol = source === 'profile' && profile ? profile.measurementProtocol : c.protocol;
-  const manualUnit = mu === 'mm' ? unit : mu === 'mm3' ? (unitSystem === 'imperial' ? 'in³' : 'ml') : mu === 'ratio' ? '%' : c.metric.kind === 'custom' ? c.metric.unit : '';
+  // Messprotokoll nur bei Messwerten am Penis; sonst (Tipp, Körpergröße, freies Kriterium) das des Wettbewerbs –
+  // so verrät der Eintrag nichts weiter über das Profil.
+  const showProtocol = !isGuess && c.metric.kind !== 'bodyHeight' && c.metric.kind !== 'custom';
+  const protocol = source === 'profile' && profile && showProtocol ? profile.measurementProtocol : c.protocol;
+  const manualUnit = metricInputUnit(c, unitSystem);
+
+  const heightGiven = extras.includes('bodyHeight') && heightText.trim() !== '';
+  const heightParsed = parseDecimal(heightText);
+  const heightMm = heightParsed === null ? null : toMm(heightParsed, unit);
+  const profileHeight = source === 'profile' ? profile?.bodyParameters.heightMm : undefined;
+  const teamGiven = extras.includes('team') && team.trim() !== '';
+  const releasedExtras = [...(heightGiven && heightConsent ? [tj.extraHeight] : []), ...(teamGiven && teamConsent ? [tj.extraTeam] : [])];
 
   return (
     <Dialog
@@ -581,7 +649,24 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
                 primaryCircumference: protocol.primaryCircumference,
                 measuredBy: protocol.measuredBy,
               };
-              const r = submitEntry(c, entries, { pseudonym, value, protocol: proto, provenance: 'selfReported', consent, ...(external && invite.trim() ? { inviteCode: invite } : {}) }, new Date(), createId(), { ownerLocal: !external, locale });
+              const r = submitEntry(
+                c,
+                entries,
+                {
+                  pseudonym,
+                  value,
+                  protocol: proto,
+                  provenance: 'selfReported',
+                  consent,
+                  ...(external && invite.trim() ? { inviteCode: invite } : {}),
+                  // Ungültige Eingabe wird nicht still verworfen, sondern von der Prüfung ausdrücklich gemeldet.
+                  ...(heightGiven ? { bodyHeightMm: heightMm ?? Number.NaN, bodyHeightConsent: heightConsent } : {}),
+                  ...(teamGiven ? { team, teamConsent } : {}),
+                },
+                new Date(),
+                createId(),
+                { ownerLocal: !external, locale },
+              );
               if (!r.ok) return toast.error(r.errors.join(' '));
               await putEntry(r.entry);
               if (external) downloadText(tc.entryFileName(c.id.slice(0, 8)), JSON.stringify(createEntryFile(r.entry, new Date()), null, 2));
@@ -595,14 +680,16 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
         </>
       }
     >
-      <div className="segmented full" role="radiogroup" aria-label={tj.source}>
-        <button type="button" role="radio" aria-checked={source === 'profile'} disabled={!profiles.length} onClick={() => setSource('profile')}>
-          {tj.fromProfile}
-        </button>
-        <button type="button" role="radio" aria-checked={source === 'manual'} onClick={() => setSource('manual')}>
-          {tj.manual}
-        </button>
-      </div>
+      {!isGuess && (
+        <div className="segmented full" role="radiogroup" aria-label={tj.source}>
+          <button type="button" role="radio" aria-checked={source === 'profile'} disabled={!profiles.length} onClick={() => setSource('profile')}>
+            {tj.fromProfile}
+          </button>
+          <button type="button" role="radio" aria-checked={source === 'manual'} onClick={() => setSource('manual')}>
+            {tj.manual}
+          </button>
+        </div>
+      )}
       {source === 'profile' ? (
         <div className="field">
           <label className="field-label" htmlFor="j-prof">
@@ -615,23 +702,29 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
               </option>
             ))}
           </select>
-          <p className="small muted">{tj.profileNote}</p>
+          {fromProfile === null ? <p className="field-msg error">{tj.profileNoValue}</p> : <p className="small muted">{tj.profileNote}</p>}
         </div>
       ) : (
         <div className="field">
           <label className="field-label" htmlFor="j-val">
-            {metricLabel(c.metric, locale)} {manualUnit && `(${manualUnit})`}
+            {isGuess ? tj.guessValue : dataset ? tj.measuredValue : metricLabel(c.metric, locale)} {manualUnit && `(${manualUnit})`}
           </label>
           <input id="j-val" className="input" inputMode="decimal" value={manual} onChange={(e) => setManual(e.target.value)} data-testid="join-value" />
+          {isGuess && <p className="small muted">{tj.guessNote}</p>}
         </div>
       )}
+      {dataset && <p className="small muted">{tj.deviationNote(formatLength(dataset.distribution.meanMm, unit), `${datasetLabel(dataset, locale)}, ${SOURCES[dataset.source].shortCitation}`)}</p>}
       <div className="callout">
         <span className="small">
-          {source === 'manual' && tj.measuredPerProtocol}
-          {tj.releasedValue}
+          {source === 'manual' && showProtocol && tj.measuredPerProtocol}
+          {isGuess ? tj.releasedGuess : tj.releasedValue}
           <strong data-testid="join-preview">{value === null ? '–' : formatMetricValue(c, value, unitSystem)}</strong>
-          {tj.protocol}
-          {t.enums.state[protocol.state]}, {t.enums.lengthRef[protocol.lengthReference]}
+          {showProtocol && (
+            <>
+              {tj.protocol}
+              {t.enums.state[protocol.state]}, {t.enums.lengthRef[protocol.lengthReference]}
+            </>
+          )}
         </span>
       </div>
       <div className="grid-2">
@@ -650,9 +743,56 @@ function JoinDialog({ c, entries, profiles, external, onClose }: { c: Competitio
           </div>
         )}
       </div>
+      {extras.length > 0 && (
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }} data-testid="join-extras">
+          <legend className="field-label">{tj.extras}</legend>
+          {extras.includes('bodyHeight') && (
+            <div className="field">
+              <label className="field-label" htmlFor="j-height">
+                {tj.height(unit)}
+              </label>
+              <div className="row" style={{ flexWrap: 'nowrap' }}>
+                <input
+                  id="j-height"
+                  className="input"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={heightText}
+                  aria-invalid={heightGiven && heightMm === null}
+                  onChange={(e) => setHeightText(e.target.value)}
+                  data-testid="join-height"
+                />
+                {profileHeight !== undefined && (
+                  <button type="button" className="btn btn-sm" onClick={() => setHeightText(inputNumber(fromMm(profileHeight, unit), sep))}>
+                    {tj.heightFromProfile(formatLength(profileHeight, unit))}
+                  </button>
+                )}
+              </div>
+              {heightGiven && heightMm === null ? <p className="field-msg error">{t.common.invalidNumber}</p> : <p className="small muted">{tj.heightHelp}</p>}
+              <label className="switch">
+                <input type="checkbox" checked={heightConsent} onChange={(e) => setHeightConsent(e.target.checked)} data-testid="join-height-consent" />
+                <span className="small">{tj.heightConsent}</span>
+              </label>
+            </div>
+          )}
+          {extras.includes('team') && (
+            <div className="field">
+              <label className="field-label" htmlFor="j-team">
+                {tj.team}
+              </label>
+              <input id="j-team" className="input" maxLength={40} autoComplete="off" value={team} onChange={(e) => setTeam(e.target.value)} data-testid="join-team" />
+              <p className="small muted">{tj.teamHelp}</p>
+              <label className="switch">
+                <input type="checkbox" checked={teamConsent} onChange={(e) => setTeamConsent(e.target.checked)} data-testid="join-team-consent" />
+                <span className="small">{tj.teamConsent}</span>
+              </label>
+            </div>
+          )}
+        </fieldset>
+      )}
       <label className="switch">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="join-consent" />
-        <span className="small">{tj.consent(external)}</span>
+        <span className="small">{tj.consent(external, releasedExtras)}</span>
       </label>
     </Dialog>
   );
