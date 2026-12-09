@@ -16,7 +16,20 @@ import type { ScenePerson } from './usePeopleScene';
 
 const HAIR: Record<ProfileContent['appearance']['bodyHair'], number> = { none: 0, light: 0.35, medium: 0.65, dense: 1 };
 
-export function PeopleBodies({ persons, items, unit }: { persons: ScenePerson[]; items: { id: string; content: ProfileContent; color: string }[]; unit: LengthUnit }) {
+export function PeopleBodies({
+  persons,
+  items,
+  unit,
+  showLabels = true,
+  onBodyClick,
+}: {
+  persons: ScenePerson[];
+  items: { id: string; content: ProfileContent; color: string }[];
+  unit: LengthUnit;
+  showLabels?: boolean;
+  /** Klick auf einen Körper (z. B. Zoom auf das Becken). */
+  onBodyClick?: () => void;
+}) {
   return (
     <>
       {persons.map((p, idx) => {
@@ -26,7 +39,20 @@ export function PeopleBodies({ persons, items, unit }: { persons: ScenePerson[];
         const eyeX = (p.human.landmarks.eyes[0]!.center[0] + p.human.landmarks.eyes[1]!.center[0]) / 2;
         return (
           <group key={p.id}>
-            <group position={[p.placement.x, 0, p.placement.z]} rotation={[0, p.placement.yaw, 0]}>
+            <group
+              position={[p.placement.x, 0, p.placement.z]}
+              rotation={[0, p.placement.yaw, 0]}
+              {...(onBodyClick
+                ? {
+                    onClick: (e: { stopPropagation: () => void; delta: number }) => {
+                      // Nur echte Klicks, kein Verschieben der Ansicht
+                      if (e.delta > 4) return;
+                      e.stopPropagation();
+                      onBodyClick();
+                    },
+                  }
+                : {})}
+            >
               <HumanBody
                 human={p.human}
                 skinColor={tone.body}
@@ -36,12 +62,14 @@ export function PeopleBodies({ persons, items, unit }: { persons: ScenePerson[];
                 medical={false}
               />
             </group>
+            {showLabels && (
             <Label position={placePoint(p.placement, [eyeX - 60, p.heightMm + 70 + (idx > 0 && Math.abs(persons[idx - 1]!.heightMm - p.heightMm) < 120 ? 110 * (idx % 2) : 0), 0])} testId="person-label">
               <div className="dim-label person" style={{ borderLeftColor: it.color }}>
                 {p.alias}
                 <span>{formatLength(p.heightMm, unit)}</span>
               </div>
             </Label>
+            )}
           </group>
         );
       })}

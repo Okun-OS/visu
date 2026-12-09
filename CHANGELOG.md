@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0 – 2026-12-09 (Lebendiger Vergleich, Vorhaut in der Vorlage, Vorlage im Repository)
+
+### Hinzugefügt
+- Fotorealistische Vorlage „Realistic Penis Rigged“ (ThineCrawler, CC BY-SA 4.0) im Repository, mit Lizenzdatei und
+  Bereich „Lizenzen & Quellen“ in den Einstellungen
+- Vorhaut stufenlos über die Eichel (Regler „Bedeckung der Eichel“), aus dem Vorhaut-Regler der Vorlage exportiert und
+  maßtreu mitverformt
+- Vergleich: „Aufrecht am Boden“, Zustand erigiert/schlaff gesamt und je Modell (nur mit eingegebenen Maßen),
+  Überblenden A → B, Querschnitt-Scheiben, Ratemodus mit Aufdecken
+- Animierte Übergänge: Modelle wachsen beim Erscheinen und wachsen/schrumpfen bei Zustandswechsel; sanfte Kamerafahrten;
+  Karten blenden ein (bei „Bewegung reduzieren“ ohne Animation)
+- Maßband zum Anlegen (rollt sich ab, cm- bzw. inch-Skala), im Vergleich und im Studio
+- Datenleiste unter dem Viewer: Werte je Modell nebeneinander, Zahlen laufen bei Änderungen mit
+- Ganzer Körper: Zoom auf das Becken (Schalter oder Klick auf einen Körper), keine Zahlen am Penis
+- Studio: zweiter Zustand (z. B. schlaff) eingeben und verlustfrei umschalten
+
+### Geändert
+- Handbreiten nur noch als Ringe (ohne Füllung); Ratemodus mit echter Haut statt dunkler Silhouetten
+- Am ganzen Körper gilt immer die echte Pose (schlaff hängend)
+
 ## 0.7.0 – 2026-12-09 (Hauttexturen, neue Vergleichsarten, Beispielpersonen)
 
 ### Hinzugefügt

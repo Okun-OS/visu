@@ -9,7 +9,7 @@
 import { OrbitControls } from '@react-three/drei';
 import { EffectComposer, N8AO, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -28,6 +28,8 @@ import { scrotumDimensions } from './geometry/scrotum';
 import { LabelLayerContext } from './parts/Label';
 import { BasePlane, Lighting, MeasureGrid, ReferenceObject3D, type Bounds } from './parts/Scenery';
 import { HandBands } from './parts/HandBands';
+import { ModelTransition, prefersReducedMotion } from './parts/ModelTransition';
+import { TapeMeasure } from './parts/TapeMeasure';
 import { skinTone } from './skin';
 
 export interface ViewerModel {
@@ -48,6 +50,10 @@ export interface ViewerModel {
   yaw?: number;
   /** Handbreiten entlang der Mittellinie anzeigen (Veranschaulichung, ANSUR II). */
   handBands?: { breadthMm: number; color: string; format?: (n: number) => string };
+  /** Übergänge animieren (Wachsen/Schrumpfen bei Maßänderung, Erscheinen). */
+  animate?: boolean;
+  /** Maßband seitlich am Modell (side: Seite zur Kamera, −1 bei um 180° gedrehten Modellen). */
+  tape?: { label?: string; side?: 1 | -1 };
 }
 
 /**
@@ -151,6 +157,8 @@ export interface ModelViewerProps {
   ariaLabel: string;
   /** Umgebungsverdeckung (AO) und Tone-Mapping per Postprocessing (realistischer Modus). */
   highQuality?: boolean;
+  /** Ändern erzwingt ein Neu-Einpassen der Kamera, auch nach manuellem Verschieben (z. B. Zoom auf das Becken). */
+  refitKey?: string;
 }
 
 const VIEW_DIR: Record<CameraMode, { pos: THREE.Vector3; up: THREE.Vector3 }> = {
@@ -212,7 +220,7 @@ function transformedBounds(models: ViewerModel[], refs: PlacedReference[], extra
   return { min, max };
 }
 
-function CameraRig({ view, bounds, oneToOne, fitToken, fitKey }: { view: CameraMode; bounds: Bounds; oneToOne: number | null; fitToken: number; fitKey: string }) {
+function CameraRig({ view, bounds, oneToOne, fitToken, fitKey, refitKey }: { view: CameraMode; bounds: Bounds; oneToOne: number | null; fitToken: number; fitKey: string; refitKey: string }) {
   // Kamera und Controls werden innerhalb der Effekte über `get()` gelesen und dort verändert
   // (Three.js-Objekte sind veränderlich; React-State bleibt unberührt).
   const get = useThree((s) => s.get);
@@ -221,12 +229,18 @@ function CameraRig({ view, bounds, oneToOne, fitToken, fitKey }: { view: CameraM
   const controls = useThree((s) => s.controls);
   const userMoved = useRef(false);
   const prevView = useRef<CameraMode | null>(null);
+  // Sanfte Kamerafahrt zwischen alter und neuer Einpassung (nicht beim ersten Einpassen, nicht im 1:1-Modus)
+  const flight = useRef<{ start: number; from: CamPose; to: CamPose } | null>(null);
+  const fitted = useRef(false);
+  const prevRefit = useRef(refitKey);
+  const prevToken = useRef(fitToken);
 
   useEffect(() => {
     const c = get().controls as unknown as OrbitControlsImpl | null;
     if (!c) return;
     const onStart = () => {
       userMoved.current = true;
+      flight.current = null;
     };
     c.addEventListener('start', onStart);
     return () => c.removeEventListener('start', onStart);
@@ -235,14 +249,78 @@ function CameraRig({ view, bounds, oneToOne, fitToken, fitKey }: { view: CameraM
   useEffect(() => {
     const viewChanged = prevView.current !== view;
     prevView.current = view;
-    if (!viewChanged && userMoved.current && !oneToOne) return;
+    // Ausdrücklich angefordertes Einpassen (Knopf „Einpassen“, Zoom-Wechsel) gilt auch nach manuellem Verschieben
+    const forced = prevRefit.current !== refitKey || prevToken.current !== fitToken;
+    prevRefit.current = refitKey;
+    prevToken.current = fitToken;
+    if (!viewChanged && !forced && userMoved.current && !oneToOne) return;
     userMoved.current = false;
     const state = get();
-    fitCamera(state.camera as THREE.OrthographicCamera, state.controls as unknown as OrbitControlsImpl | null, view, bounds, width, height, oneToOne);
+    const cam = state.camera as THREE.OrthographicCamera;
+    const ctl = state.controls as unknown as OrbitControlsImpl | null;
+    const from = camPose(cam, ctl);
+    fitCamera(cam, ctl, view, bounds, width, height, oneToOne);
+    if (fitted.current && !oneToOne && !prefersReducedMotion()) {
+      flight.current = { start: performance.now(), from, to: camPose(cam, ctl) };
+      applyPose(cam, ctl, from);
+    }
+    fitted.current = true;
     state.invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, fitKey, width, height, oneToOne, fitToken, controls, get]);
+  }, [view, fitKey, width, height, oneToOne, fitToken, refitKey, controls, get]);
+
+  useFrame((state) => {
+    const f = flight.current;
+    if (!f) return;
+    const t = Math.min(1, (performance.now() - f.start) / 550);
+    const k = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    applyPose(state.camera as THREE.OrthographicCamera, state.controls as unknown as OrbitControlsImpl | null, lerpPose(f.from, f.to, k));
+    if (t >= 1) flight.current = null;
+    state.invalidate();
+  });
   return null;
+}
+
+interface CamPose {
+  target: THREE.Vector3;
+  dir: THREE.Vector3;
+  dist: number;
+  up: THREE.Vector3;
+  zoom: number;
+}
+
+function camPose(cam: THREE.OrthographicCamera, controls: OrbitControlsImpl | null): CamPose {
+  const target = controls ? controls.target.clone() : new THREE.Vector3();
+  const off = cam.position.clone().sub(target);
+  const dist = off.length() || 1;
+  return { target, dir: off.divideScalar(dist), dist, up: cam.up.clone(), zoom: cam.zoom };
+}
+
+function lerpPose(a: CamPose, b: CamPose, k: number): CamPose {
+  const dir = a.dir.clone().lerp(b.dir, k);
+  if (dir.lengthSq() < 1e-8) dir.copy(b.dir);
+  const up = a.up.clone().lerp(b.up, k);
+  if (up.lengthSq() < 1e-8) up.copy(b.up);
+  return {
+    target: a.target.clone().lerp(b.target, k),
+    dir: dir.normalize(),
+    dist: a.dist + (b.dist - a.dist) * k,
+    up: up.normalize(),
+    // Zoom logarithmisch interpolieren (gleichmäßiger Eindruck)
+    zoom: Math.exp(Math.log(a.zoom) + (Math.log(b.zoom) - Math.log(a.zoom)) * k),
+  };
+}
+
+function applyPose(cam: THREE.OrthographicCamera, controls: OrbitControlsImpl | null, p: CamPose): void {
+  cam.up.copy(p.up);
+  cam.position.copy(p.target).addScaledVector(p.dir, p.dist);
+  cam.lookAt(p.target);
+  cam.zoom = p.zoom;
+  cam.updateProjectionMatrix();
+  if (controls) {
+    controls.target.copy(p.target);
+    controls.update();
+  }
 }
 
 /** Positioniert die orthografische Kamera für eine Ansicht und passt den Zoom ein (oder setzt 1:1). */
@@ -360,7 +438,12 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
                   medical={medical}
                 />
               ))}
-            <group rotation={[0, 0, m.elevationRad]}>
+            <ModelTransition
+              length={m.metrics.visibleArcLengthMm}
+              girth={m.metrics.crossSections[1]?.circumferenceMm ?? m.metrics.crossSections[0]!.circumferenceMm}
+              elevation={m.elevationRad}
+              enabled={!!m.animate}
+            >
               {usesTemplate(props.template, m, medical) ? (
                 <TemplateModel
                   template={props.template!}
@@ -376,7 +459,8 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
                 <Dimensions meshes={m.meshes} metrics={m.metrics} unit={unit} view={view} showCenterline={showCenterline} compact={!!m.compactLabels} />
               )}
               {m.handBands && <HandBands profile={m.meshes.profile} breadthMm={m.handBands.breadthMm} color={m.handBands.color} {...(m.handBands.format ? { format: m.handBands.format } : {})} />}
-            </group>
+              {m.tape && <TapeMeasure profile={m.meshes.profile} unit={unit} side={m.tape.side ?? 1} {...(m.tape.label ? { label: m.tape.label } : {})} />}
+            </ModelTransition>
           </group>
         ))}
         {references.map((r) => (
@@ -392,7 +476,7 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
           zoomToCursor
           mouseButtons={{ LEFT: view === 'free' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
         />
-        <CameraRig view={view} bounds={bounds} oneToOne={oneToOne} fitToken={fitToken} fitKey={fitKey} />
+        <CameraRig view={view} bounds={bounds} oneToOne={oneToOne} fitToken={fitToken} fitKey={fitKey} refitKey={props.refitKey ?? ''} />
         {props.highQuality && !medical && (
           <EffectComposer multisampling={4}>
             {/* Kontaktschatten in Furchen und Übergängen; Radius in mm (Weltmaßstab) */}

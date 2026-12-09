@@ -200,7 +200,7 @@ export function parseGlb(buffer) {
 }
 
 /** Packt Netz + Bilder in Manifest (JSON) und maskierten Binärblock. */
-export function packTemplate({ positions, uvs, indices, images, hints, license, source, variant, parts: extraParts, preview, glansMask }) {
+export function packTemplate({ positions, uvs, indices, images, hints, license, source, variant, parts: extraParts, preview, glansMask, morphs }) {
   const parts = [];
   let offset = 0;
   const push = (bytes) => {
@@ -220,6 +220,15 @@ export function packTemplate({ positions, uvs, indices, images, hints, license, 
     uvs: uvs ? push(asBytes(uvs)) : null,
     indices: push(asBytes(indices)),
     glansMask: glansMask ? push(glansMask) : null,
+    // Zusatzformen gleicher Topologie (z. B. Vorhaut halb/ganz über der Eichel)
+    ...(morphs?.length
+      ? {
+          morphs: morphs.map((m) => {
+            if (m.positions.length !== positions.length) throw new Error(`Zusatzform ${m.name} ${m.level}: Vertexzahl passt nicht`);
+            return { name: m.name, level: m.level, ...push(asBytes(m.positions)) };
+          }),
+        }
+      : {}),
   };
   const textures = images.map((im) => ({ kind: im.kind, mime: im.mime, ...push(im.bytes) }));
   // Zusatzteile (z. B. Hodensack): werden nicht verformt, nur starr mitgeführt

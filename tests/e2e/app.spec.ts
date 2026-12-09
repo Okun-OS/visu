@@ -179,6 +179,11 @@ test.describe('Module', () => {
     await expect(reach).toContainText('Scheitel von Beispiel: sehr klein (160 cm)');
     await expect(reach).toContainText('der Körpergröße');
     await expect(page.getByTestId('person-label')).toHaveCount(2);
+    // Zoom auf das Becken: Namensschilder über den Köpfen werden ausgeblendet, zurück zeigt sie wieder
+    await page.getByRole('radio', { name: 'Becken (Zoom)' }).click();
+    await expect(page.getByTestId('person-label')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Ganzer Körper' }).nth(1).click();
+    await expect(page.getByTestId('person-label')).toHaveCount(2);
     // Messwerte der Modelle unverändert (Tabelle)
     const table = page.getByTestId('diff-table');
     await expect(table).toContainText('10,6 cm');
@@ -210,6 +215,17 @@ test.describe('Module', () => {
     await expect(table).toContainText('11,5 cm');
     await page.getByRole('radio', { name: 'Wie gespeichert' }).click();
     await expect(table).toContainText('15,6 cm');
+    // Zustand je Modell über die Datenleiste; Maßband ein- und ausblendbar
+    const strip = page.getByTestId('model-strip');
+    await expect(strip.locator('.model-card')).toHaveCount(2);
+    await strip.locator('.model-card').first().getByRole('button', { name: 'Schlaff' }).click();
+    await expect(strip.locator('.model-card').first()).toContainText('6,8 cm');
+    await expect(strip.locator('.model-card').nth(1)).toContainText('15,6 cm');
+    await page.getByLabel('Maßband anlegen').check();
+    await expect(page.getByTestId('tape-label').first()).toBeVisible();
+    await page.getByLabel('Maßband anlegen').uncheck();
+    await expect(page.getByTestId('tape-label')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Wie gespeichert' }).click();
     // Überblenden
     await page.getByTestId('arrangement').selectOption('blend');
     await expect(page.getByTestId('blend-info')).toContainText('Zwischenform 50 % A / 50 % B');
@@ -380,8 +396,10 @@ test.describe('Module', () => {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Studio' }).first()).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Body' }).first()).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/body\/$/);
+    // Unter Last (parallele Tests, Software-WebGL) kann der Seitenwechsel länger dauern
+    await expect(page).toHaveURL(/\/body\/$/, { timeout: 15_000 });
   });
 });
 

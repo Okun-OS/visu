@@ -8,7 +8,7 @@ import type { ProfileContent } from '@/domain/measurement/schema';
 import { centerlineFrame, tipPosition } from '@/domain/model/centerline';
 import { coronaRimPerimeter, createModelProfile } from '@/domain/model/profile';
 import { axialMap, deformTemplate, placeRigidPart } from '@/rendering/template/deform';
-import { parameterizeTemplate, segmentsEnvelopePerimeter, sliceByField } from '@/rendering/template/parameterize';
+import { parameterizeMorph, parameterizeTemplate, segmentsEnvelopePerimeter, sliceByField } from '@/rendering/template/parameterize';
 import { makeSyntheticTemplate } from '../fixtures/syntheticTemplate';
 
 const synth = makeSyntheticTemplate();
@@ -96,6 +96,34 @@ describe('Vorlage mit Eichelmaske', () => {
     expect(Math.abs(pm.coronaDorsalS / 0.001 - synth.truth.crestDorsal)).toBeLessThan(1.5);
     const n = pm.rim.s.length;
     expect(pm.rim.s[n / 2]! - pm.rim.s[0]!).toBeGreaterThan(0.008); // schräg: ventral weiter distal
+  });
+});
+
+describe('Zusatzform (Vorhaut) im Rahmen der Grundform', () => {
+  it('Grundform als Zusatzform ergibt dieselbe Parametrisierung und Verformung', () => {
+    const m = parameterizeMorph(param, synth.mesh.positions);
+    expect(m.stations).toBe(param.stations);
+    expect(m.rim).toBe(param.rim);
+    for (let v = 0; v < param.vertexCount; v += 37) {
+      expect(m.s[v]).toBeCloseTo(param.s[v]!, 5);
+      expect(m.rho[v]).toBeCloseTo(param.rho[v]!, 5);
+    }
+    const p = profileFor();
+    const a = deformTemplate(param, p).positions;
+    const b = deformTemplate(m, p).positions;
+    for (let i = 0; i < a.length; i += 101) expect(b[i]).toBeCloseTo(a[i]!, 4);
+  });
+  it('Punkte über die Spitze hinaus bleiben vor der Spitze (Vorhaut-Überstand) und Vertexzahl wird geprüft', () => {
+    const moved = synth.mesh.positions.slice();
+    // Alle Punkte 2 Einheiten entlang der Achse Basis→Spitze verschieben
+    const ax = synth.hints.tip.map((t, i) => t - synth.hints.base[i]!);
+    const len = Math.hypot(...ax);
+    for (let v = 0; v < moved.length / 3; v++) for (let k = 0; k < 3; k++) moved[v * 3 + k] = moved[v * 3 + k]! + (ax[k]! / len) * 2;
+    const m = parameterizeMorph(param, moved);
+    let maxS = 0;
+    for (let v = 0; v < m.vertexCount; v++) maxS = Math.max(maxS, m.s[v]!);
+    expect(maxS).toBeGreaterThan(param.length + 1.5);
+    expect(() => parameterizeMorph(param, moved.subarray(3))).toThrow(/Vertexzahl/);
   });
 });
 

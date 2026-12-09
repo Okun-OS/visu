@@ -1845,3 +1845,113 @@ figure.chart figcaption {
 .reach-list li strong {
   font-weight: 600;
 }
+.dim-label.tape {
+  background: #f2c230;
+  color: #1f1a10;
+  border-color: #b8901a;
+}
+
+/* ------------------------------------------------------ Datenleiste -- */
+
+.model-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scroll-snap-type: x proximity;
+}
+.model-card {
+  flex: 0 0 224px;
+  scroll-snap-align: start;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow-1);
+  display: grid;
+  gap: 8px;
+  animation: card-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.model-card:nth-child(2) { animation-delay: 0.05s; }
+.model-card:nth-child(3) { animation-delay: 0.1s; }
+.model-card:nth-child(4) { animation-delay: 0.15s; }
+.model-card:nth-child(5) { animation-delay: 0.2s; }
+.model-card:nth-child(n + 6) { animation-delay: 0.25s; }
+.model-card-name {
+  font-weight: 650;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.model-card-state {
+  display: flex;
+  gap: 4px;
+}
+.chip {
+  flex: 1;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast, #fff);
+}
+.chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.model-card-values {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+.model-card-values dt {
+  color: var(--text-muted);
+}
+.model-card-values dd {
+  margin: 0;
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------- Seitenanimation -- */
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page .card {
+  animation: card-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.page .stack > .card:nth-child(2) { animation-delay: 0.05s; }
+.page .stack > .card:nth-child(3) { animation-delay: 0.1s; }
+.page .stack > .card:nth-child(4) { animation-delay: 0.15s; }
+@media (prefers-reduced-motion: reduce) {
+  .page .card,
+  .model-card {
+    animation: none;
+  }
+  .chip {
+    transition: none;
+  }
+}

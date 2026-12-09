@@ -12,6 +12,7 @@ import { withState } from '@/domain/measurement/states';
 import { blendContent } from '@/domain/comparison/blend';
 import { CrossSectionRings, sectionBounds, type SectionItem } from '@/rendering/parts/CrossSectionRings';
 import { PeopleBodies, ReachList } from './PeopleBodies';
+import { ModelStrip } from './ModelStrip';
 import { usePeopleScene, type SceneItem } from './usePeopleScene';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
 import { ReferencePicker } from '@/components/model/ReferencePicker';
@@ -45,6 +46,8 @@ interface Item extends ComparisonItem {
   provenance: ProfileContent['provenance'];
   /** Gewünschter Zustand nicht verfügbar (keine Maße dafür) – wird wie gespeichert gezeigt. */
   stateMissing: boolean;
+  /** Inhalt wie gespeichert (für die verfügbaren Zustände). */
+  stored: ProfileContent;
 }
 
 function fmtValue(row: DiffRow, v: number | null, unitSystem: UnitSystem, signed = false): string {
@@ -101,6 +104,8 @@ export function ComparePage() {
   const [blind, setBlind] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [blindSeed, setBlindSeed] = useState(1);
+  // Ganzkörper-Vergleich: Ausschnitt (ganze Körper oder Zoom auf das Becken)
+  const [peopleZoom, setPeopleZoom] = useState<'body' | 'pelvis'>('body');
   const [refs, setRefs] = useState<string[]>([]);
   // Vom Nutzer verschobene Positionen (mm); ohne Eintrag gilt die Standardreihe
   const [refPos, setRefPos] = useState<Record<string, [number, number, number]>>({});
@@ -124,14 +129,15 @@ export function ComparePage() {
       if (p) sources.push({ id: p.id, alias: p.alias, content: p });
     }
     return sources.slice(0, 8).flatMap((s, i) => {
-      // Zustand umschalten nur mit eingegebenen Maßen des anderen Zustands (sonst wie gespeichert, mit Hinweis)
-      const switched = sel.stateView === 'stored' ? s.content : withState(s.content, sel.stateView);
+      // Zustand je Modell (sonst Gesamteinstellung) – nur mit eingegebenen Maßen des anderen Zustands
+      const want = sel.stateOverrides[s.id] ?? (sel.stateView === 'stored' ? null : sel.stateView);
+      const switched = want ? withState(s.content, want) : s.content;
       const content = switched ?? s.content;
       const data = computeModelData(content, 'low', { locale, lengthUnit: unit });
       if (!data.metrics || !data.meshes) return [];
-      return [{ id: s.id, alias: s.alias, content, metrics: data.metrics, data, color: seriesColor(i, theme), provenance: content.provenance, stateMissing: !switched }];
+      return [{ id: s.id, alias: s.alias, content, stored: s.content, metrics: data.metrics, data, color: seriesColor(i, theme), provenance: content.provenance, stateMissing: !switched }];
     });
-  }, [sel.ids, sel.includeDraft, sel.stateView, profiles, draftContent, draftAlias, draftProfileId, theme, tc, locale, unit]);
+  }, [sel.ids, sel.includeDraft, sel.stateView, sel.stateOverrides, profiles, draftContent, draftAlias, draftProfileId, theme, tc, locale, unit]);
 
   const baselineId = items.some((i) => i.id === baseline) ? baseline : (items[0]?.id ?? '');
   const diffs = useMemo(() => computeDifferences(items, baselineId, locale), [items, baselineId, locale]);
@@ -152,8 +158,9 @@ export function ComparePage() {
   }, [items, blindSeed]);
 
   const sceneItems: SceneItem[] = useMemo(
-    () => items.map((it) => ({ id: it.id, alias: it.alias, content: it.content, data: it.data, elevationRad: uniformPose ? 0 : it.data.model!.elevationRad })),
-    [items, uniformPose],
+    // Personen: echte Pose (für die Lage der Penisspitze bei „gegenüber“)
+    () => items.map((it) => ({ id: it.id, alias: it.alias, content: it.content, data: it.data, elevationRad: it.data.model!.elevationRad })),
+    [items],
   );
   const people = usePeopleScene(sceneItems, scene === 'people', peopleArr, pair);
   const peopleLoading = scene === 'people' && items.length > 0 && people.persons.length === 0;
@@ -167,7 +174,10 @@ export function ComparePage() {
     meshes: it.data.meshes!,
     metrics: it.metrics,
     skin: it.content.appearance.skinTone,
-    elevationRad: uniformPose ? 0 : it.data.model!.elevationRad,
+    // Am ganzen Körper immer die echte Pose (schlaff hängend); sonst wahlweise einheitlich waagerecht
+    elevationRad: uniformPose && scene !== 'people' ? 0 : it.data.model!.elevationRad,
+    // Wachsen/Schrumpfen bei Zustands- oder Maßwechsel, Erscheinen aus der Basis
+    animate: true,
   });
 
   let viewerModels: ViewerModel[];
@@ -241,6 +251,15 @@ export function ComparePage() {
     // Ratemodus: echte Haut, aber für alle derselbe Hautton (verrät niemanden), ohne Maßbeschriftung
     viewerModels = viewerModels.map((m) => ({ ...m, skin: 't3', showDimensions: false }));
   }
+  if (sel.tape && !masked && !(scene === 'models' && modelArr === 'sections')) {
+    viewerModels = viewerModels.map((m) =>
+      // Maßband zeigt die Länge – die zusätzliche Längenbeschriftung entfällt dann. Am ganzen Körper ohne Zahl am Penis
+      // (verdeckt sonst die Sicht beim Heranzoomen); die Werte stehen in der Datenleiste.
+      m.key.startsWith('ghost-')
+        ? m
+        : { ...m, showDimensions: false, tape: { ...(scene === 'people' ? {} : { label: formatLength(m.metrics.visibleArcLengthMm, unit) }), side: Math.abs(m.yaw ?? 0) > 1 ? -1 : 1 } },
+    );
+  }
   if (hand && scene === 'models' && !masked && modelArr !== 'sections') {
     viewerModels = viewerModels.map((m) => ({ ...m, handBands: { breadthMm: hand.breadthMm.mean, color: sel.hands === 'female' ? '#d9467a' : '#2f6fd6', format: handFormat } }));
   }
@@ -258,7 +277,13 @@ export function ComparePage() {
 
   const nameLabels =
     scene === 'people' ? (
-      <PeopleBodies persons={people.persons} items={items} unit={unit} />
+      <PeopleBodies
+        persons={people.persons}
+        items={items}
+        unit={unit}
+        showLabels={peopleZoom === 'body'}
+        onBodyClick={() => setPeopleZoom((z) => (z === 'body' ? 'pelvis' : 'body'))}
+      />
     ) : modelArr === 'tipToTip' && pair ? (
       <>
         {tipLabels.map((l) => (
@@ -272,9 +297,9 @@ export function ComparePage() {
     ) : modelArr === 'blend' ? null : modelArr === 'upright' ? (
       <>
         {uprightLabels.map((l, i) => (
-          <Label key={l.key} position={[l.x, -30 - (i % 3) * 34, 0]}>
-            {/* Zweizeilig (Name · Größe), in drei Reihen versetzt – gegen Überlappung bei schmalen Modellen */}
-            <div className="dim-label" style={{ whiteSpace: 'pre-line', textAlign: 'center' }}>
+          <Label key={l.key} position={[l.x, -32 - (i % 2) * 42, 0]}>
+            {/* Zweizeilig (Name · Größe), in zwei Reihen versetzt – gegen Überlappung bei schmalen Modellen */}
+            <div className="dim-label" style={{ whiteSpace: 'pre', textAlign: 'center' }}>
               {l.alias.replace(' · ', '\n')}
             </div>
           </Label>
@@ -412,7 +437,7 @@ export function ComparePage() {
                   label={tc.stateAria}
                   full
                   value={sel.stateView}
-                  onChange={(v) => sel.setView({ stateView: v })}
+                  onChange={(v) => sel.setView({ stateView: v, stateOverrides: {} })}
                   options={[
                     { value: 'stored', label: tc.stateStored },
                     { value: 'erect', label: tc.stateErect },
@@ -420,6 +445,23 @@ export function ComparePage() {
                   ]}
                 />
               </div>
+              {scene === 'people' && (
+                <div className="field">
+                  <span className="field-label">{tc.zoom}</span>
+                  <Segmented
+                    label={tc.zoom}
+                    full
+                    value={peopleZoom}
+                    onChange={setPeopleZoom}
+                    options={[
+                      { value: 'body', label: tc.zoomBody },
+                      { value: 'pelvis', label: tc.zoomPelvis },
+                    ]}
+                  />
+                  <span className="small muted">{tc.zoomHint}</span>
+                </div>
+              )}
+              <Switch label={tc.tape} checked={sel.tape} onChange={(v) => sel.setView({ tape: v })} />
               <Switch label={tc.uniformPose} checked={uniformPose} onChange={setUniformPose} />
               <div className="field">
                 <label className="field-label" htmlFor="baseline">
@@ -593,9 +635,24 @@ export function ComparePage() {
               onViewChange={setView}
               ariaLabel={tc.viewerAria(items.length)}
               extra={nameLabels}
-              {...(scene === 'people' && people.bounds ? { extraBounds: people.bounds } : scene === 'models' && modelArr === 'sections' ? { extraBounds: sectionBounds(sectionItems) } : {})}
+              refitKey={`${scene}-${peopleZoom}-${modelArr}-${peopleArr}`}
+              {...(scene === 'people' && people.bounds
+                ? { extraBounds: peopleZoom === 'pelvis' && people.pelvisBounds ? people.pelvisBounds : people.bounds }
+                : scene === 'models' && modelArr === 'sections'
+                  ? { extraBounds: sectionBounds(sectionItems) }
+                  : scene === 'models' && modelArr === 'upright' && uprightLabels.length
+                    ? // Platz für die Namen unter dem Boden
+                      { extraBounds: { min: [uprightLabels[0]!.x, -110, 0], max: [uprightLabels[uprightLabels.length - 1]!.x, 0, 0] } }
+                    : {})}
               height="min(64dvh, 640px)"
               fallback={<p className="muted">{tc.fallback}</p>}
+            />
+            <ModelStrip
+              items={ordered.map((it) => ({ id: it.id, alias: it.alias, color: it.color, stored: it.stored, state: it.content.measurementProtocol.state, metrics: it.metrics }))}
+              unit={unit}
+              unitSystem={unitSystem}
+              masked={masked}
+              onState={(id, st) => sel.setStateFor(id, st)}
             />
             {peopleLoading && <p className="small muted">{tc.loadingBodies}</p>}
             {blendInfo && blendInfo.data.metrics && (

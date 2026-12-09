@@ -76,3 +76,11 @@ Das Repository ist öffentlich. Ein gekauftes Modell darf deshalb nie eingecheck
   Quelldateien bleiben in `assets-private/`.
 - Texturen verkleinert (JPEG): 4,4 MB statt 22,8 MB. Namensnennung im Studio und unter Einstellungen → „Lizenzen & Quellen“.
 
+## Nachtrag 3 (2026-12-09): Vorhaut über der Eichel
+
+- Die Vorlage hat einen Vorhaut-Regler (Steuerknochen „Foreskin_CTRL“ → Formschlüssel „Foreskin_Fwd_1 … 5“). Exportiert
+  werden Stufen 50 % und 100 % mit gleicher Topologie (`penis.foreskin-050/100.bin`, Format: Zusatzformen `buffers.morphs`).
+- Zur Laufzeit werden die Stufen im Rahmen der **Grundform** parametrisiert (`parameterizeMorph`: gleiche Mittellinie,
+  Hüllkurven und Koronarand) und mit derselben maßtreuen Abbildung verformt; zwischen den beiden nächsten Stufen wird
+  linear überblendet (Regler „Bedeckung der Eichel“). Messwerte bleiben unverändert (sie kommen aus dem parametrischen Modell).
+

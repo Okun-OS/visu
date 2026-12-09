@@ -133,6 +133,37 @@ describe('Vorlagenmodell: Zusatzteil und Eichelmaske', () => {
   });
 });
 
+describe('Vorlagenmodell: Zusatzformen (Vorhaut-Stufen)', () => {
+  it('werden verlustfrei transportiert, aufsteigend sortiert und auf Vertexzahl geprüft', () => {
+    const half = positions.map((v) => v + 0.5);
+    const full = positions.map((v) => v + 1);
+    const { manifest, bin } = packTemplate({
+      positions,
+      uvs,
+      indices,
+      images: [],
+      hints: synth.hints,
+      license: LICENSE,
+      source: { file: 'x', sha256: '0' },
+      morphs: [
+        { name: 'foreskin', level: 1, positions: full },
+        { name: 'foreskin', level: 0.5, positions: half },
+      ],
+    });
+    const asset = parseTemplateAsset(JSON.parse(JSON.stringify(manifest)), bin.buffer.slice(0));
+    expect(asset.morphs.map((m) => m.level)).toEqual([0.5, 1]);
+    expect(asset.morphs[0]!.positions[5]).toBeCloseTo(positions[5]! + 0.5, 5);
+    expect(asset.morphs[1]!.positions.length).toBe(positions.length);
+    expect(() => packTemplate({ positions, uvs, indices, images: [], hints: synth.hints, license: LICENSE, source: { file: 'x', sha256: '0' }, morphs: [{ name: 'foreskin', level: 1, positions: positions.subarray(3) }] })).toThrow(/Vertexzahl/);
+    const bad = JSON.parse(JSON.stringify(manifest));
+    bad.buffers.morphs[0].level = 2;
+    expect(() => parseTemplateAsset(bad, bin.buffer.slice(0))).toThrow(/Stufe/);
+    // Ohne Zusatzformen: leere Liste
+    const plain = packTemplate({ positions, uvs, indices, images: [], hints: synth.hints, license: LICENSE, source: { file: 'x', sha256: '0' } });
+    expect(parseTemplateAsset(JSON.parse(JSON.stringify(plain.manifest)), plain.bin.buffer.slice(0)).morphs).toEqual([]);
+  });
+});
+
 describe('Vorlagenmodell: Import und Laufzeitformat', () => {
   it('OBJ → Paket → Laufzeit: Geometrie unverändert, Binärblock ist maskiert', () => {
     const mesh = parseObj(toObj(positions, uvs, indices));

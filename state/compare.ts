@@ -21,10 +21,15 @@ export interface CompareSelectionState {
   partnerId: string | null;
   hands: HandId | 'off';
   stateView: StateView;
+  /** Zustand je Modell (überschreibt die Gesamteinstellung). */
+  stateOverrides: Record<string, 'erect' | 'flaccid'>;
+  /** Maßband an den Modellen. */
+  tape: boolean;
+  setStateFor: (id: string, state: 'erect' | 'flaccid') => void;
   set: (ids: string[]) => void;
   toggle: (id: string) => void;
   setIncludeDraft: (v: boolean) => void;
-  setView: (v: Partial<Pick<CompareSelectionState, 'scene' | 'modelArrangement' | 'peopleArrangement' | 'partnerId' | 'hands' | 'stateView'>>) => void;
+  setView: (v: Partial<Pick<CompareSelectionState, 'scene' | 'modelArrangement' | 'peopleArrangement' | 'partnerId' | 'hands' | 'stateView' | 'stateOverrides' | 'tape'>>) => void;
 }
 
 export const useCompareSelection = create<CompareSelectionState>()(
@@ -38,6 +43,9 @@ export const useCompareSelection = create<CompareSelectionState>()(
       partnerId: null,
       hands: 'off',
       stateView: 'stored',
+      stateOverrides: {},
+      tape: false,
+      setStateFor: (id, state) => set({ stateOverrides: { ...get().stateOverrides, [id]: state } }),
       set: (ids) => set({ ids: ids.slice(0, 8) }),
       toggle: (id) => {
         const ids = get().ids;

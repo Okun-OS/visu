@@ -12,6 +12,8 @@ und nicht als Scan einer realen Person ausgewiesen.
 
 - In Blender in Penis und Hodensack getrennt, Eichelbereich als Maske exportiert (`scripts/blender/export-template.py`)
 - Farbtextur als JPEG (4096², Qualität 86), Normalentextur auf 2048² verkleinert (JPEG, Qualität 92)
+- Vorhaut-Stufen 50 % und 100 % (über der Eichel) über den Steuerknochen „Foreskin_CTRL“ der Vorlage exportiert;
+  die App blendet je nach Regler „Bedeckung der Eichel“ zwischen Grundform und Stufen
 - In ein eigenes Binärformat gepackt (`scripts/build-genital-template.mjs`)
 - Zur Laufzeit maßtreu auf die eingegebenen Maße verformt (Länge, Umfänge, Eichel, Krümmung; ADR-0013)
 

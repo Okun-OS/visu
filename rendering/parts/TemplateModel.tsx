@@ -12,6 +12,7 @@ import type { ModelProfile } from '@/domain/model/profile';
 import { skinTone } from '../skin';
 import { applySkinScattering } from '../materials/skin';
 import { deformTemplate, placeRigidPart, templateBaseScale } from '../template/deform';
+import { parameterizeMorph } from '../template/parameterize';
 import type { TemplateAsset } from '../template/format';
 import type { TemplateParam } from '../template/parameterize';
 
@@ -153,21 +154,44 @@ export function TemplateModel({
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   const invalidate = useThree((s) => s.invalidate);
-  // Maßtreue Verformung bei jeder Änderung des Modells
+  // Vorhaut-Stufen der Vorlage (Grundform = 0), einmalig im Rahmen der Grundform parametrisiert
+  const levels = useMemo(() => foreskinLevels(template), [template]);
+  // Maßtreue Verformung bei jeder Änderung des Modells; Vorhaut: zwischen den beiden nächsten Stufen überblenden
   useMemo(() => {
-    const res = deformTemplate(param, profile);
     const attr = geometry.getAttribute('position') as THREE.BufferAttribute;
-    (attr.array as Float32Array).set(res.positions);
+    const c = profile.model.circumcised ? 0 : Math.max(0, Math.min(1, profile.model.foreskinCoverage));
+    let i = 0;
+    while (i < levels.length - 2 && levels[i + 1]!.level < c) i++;
+    const a = levels[i]!;
+    const b = levels[Math.min(i + 1, levels.length - 1)]!;
+    const k = b.level > a.level ? Math.max(0, Math.min(1, (c - a.level) / (b.level - a.level))) : 0;
+    const pa = k < 1 ? deformTemplate(a.param, profile).positions : null;
+    const pb = k > 0 ? deformTemplate(b.param, profile).positions : null;
+    const out = attr.array as Float32Array;
+    if (pa && pb) for (let j = 0; j < out.length; j++) out[j] = pa[j]! + (pb[j]! - pa[j]!) * k;
+    else out.set((pa ?? pb)!);
     attr.needsUpdate = true;
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
     geometry.computeBoundingBox();
-  }, [geometry, param, profile]);
+  }, [geometry, levels, profile]);
   // Geometrie wird imperativ geändert → im Bedarfsmodus neu zeichnen
   useEffect(() => invalidate(), [geometry, param, profile, invalidate]);
 
   const material = useTemplateMaterial(asset, skin, veins, opacity, 'shaft');
   return <mesh geometry={geometry} material={material} castShadow receiveShadow />;
+}
+
+const levelsCache = new WeakMap<LoadedTemplate, { level: number; param: TemplateParam }[]>();
+
+/** Grundform (Stufe 0) und Vorhaut-Stufen der Vorlage, aufsteigend; ohne Zusatzformen nur die Grundform. */
+export function foreskinLevels(t: LoadedTemplate): { level: number; param: TemplateParam }[] {
+  let l = levelsCache.get(t);
+  if (!l) {
+    l = [{ level: 0, param: t.param }, ...t.asset.morphs.filter((m) => m.name === 'foreskin').map((m) => ({ level: m.level, param: parameterizeMorph(t.param, m.positions) }))];
+    levelsCache.set(t, l);
+  }
+  return l;
 }
 
 /** Hodensack der Vorlage: starr an der Basis, mit dem Basisumfang (und dem Größenregler) skaliert. */

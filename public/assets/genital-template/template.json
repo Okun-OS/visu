@@ -1,7 +1,7 @@
 {
   "format": "visu-genital-template",
   "version": 1,
-  "vertexCount": 61408,
+  "vertexCount": 61404,
   "indexCount": 361248,
   "hints": {
     "base": [
@@ -28,18 +28,18 @@
   "variant": "uncircumcised",
   "parts": {
     "scrotum": {
-      "vertexCount": 11951,
+      "vertexCount": 11950,
       "indexCount": 68832,
       "positions": {
-        "byteOffset": 4047812,
-        "byteLength": 143412
+        "byteOffset": 5521424,
+        "byteLength": 143400
       },
       "uvs": {
-        "byteOffset": 4191224,
-        "byteLength": 95608
+        "byteOffset": 5664824,
+        "byteLength": 95600
       },
       "indices": {
-        "byteOffset": 4286832,
+        "byteOffset": 5760424,
         "byteLength": 275328
       }
     }
@@ -62,37 +62,51 @@
   },
   "source": {
     "file": "penis.obj",
-    "sha256": "b0e28f0eb966896171e8ef60a520befb166b7dfb2c0e9128190bdff1f3462f2e"
+    "sha256": "34f96534b17c8f2e50a5551c404eb6f6e71722fa9d528370d2b2b836cebde1d4"
   },
   "buffers": {
     "positions": {
       "byteOffset": 0,
-      "byteLength": 736896
+      "byteLength": 736848
     },
     "uvs": {
-      "byteOffset": 736896,
-      "byteLength": 491264
+      "byteOffset": 736848,
+      "byteLength": 491232
     },
     "indices": {
-      "byteOffset": 1228160,
+      "byteOffset": 1228080,
       "byteLength": 1444992
     },
     "glansMask": {
-      "byteOffset": 2673152,
-      "byteLength": 61408
-    }
+      "byteOffset": 2673072,
+      "byteLength": 61404
+    },
+    "morphs": [
+      {
+        "name": "foreskin",
+        "level": 1,
+        "byteOffset": 2734476,
+        "byteLength": 736848
+      },
+      {
+        "name": "foreskin",
+        "level": 0.5,
+        "byteOffset": 3471324,
+        "byteLength": 736848
+      }
+    ]
   },
   "textures": [
     {
       "kind": "albedo",
       "mime": "image/jpeg",
-      "byteOffset": 2734560,
+      "byteOffset": 4208172,
       "byteLength": 857607
     },
     {
       "kind": "normal",
       "mime": "image/jpeg",
-      "byteOffset": 3592168,
+      "byteOffset": 5065780,
       "byteLength": 455644
     }
   ]

@@ -355,14 +355,9 @@ export interface ParameterizeOptions {
 }
 
 /** Vollständige Parametrisierung einer Vorlage. */
-export function parameterizeTemplate(mesh: TemplateMesh, hints: TemplateHints, opts: ParameterizeOptions = {}): TemplateParam {
-  const nStations = opts.stations ?? 200;
-  const angles = opts.angles ?? 256;
-  const P = mesh.positions;
-  const V = P.length / 3;
-  const c = estimateCenterline(mesh, hints, opts.centerlineNodes ?? 64);
-  const L = c.length;
-
+/** Koordinaten (Bogenlänge s, Winkel θ, Abstand ρ) beliebiger Punkte relativ zu einer Mittellinie. */
+export function curveCoordinates(c: CenterlinePoly, P: ArrayLike<number>): { s: Float32Array; theta: Float32Array; rho: Float32Array } {
+  const V = Math.floor(P.length / 3);
   const s = new Float32Array(V);
   const theta = new Float32Array(V);
   const rho = new Float32Array(V);
@@ -379,6 +374,28 @@ export function parameterizeTemplate(mesh: TemplateMesh, hints: TemplateHints, o
     theta[v] = Math.atan2(dw, du);
     rho[v] = Math.hypot(du, dw);
   }
+  return { s, theta, rho };
+}
+
+/**
+ * Zusatzform derselben Vorlage (z. B. Vorhaut über der Eichel, gleiche Topologie) im Rahmen der **Grundform**
+ * parametrisieren: Mittellinie, Hüllkurven und Koronarand bleiben die der Grundform, nur die Vertex-Koordinaten ändern
+ * sich. So wird die Zusatzform mit genau derselben maßtreuen Abbildung verformt wie die Grundform.
+ */
+export function parameterizeMorph(base: TemplateParam, positions: ArrayLike<number>): TemplateParam {
+  if (positions.length !== base.vertexCount * 3) throw new Error('Zusatzform passt nicht zur Vorlage (Vertexzahl).');
+  return { ...base, ...curveCoordinates(base.centerline, positions) };
+}
+
+export function parameterizeTemplate(mesh: TemplateMesh, hints: TemplateHints, opts: ParameterizeOptions = {}): TemplateParam {
+  const nStations = opts.stations ?? 200;
+  const angles = opts.angles ?? 256;
+  const P = mesh.positions;
+  const V = P.length / 3;
+  const c = estimateCenterline(mesh, hints, opts.centerlineNodes ?? 64);
+  const L = c.length;
+
+  const { s, theta, rho } = curveCoordinates(c, P);
 
   // Stationen leicht innerhalb der Enden (an Basisschnitt und Spitze ist der Querschnitt entartet).
   const st = new Float64Array(nStations);

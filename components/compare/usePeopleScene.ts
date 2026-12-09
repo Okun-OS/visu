@@ -39,6 +39,8 @@ export interface ScenePerson {
 export interface PeopleScene {
   persons: ScenePerson[];
   bounds: Bounds | null;
+  /** Ausschnitt Becken aller Personen (Zoom). */
+  pelvisBounds: Bounds | null;
   /** Gap zwischen den Personen bzw. Spitzen (mm). */
   gapMm: number;
 }
@@ -87,7 +89,7 @@ export function usePeopleScene(items: SceneItem[], enabled: boolean, arrangement
   }, [asset, enabled, items]);
 
   return useMemo((): PeopleScene => {
-    if (!fitted.length) return { persons: [], bounds: null, gapMm: 0 };
+    if (!fitted.length) return { persons: [], bounds: null, pelvisBounds: null, gapMm: 0 };
     let chosen = fitted;
     let placements: Placement[];
     let gapMm = SIDE_GAP_MM;
@@ -137,6 +139,20 @@ export function usePeopleScene(items: SceneItem[], enabled: boolean, arrangement
         heightAssumed: f.heightAssumed,
       };
     });
-    return { persons, bounds: { min, max }, gapMm };
+    // Becken-Ausschnitt: um den Penisansatz jeder Person (vorne/unten großzügig für Penis und Hodensack)
+    const pmin: [number, number, number] = [Infinity, Infinity, Infinity];
+    const pmax: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+    for (const p of persons) {
+      for (const x of [-170, 260])
+        for (const y of [-230, 150])
+          for (const z of [-190, 190]) {
+            const w = placePoint(p.placement, [p.anchor[0] + x, p.anchor[1] + y, z]);
+            for (let k = 0; k < 3; k++) {
+              pmin[k] = Math.min(pmin[k]!, w[k]!);
+              pmax[k] = Math.max(pmax[k]!, w[k]!);
+            }
+          }
+    }
+    return { persons, bounds: { min, max }, pelvisBounds: { min: pmin, max: pmax }, gapMm };
   }, [fitted, arrangement, pair]);
 }

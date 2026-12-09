@@ -105,7 +105,7 @@ nennt in ihrem Impressum (Abschnitt 8) für ihr Penismodell den Urheber ThineCra
 **Lizenz am 2026-12-09 vom Projektinhaber bestätigt.** Vom Urheber als 3D-Modell veröffentlicht, nicht als Scan ausgewiesen.
 Die bearbeitete Vorlage liegt im Repository (`public/assets/genital-template/`, CC BY-SA 4.0 mit `LICENSE.md`); die
 Namensnennung steht im Studio und in den Einstellungen unter „Lizenzen & Quellen“. Farbtextur als JPEG 4096², Normalentextur
-2048² (zusammen 1,3 MB statt 19,5 MB).
+2048² (zusammen 1,3 MB statt 19,5 MB). Vorhaut-Stufen 50 %/100 % aus dem Regler der Vorlage (ADR-0013, Nachtrag 3).
 
 ## 4. Was maßtreu ist und was von der Vorlage kommt
 

@@ -76,6 +76,20 @@ if (cfg.glansMask) {
   if (glansMask.length !== mesh.positions.length / 3) fail(`Eichelmaske hat ${glansMask.length} Einträge, das Netz ${mesh.positions.length / 3} Vertices.`);
 }
 
+// Zusatzformen gleicher Topologie (Float32 xyz je Vertex in OBJ-Reihenfolge), z. B. cfg.morphs.foreskin = { "0.5": "…", "1": "…" }
+const morphs = [];
+for (const [name, levels] of Object.entries(cfg.morphs ?? {})) {
+  if (name !== 'foreskin') fail(`Unbekannte Zusatzform: ${name}`);
+  for (const [level, file] of Object.entries(levels)) {
+    const p = join(SRC, file);
+    if (!existsSync(p)) fail(`Zusatzform fehlt: ${p}`);
+    const b = await readFile(p);
+    const positions = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    if (positions.length !== mesh.positions.length) fail(`Zusatzform ${file}: ${positions.length / 3} Vertices, das Netz ${mesh.positions.length / 3}.`);
+    morphs.push({ name, level: Number(level), positions });
+  }
+}
+
 // Zusatzteile (z. B. „scrotum“): eigene OBJ-Dateien, gleiche Texturen
 const extraParts = {};
 for (const [name, file] of Object.entries(cfg.parts ?? {})) {
@@ -102,6 +116,7 @@ const { manifest, bin } = packTemplate({
   parts: extraParts,
   preview,
   glansMask,
+  morphs,
   source: { file: cfg.model, sha256: sourceHash },
 });
 await mkdir(OUT, { recursive: true });

@@ -18,6 +18,7 @@ import { BodyContext } from '@/components/model/BodyContext';
 import { ParameterPanel } from './ParameterPanel';
 import { ReferencePicker } from '@/components/model/ReferencePicker';
 import { Segmented } from '@/components/ui/Segmented';
+import { Switch } from '@/components/ui/Switch';
 import { HANDS, handCount, handLabel, handsForDisplay, type HandId } from '@/domain/comparison/hands';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { defaultReferenceLayout, referenceObjects } from '@/domain/comparison/references';
@@ -41,6 +42,7 @@ export function StudioPage() {
   const [refPos, setRefPos] = useState<Record<string, [number, number, number]>>({});
   // Handbreiten (ANSUR II) als Veranschaulichung entlang des Modells
   const [hands, setHands] = useState<HandId | 'off'>('off');
+  const [tape, setTape] = useState(false);
   const numFmt = useMemo(() => new Intl.NumberFormat(LOCALE_TAG[locale], { minimumFractionDigits: 2, maximumFractionDigits: 2 }), [locale]);
   const handFormat = useMemo(() => (n: number) => numFmt.format(handsForDisplay(n)), [numFmt]);
   const data = useModelData(editor.content);
@@ -78,10 +80,11 @@ export function StudioPage() {
               elevationRad: data.model.elevationRad,
               appearance: editor.content.appearance,
               ...(hands !== 'off' ? { handBands: { breadthMm: HANDS[hands].breadthMm.mean, color: hands === 'female' ? '#d9467a' : '#2f6fd6', format: handFormat } } : {}),
+              ...(tape ? { tape: { label: formatLength(data.metrics.visibleArcLengthMm, lengthUnitFor(unitSystem)) } } : {}),
             },
           ]
         : [],
-    [data.meshes, data.metrics, data.model, editor.content.appearance, hands, handFormat],
+    [data.meshes, data.metrics, data.model, editor.content.appearance, hands, handFormat, tape, unitSystem],
   );
 
   const referenceList = referenceObjects(locale);
@@ -259,6 +262,7 @@ export function StudioPage() {
             unitSystem={unitSystem}
             objects={
               <>
+                <Switch label={t.compare.tape} checked={tape} onChange={setTape} />
                 <div className="field" data-testid="studio-hands">
                   <span className="field-label">{t.compare.hands}</span>
                   <Segmented

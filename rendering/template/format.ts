@@ -62,6 +62,8 @@ export interface TemplateManifest {
     indices: { byteOffset: number; byteLength: number };
     /** Optional: 1 Byte je Vertex, 1 = Eichel (vom Urheber markiert). */
     glansMask?: { byteOffset: number; byteLength: number } | null;
+    /** Optional: Zusatzformen gleicher Topologie, z. B. Vorhaut halb/ganz über der Eichel (Stufe 0 … 1). */
+    morphs?: { name: 'foreskin'; level: number; byteOffset: number; byteLength: number }[];
   };
   textures: { kind: TextureKind; mime: string; byteOffset: number; byteLength: number }[];
   /** Starre Zusatzteile, z. B. Hodensack (wird nicht verformt, nur mitgeführt und skaliert). */
@@ -78,6 +80,8 @@ export interface TemplateAsset {
   textures: { kind: TextureKind; mime: string; bytes: Uint8Array }[];
   scrotum: TemplatePart | null;
   glansMask: Uint8Array | null;
+  /** Zusatzformen (Stufe aufsteigend). Fehlt die Liste, gibt es nur die Grundform (Stufe 0). */
+  morphs: { name: 'foreskin'; level: number; positions: Float32Array }[];
 }
 
 /** Gegenstück zu `maskBytes` im Build-Skript (xorshift32-Schlüsselstrom; kein Kopierschutz). */
@@ -140,5 +144,13 @@ export function parseTemplateAsset(manifest: unknown, bin: ArrayBuffer): Templat
   const gm = b.glansMask;
   const glansMask = gm ? bytes.subarray(gm.byteOffset, gm.byteOffset + gm.byteLength) : null;
   if (glansMask && glansMask.length !== manifest.vertexCount) throw new Error('Vorlagenmodell: Eichelmaske passt nicht zum Manifest.');
-  return { manifest, positions, uvs, indices, textures, scrotum, glansMask };
+  const morphs = (b.morphs ?? [])
+    .map((m) => {
+      if (!(m.level > 0 && m.level <= 1)) throw new Error('Vorlagenmodell: Stufe einer Zusatzform ungültig.');
+      const positions = new Float32Array(buf, m.byteOffset, m.byteLength / 4);
+      if (positions.length !== manifest.vertexCount * 3) throw new Error('Vorlagenmodell: Zusatzform passt nicht zum Manifest.');
+      return { name: m.name, level: m.level, positions };
+    })
+    .sort((a, b) => a.level - b.level);
+  return { manifest, positions, uvs, indices, textures, scrotum, glansMask, morphs };
 }
