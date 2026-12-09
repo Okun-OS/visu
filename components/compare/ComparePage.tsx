@@ -104,7 +104,7 @@ export function ComparePage() {
   const referenceList = referenceObjects(locale);
   // Startansicht passend zur gespeicherten Szene (nebeneinander von vorne, Füße von oben)
   const [view, setView] = useState<CameraMode>(() =>
-    sel.scene === 'feet' ? (sel.feetLayout === 'upright' ? 'front' : 'top') : sel.scene === 'people' && sel.peopleArrangement === 'sideBySide' ? 'front' : 'side',
+    sel.scene === 'feet' ? (sel.feetLayout === 'upright' ? 'front' : sel.feetLayout === 'soles' ? 'side' : 'top') : sel.scene === 'people' && sel.peopleArrangement === 'sideBySide' ? 'front' : 'side',
   );
   const scene = sel.scene;
   const modelArr = sel.modelArrangement;
@@ -162,7 +162,8 @@ export function ComparePage() {
   // Paarvergleiche (Spitze an Spitze, Rücken an Rücken, gegenüber): Basis + zweite Person
   const partnerId = items.find((i) => i.id === sel.partnerId && i.id !== baselineId)?.id ?? items.find((i) => i.id !== baselineId)?.id ?? null;
   const pair: [string, string] | null = partnerId ? [baselineId, partnerId] : null;
-  const pairMode = (scene === 'models' && (modelArr === 'tipToTip' || modelArr === 'blend')) || (scene === 'people' && peopleArr !== 'sideBySide');
+  const pairMode =
+    (scene === 'models' && (modelArr === 'tipToTip' || modelArr === 'blend')) || (scene === 'people' && peopleArr !== 'sideBySide') || (scene === 'feet' && sel.feetLayout === 'soles');
   // Schattenriss: nur Modelle, nur in Anordnungen mit einzeln erkennbaren Modellen
   const masked = blind && !revealed && scene === 'models' && modelArr !== 'blend' && modelArr !== 'sections';
   const blindLetter = useMemo(() => {
@@ -186,7 +187,7 @@ export function ComparePage() {
     [sel.personOrder, sel.personPositions, dragPos],
   );
   const people = usePeopleScene(scene === 'people' ? fitted : NO_PEOPLE, peopleArr, pair, layout);
-  const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder, sel.feetLayout);
+  const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder, sel.feetLayout, pair);
   const peopleLoading = scene !== 'models' && items.length > 0 && fitted.length === 0;
   const canDrag = scene === 'people' && peopleArr === 'sideBySide';
   // „Vergleich in Worten“: Maße im gezeigten Zustand; Körperpunkte und Modellfüße nur, wenn Körper angepasst sind
@@ -215,7 +216,7 @@ export function ComparePage() {
       }),
     [items, fitted],
   );
-  const lineupApplies = scene === 'feet' || canDrag;
+  const lineupApplies = (scene === 'feet' && sel.feetLayout !== 'soles') || canDrag;
   const orderRow = (o: LineupOrder) => {
     if (o === 'selection') return sel.setPersonOrder([]);
     sel.setPersonOrder(
@@ -460,7 +461,7 @@ export function ComparePage() {
                   value={scene}
                   onChange={(v) => {
                     sel.setView({ scene: v });
-                    setView(v === 'feet' ? (sel.feetLayout === 'upright' ? 'front' : 'top') : v === 'people' ? (peopleArr === 'sideBySide' ? 'front' : 'side') : 'side');
+                    setView(v === 'feet' ? (sel.feetLayout === 'upright' ? 'front' : sel.feetLayout === 'soles' ? 'side' : 'top') : v === 'people' ? (peopleArr === 'sideBySide' ? 'front' : 'side') : 'side');
                   }}
                   options={[
                     { value: 'models', label: tc.sceneModels, testId: 'scene-models' },
@@ -478,13 +479,15 @@ export function ComparePage() {
                     value={sel.feetLayout}
                     onChange={(v) => {
                       sel.setView({ feetLayout: v });
-                      setView(v === 'upright' ? 'front' : 'top');
+                      setView(v === 'upright' ? 'front' : v === 'soles' ? 'side' : 'top');
                     }}
                     options={[
                       { value: 'upright', label: tc.feetUpright, testId: 'feet-upright' },
+                      { value: 'soles', label: tc.feetSoles, testId: 'feet-soles' },
                       { value: 'grid', label: tc.feetGrid, testId: 'feet-grid' },
                     ]}
                   />
+                  {sel.feetLayout === 'soles' && <span className="small muted">{tc.feetSolesHint}</span>}
                 </div>
               )}
               {scene !== 'feet' && (

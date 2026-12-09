@@ -12,8 +12,11 @@ export type CompareScene = 'models' | 'people' | 'feet';
 export type ModelArrangement = 'sideBySide' | 'overlay' | 'tipToTip' | 'upright' | 'blend' | 'sections';
 /** Angezeigter Zustand: wie gespeichert oder umgeschaltet (nur mit eingegebenen Maßen des anderen Zustands). */
 export type StateView = 'stored' | 'erect' | 'flaccid';
-/** Fußvergleich: aufrecht (Ferse am Boden, Zehen nach oben, eine Reihe) oder Draufsicht im Raster. */
-export type FeetLayout = 'upright' | 'grid';
+/**
+ * Fußvergleich: aufrecht (Ferse am Boden, Zehen nach oben, eine Reihe), Sohle an Sohle (zwei Füße gegenüber, von der
+ * Seite) oder Draufsicht im Raster.
+ */
+export type FeetLayout = 'upright' | 'soles' | 'grid';
 
 export interface CompareSelectionState {
   ids: string[];

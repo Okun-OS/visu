@@ -18,7 +18,8 @@
 
 ### Geändert
 - Fußvergleich: neue Standard-Aufstellung „Aufrecht“ – je Person ein Fuß, Ferse auf dem Boden, Zehen nach oben,
-  nebeneinander mit senkrechtem Maßband; „Draufsicht“ (Raster) weiterhin wählbar
+  nebeneinander mit senkrechtem Maßband; neu „Sohle an Sohle“ – zwei Füße gegenüber, Fußsohlen aneinander, von der
+  Seite, Unterschied der Zehenspitzen markiert; „Draufsicht“ (Raster) weiterhin wählbar
 - Körpergröße im Studio von 1,00 bis 2,30 m per Regler (Eingabe 0,50–2,80 m); Warnbereiche und Regler für
   Innenbeinlänge, Hüfthöhe, Fuß, Schulter- und Hüftbreite entsprechend erweitert
 - Statistik am unteren Rand: „kleiner als mehr als 99,9 %“ statt „größer als weniger als 0,1 %“

@@ -234,6 +234,10 @@ test.describe('Module', () => {
     // Standard: aufrecht in einer Reihe; Draufsicht im Raster umschaltbar
     await expect(page.getByTestId('feet-upright')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('foot-label')).toHaveCount(11);
+    // Sohle an Sohle: Basis und zweite Person von der Seite, Unterschied der Zehenspitzen markiert
+    await page.getByTestId('feet-soles').click();
+    await expect(page.getByTestId('foot-label')).toHaveCount(2);
+    await expect(page.getByTestId('soles-diff')).toContainText('Δ');
     await page.getByTestId('feet-grid').click();
     await expect(page.getByTestId('foot-label')).toHaveCount(11);
     await expect(page.getByTestId('feet-table')).toContainText('30,8 cm');
