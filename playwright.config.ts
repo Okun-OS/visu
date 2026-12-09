@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
+/** Online-Server für die Community-Tests (In-Memory-Datenbank, nur für Tests). */
+export const API_PORT = 8791;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -20,10 +22,30 @@ export default defineConfig({
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'] }, grep: /@mobile/ },
   ],
-  webServer: {
-    command: `node tests/e2e/static-server.mjs ${PORT}`,
-    url: `http://127.0.0.1:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `node tests/e2e/static-server.mjs ${PORT}`,
+      url: `http://127.0.0.1:${PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // Frische In-Memory-Datenbank je Testlauf; Altersprüfung im Testmodus (Selbstauskunft)
+      command: `node --no-warnings node_modules/tsx/dist/cli.mjs server/src/main.ts`,
+      url: `http://127.0.0.1:${API_PORT}/api/v1/health`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        PORT: String(API_PORT),
+        HOST: '127.0.0.1',
+        VISU_DB: ':memory:',
+        VISU_APP_ORIGIN: `http://127.0.0.1:${PORT}`,
+        COOKIE_SECURE: '0',
+        AGE_VERIFICATION: 'self',
+        NODE_ENV: 'test',
+        // Viele Testkonten von einer Adresse
+        VISU_RATE_LIMIT_SCALE: '50',
+      },
+    },
+  ],
 });

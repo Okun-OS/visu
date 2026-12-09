@@ -308,3 +308,14 @@ describe('Altersverifikation und Startrichtlinie', () => {
     expect(row).toEqual({ age_verification: 'external', age_verification_ref: 'avs-1' });
   });
 });
+
+describe('Konfiguration: Ratenlimits für Tests', () => {
+  it('VISU_RATE_LIMIT_SCALE vervielfacht die Limits, ist im Produktionsbetrieb verboten', async () => {
+    const { loadConfig } = await import('../../server/src/config');
+    const base = loadConfig({}).rateLimits;
+    const scaled = loadConfig({ VISU_RATE_LIMIT_SCALE: '10' }).rateLimits;
+    expect(scaled.register).toBe(base.register * 10);
+    expect(scaled.login).toBe(base.login * 10);
+    expect(() => loadConfig({ NODE_ENV: 'production', VISU_RATE_LIMIT_SCALE: '10', VISU_ALLOW_SELF_AGE: '1' })).toThrow(/Produktionsbetrieb/);
+  });
+});

@@ -52,6 +52,7 @@ verwenden dieselbe Schlüsselableitung wie die App (`domain/online/crypto.ts`), 
 | `VISU_SERVER_SECRET`  | zufällig, in der DB abgelegt               | ≥ 32 Zeichen; Schlüssel für Schein-Salze (Kontoaufzählungsschutz) |
 | `TRUST_PROXY`         | `0`                                        | Hinter Reverse-Proxy: `1`, Anzahl Hops oder Adressliste (für korrekte Client-IP in Ratenbegrenzung) |
 | `VISU_LOG`            | `1`                                        | `0` schaltet das Request-Log ab |
+| `VISU_RATE_LIMIT_SCALE` | `1`                                     | Nur Tests: vervielfacht alle Ratenlimits (z. B. E2E mit vielen Konten); im Produktionsbetrieb verboten |
 | `VISU_REQUIRE_LOGIN`  | `0`                                        | `1`: auch öffentliche Inhalte nur für angemeldete Konten (falls die rechtliche Prüfung das verlangt) |
 | `VISU_SEED_DEMO`      | –                                          | `1` erlaubt `npm run server:seed` |
 

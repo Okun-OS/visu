@@ -136,7 +136,13 @@ export function loadConfig(env: Record<string, string | undefined>, version = '0
   }
   const secret = env.VISU_SERVER_SECRET?.trim() || null;
   if (secret !== null && secret.length < 32) throw new Error('VISU_SERVER_SECRET muss mindestens 32 Zeichen lang sein');
+  // Nur für automatisierte Tests (viele Konten von einer Adresse): Ratenlimits vervielfachen; im Produktionsbetrieb verboten
+  const scale = int('VISU_RATE_LIMIT_SCALE', env.VISU_RATE_LIMIT_SCALE, 1, 1, 1000);
+  if (production && scale !== 1) throw new Error('VISU_RATE_LIMIT_SCALE ist im Produktionsbetrieb nicht zulässig');
+  const base = defaultConfig().rateLimits;
+  const rateLimits = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v * scale])) as RateLimits;
   return defaultConfig({
+    rateLimits,
     port: int('PORT', env.PORT, 8787, 1, 65535),
     host: env.HOST?.trim() || '127.0.0.1',
     dbPath: env.VISU_DB?.trim() || (production ? './visu.sqlite' : ':memory:'),
