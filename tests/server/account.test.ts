@@ -1,0 +1,161 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AccountExportSchema, PublicProfileSchema } from '@/domain/online/contract';
+import { Client, cardInput, makeApp, user, type TestEnv } from './helpers';
+
+let env: TestEnv;
+let anna: Client;
+let ben: Client;
+beforeEach(async () => {
+  env = await makeApp();
+  anna = await user(env.app, 'Anna');
+  ben = await user(env.app, 'Ben');
+});
+afterEach(async () => {
+  await env.app.close();
+});
+
+const protocol = { state: 'erect', lengthReference: 'bonePressed', lengthPath: 'straight', primaryCircumference: 'mid', measuredBy: 'self' } as const;
+
+describe('Profil', () => {
+  it('Profil-Sichtbarkeit: öffentlich, nur Mitglieder, privat', async () => {
+    const guest = new Client(env.app);
+    expect((await guest.get('/users/Anna')).status).toBe(404); // Standard: nur Mitglieder
+    const r = await ben.get('/users/anna');
+    expect(PublicProfileSchema.parse(r.body)).toMatchObject({ user: { pseudonym: 'Anna' }, bio: '', cardCount: 0 });
+    const upd = await anna.patch('/me', { bio: 'Hallo!', profileVisibility: 'public' });
+    expect(upd.body).toMatchObject({ bio: 'Hallo!', profileVisibility: 'public' });
+    await anna.post('/cards', cardInput());
+    await anna.post('/cards', cardInput({ visibility: 'private', ranked: false }));
+    expect((await guest.get('/users/Anna')).body).toMatchObject({ bio: 'Hallo!', cardCount: 1 });
+    expect((await anna.get('/users/Anna')).body.cardCount).toBe(2);
+    await anna.patch('/me', { profileVisibility: 'private' });
+    expect((await ben.get('/users/Anna')).status).toBe(404);
+    expect((await anna.get('/users/Anna')).status).toBe(200);
+    await anna.patch('/me', { profileVisibility: 'members' });
+    await anna.post(`/blocks/${ben.id}`);
+    expect((await ben.get('/users/Anna')).status).toBe(404);
+    expect((await anna.post(`/blocks/${anna.id}`)).status).toBe(400);
+  });
+});
+
+describe('Datenexport', () => {
+  it('enthält alle eigenen Daten', async () => {
+    const card = (await anna.post('/cards', cardInput())).body;
+    const thread = (await anna.post('/forum/threads', { categoryId: 'cat-app', title: 'Frage', body: 'Erster', cardId: card.id })).body;
+    await anna.post(`/forum/threads/${thread.id}/posts`, { body: 'Zweiter' });
+    await ben.post(`/forum/threads/${thread.id}/posts`, { body: 'Antwort von Ben' });
+    const g = (await anna.post('/groups', { name: 'Annas Runde', visibility: 'public' })).body;
+    await anna.post(`/groups/${g.id}/chat`, { body: 'Chat' });
+    await anna.post('/messages', { to: ben.id, iv: 'AAAAAAAAAAAAAAAA', ct: 'Z2VzZW5kZXQ=' });
+    await ben.post('/messages', { to: anna.id, iv: 'BBBBBBBBBBBBBBBB', ct: 'ZW1wZmFuZ2Vu' });
+    const comp = (
+      await anna.post('/competitions', {
+        title: 'Test',
+        metric: { kind: 'length' },
+        direction: 'desc',
+        protocol,
+        visibility: 'public',
+        startAt: new Date(env.clock.t - 1000).toISOString(),
+        endAt: new Date(env.clock.t + 86_400_000).toISOString(),
+      })
+    ).body;
+    await anna.post(`/competitions/${comp.id}/entries`, { value: 140, protocol, consent: true });
+    const benCard = (await ben.post('/cards', cardInput())).body;
+    await anna.post('/reports', { target: { type: 'card', id: benCard.id }, reason: 'spam' });
+    const cara = await user(env.app, 'Cara');
+    await anna.post(`/blocks/${cara.id}`);
+
+    const res = await anna.raw('GET', '/me/export');
+    expect(res.headers['content-disposition']).toContain('attachment');
+    const data = AccountExportSchema.parse(res.json());
+    expect(data.account.user.pseudonym).toBe('Anna');
+    expect(data.account.authSalt).toBeTruthy();
+    expect(data.cards.map((c) => c.id)).toEqual([card.id]);
+    expect(data.threads.map((t) => t.id)).toEqual([thread.id]);
+    expect(data.posts.map((p) => p.body)).toEqual(['Erster', 'Zweiter']);
+    expect(data.posts[0]!.card?.id).toBe(card.id);
+    expect(data.groups.map((x) => [x.name, x.myRole])).toEqual([['Annas Runde', 'owner']]);
+    expect(data.chatMessages.map((m) => m.body)).toEqual(['Chat']);
+    expect(data.directMessages.map((m) => m.ct)).toEqual(['Z2VzZW5kZXQ=', 'ZW1wZmFuZ2Vu']);
+    expect(data.competitions.map((c) => c.id)).toEqual([comp.id]);
+    expect(data.entries.map((e) => e.value)).toEqual([140]);
+    expect(data.reports.map((r) => r.target.id)).toEqual([benCard.id]);
+    expect(data.blocks.map((b) => b.user.pseudonym)).toEqual(['Cara']);
+    expect(data.notifications.length).toBeGreaterThan(0);
+    // Keine fremden Inhalte (Bens Beitrag) und keine Hashes
+    expect(JSON.stringify(data)).not.toContain('Antwort von Ben');
+    expect(JSON.stringify(data)).not.toContain('scrypt$');
+  });
+});
+
+describe('Konto löschen', () => {
+  it('verlangt das authSecret, löscht eigene Daten und anonymisiert Forenbeiträge', async () => {
+    const card = (await anna.post('/cards', cardInput())).body;
+    const thread = (await anna.post('/forum/threads', { categoryId: 'cat-general', title: 'Von Anna', body: 'Annas Text', cardId: card.id })).body;
+    await ben.post(`/forum/threads/${thread.id}/posts`, { body: 'Bens Antwort' });
+    const shared = (await anna.post('/groups', { name: 'Geteilte Runde', visibility: 'public' })).body;
+    await ben.post(`/groups/${shared.id}/join`, {});
+    await anna.post(`/groups/${shared.id}/chat`, { body: 'Annas Chat' });
+    const comp = (
+      await ben.post('/competitions', {
+        title: 'Bens Wettbewerb',
+        metric: { kind: 'length' },
+        direction: 'desc',
+        protocol,
+        visibility: 'public',
+        startAt: new Date(env.clock.t - 1000).toISOString(),
+        endAt: new Date(env.clock.t + 86_400_000).toISOString(),
+      })
+    ).body;
+    await anna.post(`/competitions/${comp.id}/entries`, { value: 140, protocol, consent: true });
+    await anna.post('/messages', { to: ben.id, iv: 'AAAAAAAAAAAAAAAA', ct: 'Z2VzZW5kZXQ=' });
+    await ben.post('/messages', { to: anna.id, iv: 'AAAAAAAAAAAAAAAA', ct: 'ZW1wZmFuZ2Vu' });
+    await ben.post(`/blocks/${anna.id}`);
+    const report = (await anna.post('/reports', { target: { type: 'user', id: ben.id }, reason: 'spam' })).body;
+
+    expect((await anna.del('/me', { authSecret: 'ZmFsc2No' })).status).toBe(401);
+    const del = await anna.del('/me', { authSecret: anna.authSecret });
+    expect(del.status).toBe(200);
+    expect(anna.cookie).toBeNull();
+    expect((await anna.get('/me')).status).toBe(401);
+    expect((await new Client(env.app).login('Anna', anna.authSecret)).status).toBe(401);
+
+    const db = env.app.visu.db;
+    const count = (sql: string, ...p: string[]) => db.get<{ n: number }>(sql, ...p)!.n;
+    expect(count('SELECT COUNT(*) AS n FROM users WHERE id = ?', anna.id)).toBe(0);
+    expect(count('SELECT COUNT(*) AS n FROM cards WHERE owner_id = ?', anna.id)).toBe(0);
+    expect(count('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?', anna.id)).toBe(0);
+    expect(count('SELECT COUNT(*) AS n FROM direct_messages')).toBe(0);
+    expect(count('SELECT COUNT(*) AS n FROM blocks')).toBe(0);
+    expect(count('SELECT COUNT(*) AS n FROM competition_entries')).toBe(0);
+    expect(count('SELECT COUNT(*) AS n FROM group_members WHERE user_id = ?', anna.id)).toBe(0);
+
+    const t = (await ben.get(`/forum/threads/${thread.id}`)).body;
+    expect(t.thread.author).toMatchObject({ pseudonym: '[gelöscht]', deleted: true });
+    expect(t.posts.map((p: { author: { pseudonym: string }; body: string }) => [p.author.pseudonym, p.body])).toEqual([
+      ['[gelöscht]', 'Annas Text'],
+      ['Ben', 'Bens Antwort'],
+    ]);
+    expect(t.posts[0].card).toBeNull();
+    const g = (await ben.get(`/groups/${shared.id}`)).body;
+    expect(g.owner.pseudonym).toBe('Ben');
+    expect(g.memberCount).toBe(1);
+    const chat = (await ben.get(`/groups/${shared.id}/chat`)).body.items;
+    expect(chat[0].author.pseudonym).toBe('[gelöscht]');
+    const mod = await user(env.app, 'Moni');
+    env.app.visu.db.run("UPDATE users SET role = 'moderator' WHERE id = ?", mod.id);
+    const reports = (await mod.get('/mod/reports')).body.items;
+    expect(reports.find((r: { id: string }) => r.id === report.id).reporter.pseudonym).toBe('[gelöscht]');
+    // Pseudonym ist wieder frei
+    expect((await user(env.app, 'Anna')).me!.user.pseudonym).toBe('Anna');
+  });
+
+  it('löscht eigene Gruppen ohne weitere Mitglieder samt Inhalten', async () => {
+    const g = (await anna.post('/groups', { name: 'Nur ich', visibility: 'private' })).body;
+    await anna.post('/forum/threads', { groupId: g.id, title: 'Notizen', body: 'privat' });
+    await anna.del('/me', { authSecret: anna.authSecret });
+    const db = env.app.visu.db;
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM groups')!.n).toBe(0);
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM threads')!.n).toBe(0);
+  });
+});

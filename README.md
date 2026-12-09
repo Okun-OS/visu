@@ -64,8 +64,8 @@ domain/         reines TypeScript: Einheiten, Messschema (Zod), Validierung, Pro
 rendering/      R3F-Viewer, Avatar, Materialien; rendering/geometry = Netzerzeugung als reine Arrays
 state/          Zustand-Stores (Editor mit Undo/Redo, Einstellungen, Vergleichsauswahl)
 storage/        Dexie/IndexedDB, Migrationen, Export/Import, AES-GCM-Verschlüsselung
-server/         leer – optionale Online-Funktionen erst nach Freigabe (Anforderungen im README)
-tests/          unit/, integration/, e2e/
+server/         optionaler Online-Server (ADR-0018, Fastify + node:sqlite), siehe server/README.md
+tests/          unit/, integration/, e2e/, server/
 docs/           Plan, ADRs, Messprotokoll, Datenschutz, Quellen
 scripts/        Build-Hilfen (Service-Worker-Generator, Körper-Assets aus MakeHuman-CC0-Daten)
 public/assets/  Körpermodell (abgeleitet aus MakeHuman hm08, CC0) inkl. LICENSE.md
