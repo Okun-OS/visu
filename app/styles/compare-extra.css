@@ -1,1 +1,127 @@
 /* compare-extra – bereichsspezifische Stile (werden in app/layout.tsx global eingebunden). */
+
+/* ------------------------------------------------- Personenliste (Auswahl) -- */
+.person-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.person-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 3px 4px 3px 8px;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.person-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+.person-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.person-name > span,
+.person-name > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person-name > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.person-name > small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.person-list .btn-xs {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+}
+.person-list .btn-xs:disabled {
+  opacity: 0.25;
+}
+
+.person-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.examples-select .examples-all {
+  margin: 6px 0 4px;
+  gap: 6px;
+}
+
+/* ---------------------------------------------------------- Reihenfolge -- */
+.lineup .field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.lineup-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lineup > .btn-ghost {
+  align-self: flex-start;
+  padding-left: 4px;
+}
+
+/* ------------------------------------------------------ Beschriftungen 3D -- */
+.dim-label.person {
+  width: max-content;
+}
+.dim-label.person > b,
+.dim-label.person > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dim-label.person b {
+  font-weight: 650;
+}
+.dim-label.person b + b {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+.dim-label.feet {
+  align-items: flex-start;
+  white-space: normal;
+  text-align: left;
+  font-size: 11px;
+}
+
+/* ------------------------------------------------------------------ Füße -- */
+.feet-table td {
+  vertical-align: middle;
+}
+.feet-table td:first-child,
+.feet-table th:last-child,
+.feet-table td:last-child {
+  white-space: normal;
+}
+.feet-table td:first-child {
+  min-width: 180px;
+}
+.feet-table td .badge {
+  white-space: nowrap;
+}

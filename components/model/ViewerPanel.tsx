@@ -44,10 +44,12 @@ export interface ViewerPanelProps {
   extraBounds?: ModelViewerProps['extraBounds'];
   /** Ändern erzwingt ein Neu-Einpassen der Kamera (auch wenn die Ansicht vorher verschoben wurde). */
   refitKey?: string;
+  /** Eigener Schlüssel für das automatische Einpassen (siehe ModelViewer). */
+  fitKey?: string;
 }
 
 /** Viewer mit Werkzeugleiste (Ansicht, Darstellung, Raster, Maße, Einpassen, 1:1) und WebGL-Fallback. */
-export function ViewerPanel({ models, references, view, onViewChange, fallback, ariaLabel, toolbarExtra, overlay, showBasePlane, height, extra, extraBounds, refitKey }: ViewerPanelProps) {
+export function ViewerPanel({ models, references, view, onViewChange, fallback, ariaLabel, toolbarExtra, overlay, showBasePlane, height, extra, extraBounds, refitKey, fitKey }: ViewerPanelProps) {
   const settings = useSettings();
   const t = useT();
   const tv = t.studio.viewer;
@@ -144,6 +146,7 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
             {...(extra ? { extra } : {})}
             {...(extraBounds ? { extraBounds } : {})}
             {...(refitKey !== undefined ? { refitKey } : {})}
+            {...(fitKey !== undefined ? { fitKey } : {})}
             fallback={<div className="viewer-fallback">{fallback}</div>}
           />
         ) : null}

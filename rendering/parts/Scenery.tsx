@@ -1,7 +1,7 @@
 'use client';
 import { Label } from './Label';
 import { Environment, Lightformer, Line } from '@react-three/drei';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { CameraMode } from '@/domain/comparison/comparison';
 import type { ReferenceObject } from '@/domain/comparison/references';
@@ -89,6 +89,14 @@ export function MeasureGrid({ view, bounds, unit }: { view: CameraMode; bounds: 
     };
     return { minor: g(minorPts), major: g(majorPts), labels: lbl.slice(0, 40) };
   }, [view, bounds, unit]);
+  // Raster wird bei jeder Änderung der Hüllbox neu erzeugt (z. B. beim Verschieben): alte Puffer freigeben
+  useEffect(
+    () => () => {
+      minor.dispose();
+      major.dispose();
+    },
+    [minor, major],
+  );
 
   return (
     <group>

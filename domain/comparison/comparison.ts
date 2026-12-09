@@ -6,6 +6,7 @@ import type { Locale } from '../i18n/locale';
 import type { MeasurementProtocol, ProfileContent } from '../measurement/schema';
 import type { ModelMetrics } from '../model/metrics';
 import { heightRatio } from '../model/metrics';
+import { MAX_COMPARE } from './lineup';
 
 export const CameraModeSchema = z.enum(['side', 'front', 'top', 'free']);
 export type CameraMode = z.infer<typeof CameraModeSchema>;
@@ -13,7 +14,7 @@ export type CameraMode = z.infer<typeof CameraModeSchema>;
 export const ComparisonSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(80),
-  profileIds: z.array(z.string()).min(1).max(8),
+  profileIds: z.array(z.string()).min(1).max(MAX_COMPARE),
   baselineProfileId: z.string().optional(),
   cameraMode: CameraModeSchema,
   displayMode: z.enum(['sideBySide', 'overlay']),

@@ -157,6 +157,11 @@ export interface ModelViewerProps {
   highQuality?: boolean;
   /** Ändern erzwingt ein Neu-Einpassen der Kamera, auch nach manuellem Verschieben (z. B. Zoom auf das Becken). */
   refitKey?: string;
+  /**
+   * Eigener Schlüssel für das automatische Einpassen (sonst aus den Modell-Hüllen). Damit passt z. B. das Verschieben
+   * von Personen die Kamera nicht laufend neu ein; „Einpassen“ berücksichtigt trotzdem die aktuelle Hüllbox.
+   */
+  fitKey?: string;
 }
 
 const VIEW_DIR: Record<CameraMode, { pos: THREE.Vector3; up: THREE.Vector3 }> = {
@@ -358,7 +363,8 @@ function fitCamera(
   const w = 2 * Math.max(Math.abs(minR), Math.abs(maxR));
   const h = 2 * Math.max(Math.abs(minU), Math.abs(maxU));
   const fit = Math.min(width / Math.max(w + 90, 1), height / Math.max(h + 90, 1));
-  cam.zoom = oneToOne ?? Math.max(0.2, fit);
+  // Untergrenze klein genug für bis zu zwölf Personen nebeneinander
+  cam.zoom = oneToOne ?? Math.max(0.04, fit);
   cam.updateProjectionMatrix();
   if (controls) {
     controls.target.copy(center);
@@ -384,7 +390,9 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
   // Neu einpassen nur, wenn sich Modelle oder die Auswahl der Gegenstände ändern – nicht beim Verschieben.
   const modelBounds = useMemo(() => transformedBounds(models, [], extraBounds), [models, extraBounds]);
   const fitKey =
-    modelBounds.min.map((x) => Math.round(x)).join(',') + '|' + modelBounds.max.map((x) => Math.round(x)).join(',') + '|' + references.map((r) => r.obj.id).join(',');
+    props.fitKey !== undefined
+      ? props.fitKey + '|' + references.map((r) => r.obj.id).join(',')
+      : modelBounds.min.map((x) => Math.round(x)).join(',') + '|' + modelBounds.max.map((x) => Math.round(x)).join(',') + '|' + references.map((r) => r.obj.id).join(',');
   const baseRadius = useMemo(
     () => Math.max(30, ...models.map((m) => Math.max(...m.metrics.crossSections.map((c) => Math.max(c.widthMm, c.heightMm))) * 1.2)),
     [models],
