@@ -17,3 +17,6 @@ assets-private/
 
 # Temporäre Arbeitskopien paralleler Agenten (git worktrees) – nie einchecken
 .claude/worktrees/
+
+# Server-Bundle (scripts/bundle-server.mjs)
+dist/

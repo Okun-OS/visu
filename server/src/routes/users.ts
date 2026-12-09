@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { PAGE_SIZE, PageQuerySchema, PseudonymSchema, ReadNotificationsSchema } from '@/domain/online/contract';
 import type { AppContext } from '../context';
 import { placeholders, type Row } from '../db/database';
-import { ApiError, badRequest, notFound } from '../http/errors';
+import { badRequest, notFound } from '../http/errors';
 import type { Router } from '../http/route';
 import { pseudonymKey } from '../security/crypto';
 import { visibleCardsSql } from '../services/cards';
-import { blockedEitherWay, hasBlocked, summary, summaryFrom, userById, userCols, type UserRow } from '../services/users';
+import { hasBlocked, summary, summaryFrom, userById, userCols, type UserRow } from '../services/users';
 
 const IdParams = z.object({ id: z.string().min(1).max(64) });
 const UserIdParams = z.object({ userId: z.string().min(1).max(64) });
@@ -35,10 +35,11 @@ export function userRoutes(route: Router, app: AppContext): void {
     path: '/users/:id/key',
     auth: 'user',
     params: IdParams,
-    handler: ({ params, me }) => {
+    handler: ({ params }) => {
       const u = userById(app.db, params.id);
       if (!u) throw notFound('Konto nicht gefunden');
-      if (u.id !== me.id && blockedEitherWay(app.db, me.id, u.id)) throw new ApiError('blocked', 'Nachrichten sind wegen einer Blockierung nicht möglich');
+      // Öffentliche Schlüssel sind nicht geheim: auch bei Blockierung lieferbar, damit der bisherige Verlauf lesbar bleibt.
+      // Die Blockierung verhindert das Senden (POST /messages) – und wird erst dort offengelegt.
       return { userId: u.id, publicKey: JSON.parse(u.public_key) };
     },
   });

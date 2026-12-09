@@ -1,4 +1,5 @@
 /** Anmeldung und eigenes Konto: prelogin, register, login, logout, /me (lesen, ändern, Passwort, Export, Löschen). */
+import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   ChangePasswordRequestSchema,
   DeleteMeRequestSchema,
@@ -70,6 +71,17 @@ export function accountRoutes(route: Router, app: AppContext): void {
     rateLimit: { max: rl.register, timeWindow: 60 * MINUTE },
     handler: async ({ body, req, reply }) => {
       if (isReservedPseudonym(body.pseudonym)) throw new ApiError('conflict', 'Dieses Pseudonym ist reserviert');
+      // Geschlossene Beta: nur mit gültigem Einladungscode (Vergleich in konstanter Zeit über Hashes)
+      const codes = app.config.registrationCodes;
+      if (codes.length) {
+        const given = createHash('sha256').update(body.registrationCode ?? '').digest();
+        const ok = codes.some((c) => timingSafeEqual(createHash('sha256').update(c).digest(), given));
+        if (!ok) throw new ApiError('forbidden', 'Einladungscode fehlt oder ist ungültig');
+      }
+      // Ersteinrichtung: festgelegte Pseudonyme werden Admin, solange es noch keinen Admin gibt
+      const key = pseudonymKey(body.pseudonym);
+      const bootstrap =
+        app.config.bootstrapAdmins.some((p) => pseudonymKey(p) === key) && !app.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")?.n;
       if (app.ageVerifier.mode === 'external' && !body.ageVerificationToken) {
         throw new ApiError('age_verification_required', 'Altersnachweis eines Verifikationsdienstes erforderlich');
       }
@@ -84,6 +96,7 @@ export function accountRoutes(route: Router, app: AppContext): void {
         encryptedPrivateKey: body.encryptedPrivateKey,
         ageVerification: app.ageVerifier.mode,
         ageVerificationRef: age.reference ?? null,
+        ...(bootstrap ? { role: 'admin' as const } : {}),
       });
       const old = requestTokenHash(req);
       if (old) endSession(app, old);

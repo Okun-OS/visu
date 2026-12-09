@@ -27,6 +27,10 @@ Anleitung für weitere Vorlagen: [docs/vorlagenmodell.md](docs/vorlagenmodell.md
 Weitere Eigenschaften: dreisprachig (DE/EN/FR, [ADR-0012](docs/adr/0012-mehrsprachigkeit.md)), responsive (Desktop/Mobil), Tastaturbedienung, WCAG-2.1-AA-Prüfung per axe, WebGL-Fallback
 auf Tabellen, Offline-Betrieb (PWA/Service Worker).
 
+**Online-Funktionen (optional, ADR-0018)**: Community mit Konten ohne E-Mail, Forum, Gruppen mit Chat, Ende-zu-Ende-
+verschlüsselten Direktnachrichten, Galerie (Modellkarten), Ranglisten, Online-Wettbewerben, Melden/Blockieren und
+Moderation. Server unter `server/`, Veröffentlichen auf Railway: [docs/deploy-railway.md](docs/deploy-railway.md).
+
 ## Schnellstart
 
 Voraussetzung: Node.js ≥ 22.

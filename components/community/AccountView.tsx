@@ -135,12 +135,14 @@ function RegisterForm() {
   const [sensitive, setSensitive] = useState(false);
   const [adult, setAdult] = useState(false);
   const [token, setToken] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [busy, run] = useAction();
   const external = health.data?.ageVerification === 'external';
   const pseudoOk = PseudonymSchema.safeParse(pseudonym).success;
   const pwOk = password.length >= MIN_PASSWORD_LENGTH;
   const match = password === password2;
-  const valid = pseudoOk && pwOk && match && terms && sensitive && adult && (!external || token.trim().length > 0);
+  const needsCode = health.data?.registration === 'code';
+  const valid = pseudoOk && pwOk && match && terms && sensitive && adult && (!external || token.trim().length > 0) && (!needsCode || inviteCode.trim().length > 0);
 
   return (
     <form
@@ -156,6 +158,7 @@ function RegisterForm() {
             password,
             consents: { terms: true, sensitiveData: true, adult: true },
             ...(token.trim() ? { ageVerificationToken: token.trim() } : {}),
+            ...(needsCode ? { registrationCode: inviteCode.trim() } : {}),
           }),
         );
         if (r.ok) {
@@ -230,6 +233,15 @@ function RegisterForm() {
           <span>{ta.consentAdult}</span>
         </label>
       </fieldset>
+      {needsCode && (
+        <div className="field">
+          <label className="field-label" htmlFor={`${id}-code`}>
+            {ta.inviteCode}
+          </label>
+          <input id={`${id}-code`} className="input" autoComplete="off" maxLength={128} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} data-testid="register-invite-code" />
+          <span className="field-hint small">{ta.inviteCodeHint}</span>
+        </div>
+      )}
       {external && (
         <div className="field">
           <label className="field-label" htmlFor={`${id}-tok`}>

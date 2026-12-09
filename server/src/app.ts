@@ -135,7 +135,7 @@ export async function buildApp(config: ServerConfig, deps: AppDeps = {}): Promis
     path: '/health',
     auth: 'public',
     alwaysPublic: true,
-    handler: () => ({ ok: true, ageVerification: ctx.ageVerifier.mode, version: config.version }),
+    handler: () => ({ ok: true, ageVerification: ctx.ageVerifier.mode, version: config.version, registration: config.registrationCodes.length ? 'code' : 'open' }),
   });
   accountRoutes(route, ctx);
   userRoutes(route, ctx);

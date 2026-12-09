@@ -77,8 +77,12 @@ Legende: ✅ erledigt und getestet · 🟡 teilweise · ⏳ offen · ⛔ bewusst
 - ✅ Fotorealistische Vorlage auch im Vergleich und am ganzen Körper (Hinweis bei abweichender Variante)
 - ⏳ Vorlage ThineCrawler: Lizenz (CC BY-SA 4.0) und „kein Scan“ beim Künstler bestätigen, erst dann einchecken
 
-## Phasen 6/7 ⛔
-- ⛔ Online-Wettbewerbe, Konten, Community, Premium – erst nach Freigabe und Prüfung (siehe `server/README.md`)
+## Online-Funktionen (0.9.0) ✅ – Freigabe durch den Projektinhaber am 2026-12-09
+- ✅ Server (Konten, Forum, Gruppen/Chat, E2E-Nachrichten, Galerie, Ranglisten, Online-Wettbewerbe, Moderation, Premium-Berechtigungen)
+- ✅ App: Community-Bereich, Einstellungen „Online-Funktionen“, Veröffentlichen aus Bibliothek/Studio
+- ✅ Railway-Vorbereitung: Dockerfile, gemeinsame Adresse für App und API, geschlossene Beta, Anleitung
+- ⏳ Vor öffentlichem Betrieb: juristische Prüfung (DSGVO/JMStV/DSA), Altersverifikationsdienst, externer Sicherheitstest
+- ⏳ Nicht implementiert: Zahlungen, Passwort-Zurücksetzen (bewusst, E2E), mehrere Server-Instanzen
 
 ---
 
@@ -88,10 +92,10 @@ Legende: ✅ erledigt und getestet · 🟡 teilweise · ⏳ offen · ⛔ bewusst
 |---|---|
 | `npm run typecheck` | ✅ ohne Fehler |
 | `npm run lint` | ✅ ohne Fehler/Warnungen |
-| `npm run test` (Vitest) | ✅ 20 Dateien, **216 Tests** bestanden |
+| `npm run test` (Vitest) | ✅ 36 Dateien, **413 Tests** bestanden (inkl. 80 Server-Tests) |
 | `npm run test:coverage` | Anweisungen 89,9 % · Zweige 77,4 % · Funktionen 78,3 % · Zeilen 91,8 % (domain, storage, rendering/geometry, rendering/human) |
 | `npm run build` | ✅ statischer Export, 9 Routen, Service Worker mit 64 Dateien |
-| `npm run e2e` (Playwright, Chromium) | ✅ **44 Tests** bestanden: 25 Abläufe Desktop, 4 Abläufe Mobil, 15 axe-Prüfungen |
+| `npm run e2e` (Playwright, Chromium) | ✅ **49 Tests** bestanden: Abläufe Desktop und Mobil, axe-Prüfungen, Community mit zwei Konten gegen den echten Server |
 
 Die E2E-Tests umfassen: Altersabfrage, 3D-Rendering, cm↔inch-Roundtrip, ungültige Eingaben, Kamerawechsel ohne
 Datenänderung, Undo/Redo, Persistenz nach Reload, WebGL-Ausfall, Vergleich mit Protokollwarnung, Statistik-Einordnung,

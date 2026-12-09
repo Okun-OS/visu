@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.0 – 2026-12-09 (Online-Funktionen und Railway)
+
+### Hinzugefügt
+- Optionale Online-Funktionen (ADR-0018), nur nach ausdrücklichem Einschalten in den Einstellungen:
+  Konten ohne E-Mail (Passwort verlässt das Gerät nie), Forum, Gruppen mit Chat, **Ende-zu-Ende-verschlüsselte
+  Direktnachrichten**, Galerie mit Modellkarten (Veröffentlichung je Karte mit Einwilligung), Ranglisten (nur gleiches
+  Messprotokoll), Online-Wettbewerbe, Profile, Melden/Blockieren, Moderation mit Audit-Log, Premium-Berechtigungen
+  (von Admins vergeben, keine Zahlungen)
+- Server unter `server/` (Fastify, SQLite), API-Vertrag `domain/online/contract.ts`, Datenexport und Kontolöschung
+- Geschlossene Beta: Registrierung nur mit Einladungscode (`VISU_REGISTRATION_CODES`), Admin-Ersteinrichtung
+  (`VISU_BOOTSTRAP_ADMINS`)
+- Railway: ein Dienst liefert App und API unter derselben Adresse (`Dockerfile`, `npm run build:railway`,
+  `start:railway`), App mit Content-Security-Policy, Kompression und Cache-Regeln; Anleitung `docs/deploy-railway.md`
+- Entwürfe: Datenschutz-Folgenabschätzung, Verarbeitungsverzeichnis, Community-Regeln, Betriebs-Checkliste
+- Tests: Server (Konten, Rechte je Objekt, CSRF, Blockieren, Moderation, Wettbewerbe, Export/Löschung, Beta-Modus,
+  statische Auslieferung), App (Kryptografie, API-Client, Sitzung), Browser-Ablauf mit zwei Konten gegen den echten Server
+
+### Behoben
+- Schein-Salze für unbekannte Pseudonyme im selben Format wie echte (keine Kontoaufzählung über die Salzlänge)
+- Blockierung verhindert nur noch das Senden; der bisherige verschlüsselte Verlauf bleibt lesbar
+
 ## 0.8.0 – 2026-12-09 (Lebendiger Vergleich, Vorhaut in der Vorlage, Vorlage im Repository)
 
 ### Hinzugefügt

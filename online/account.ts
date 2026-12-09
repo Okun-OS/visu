@@ -35,6 +35,8 @@ export interface RegisterInput {
   password: string;
   consents: { terms: true; sensitiveData: true; adult: true };
   ageVerificationToken?: string;
+  /** Einladungscode der geschlossenen Beta (nur wenn der Server ihn verlangt). */
+  registrationCode?: string;
 }
 
 export async function register(api: Api, input: RegisterInput, iterations: number = KDF_ITERATIONS): Promise<Session> {
@@ -51,6 +53,7 @@ export async function register(api: Api, input: RegisterInput, iterations: numbe
     encryptedPrivateKey,
     consents: input.consents,
     ...(input.ageVerificationToken ? { ageVerificationToken: input.ageVerificationToken } : {}),
+    ...(input.registrationCode ? { registrationCode: input.registrationCode } : {}),
   });
   // Liefert die Registrierung keine Kontodaten (bzw. keine Sitzung), regulär anmelden.
   const me = registered ?? (await api.login({ pseudonym: input.pseudonym, authSecret })) ?? (await api.me());

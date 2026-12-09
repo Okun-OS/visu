@@ -262,6 +262,8 @@ function Conversation({ peerId }: { peerId: string }) {
 
   const peerName = peer ? (peer.deleted ? tc.common.deletedUser : peer.pseudonym) : '…';
   const keyError = keyState.status === 'error' ? keyState.error : null;
+  // Ältere Server lehnen den Schlüssel bei Blockierung ab – dann denselben Hinweis wie beim Senden zeigen
+  const blockedViaKey = keyError instanceof ApiError && keyError.code === 'blocked';
 
   return (
     <section className="card" aria-labelledby={`${id}-h`} data-testid="dm-thread">
@@ -284,7 +286,7 @@ function Conversation({ peerId }: { peerId: string }) {
         )}
       </div>
       <div className="card-body stack">
-        {keyError !== null && (
+        {keyError !== null && !blockedViaKey && (
           <div className="callout danger" role="alert" data-testid="dm-key-error">
             <Lock size={16} />
             <span>{keyError instanceof ApiError && keyError.code === 'not_found' ? tm.noKey : errorText(tc, keyError)}</span>
@@ -295,7 +297,7 @@ function Conversation({ peerId }: { peerId: string }) {
             <Ban size={16} /> <span>{tm.blockedByMe}</span>
           </div>
         )}
-        {blockedOther && !blockedByMe && (
+        {(blockedOther || blockedViaKey) && !blockedByMe && (
           <div className="callout warning" data-testid="dm-blocked-other">
             <Ban size={16} /> <span>{tm.blockedOther}</span>
           </div>

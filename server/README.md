@@ -54,6 +54,11 @@ verwenden dieselbe Schlüsselableitung wie die App (`online/crypto.ts`), Anmeldu
 | `VISU_LOG`            | `1`                                        | `0` schaltet das Request-Log ab |
 | `VISU_RATE_LIMIT_SCALE` | `1`                                     | Nur Tests: vervielfacht alle Ratenlimits (z. B. E2E mit vielen Konten); im Produktionsbetrieb verboten |
 | `VISU_REQUIRE_LOGIN`  | `0`                                        | `1`: auch öffentliche Inhalte nur für angemeldete Konten (falls die rechtliche Prüfung das verlangt) |
+| `VISU_REGISTRATION_CODES` | leer                                   | Geschlossene Beta: Registrierung nur mit einem dieser Codes (kommagetrennt, je ≥ 12 Zeichen) |
+| `VISU_BOOTSTRAP_ADMINS` | leer                                     | Pseudonyme, die bei der Registrierung Admin werden – nur solange es noch keinen Admin gibt |
+| `VISU_STATIC_DIR`     | leer                                       | Gebaute App (`out/`) aus demselben Prozess ausliefern (eine Adresse für App und API) |
+| `VISU_CLIENT_IP_HEADER` | leer                                     | Header mit der echten Client-Adresse hinter einem Proxy (Railway: `x-real-ip`; erfordert `TRUST_PROXY`) |
+| `RAILWAY_PUBLIC_DOMAIN` | (von Railway)                            | Wird als App-Origin genutzt, wenn `VISU_APP_ORIGIN` leer ist |
 | `VISU_SEED_DEMO`      | –                                          | `1` erlaubt `npm run server:seed` |
 
 Der Server verweigert den Start bei ungültigen Werten und bei `NODE_ENV=production` mit `AGE_VERIFICATION=self` ohne

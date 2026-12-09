@@ -117,6 +117,8 @@ export const RegisterRequestSchema = z.object({
   consents: ConsentSchema,
   /** Nachweis eines Altersverifikationsdienstes (Produktion). In der Entwicklung genügt die Selbstauskunft. */
   ageVerificationToken: z.string().max(2048).optional(),
+  /** Einladungscode der geschlossenen Beta (nur wenn der Server ihn verlangt). */
+  registrationCode: z.string().trim().max(128).optional(),
 });
 export const LoginRequestSchema = z.object({ pseudonym: PseudonymSchema, authSecret: b64(128) });
 export const ChangePasswordRequestSchema = z.object({
@@ -419,7 +421,13 @@ export function pageOf<T extends z.ZodType>(item: T) {
   return z.object({ items: z.array(item), page: z.number().int(), pageSize: z.number().int(), total: z.number().int() });
 }
 
-export const HealthSchema = z.object({ ok: z.literal(true), ageVerification: z.enum(['self', 'external']), version: z.string() });
+export const HealthSchema = z.object({
+  ok: z.literal(true),
+  ageVerification: z.enum(['self', 'external']),
+  version: z.string(),
+  /** `code` = geschlossene Beta: Registrierung nur mit Einladungscode. */
+  registration: z.enum(['open', 'code']).optional(),
+});
 
 /** Öffentliches Profil (`GET /users/:pseudonym`); Karten über `GET /cards?owner=…`. */
 export const PublicProfileSchema = z.object({ user: UserSummarySchema, bio: z.string(), createdAt: iso(), cardCount: z.number().int() });

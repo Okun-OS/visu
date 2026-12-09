@@ -7,6 +7,7 @@
 import { AlertTriangle, CheckCircle2, Globe, PlugZap, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
+import { useHydrated } from '@/components/shell/useHydrated';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { Dialog } from '@/components/ui/Dialog';
 import { Switch } from '@/components/ui/Switch';
@@ -20,6 +21,8 @@ import { useOnline } from '@/online/session';
 import { normalizeServerUrl } from '@/online/url';
 
 const PRODUCTION = process.env.NODE_ENV === 'production';
+/** Beim Build gesetzt, wenn der Online-Server dieselbe Adresse wie die App hat (siehe docs/deploy-railway.md). */
+const SAME_ORIGIN_SERVER = process.env.NEXT_PUBLIC_VISU_SAME_ORIGIN === '1';
 
 type Check = { state: 'idle' } | { state: 'checking' } | { state: 'ok'; health: Health } | { state: 'failed' };
 
@@ -31,7 +34,12 @@ export function OnlineSettings() {
   const enabled = useOnline((s) => s.enabled);
   const serverUrl = useOnline((s) => s.serverUrl);
   const consentAt = useOnline((s) => s.consentAt);
-  const [input, setInput] = useState(serverUrl);
+  const [rawInput, setInput] = useState(serverUrl);
+  // Gemeinsame Auslieferung von App und Server (z. B. Railway): eigene Adresse vorschlagen – eingeschaltet wird trotzdem
+  // erst nach ausdrücklicher Einwilligung.
+  const hydrated = useHydrated();
+  const suggested = hydrated && SAME_ORIGIN_SERVER && !serverUrl ? window.location.origin : '';
+  const input = rawInput !== '' ? rawInput : suggested;
   const [touched, setTouched] = useState(false);
   const [consent, setConsent] = useState(false);
   const [check, setCheck] = useState<Check>({ state: 'idle' });

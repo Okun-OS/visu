@@ -66,6 +66,8 @@ export const HealthSchema = z.object({
   ok: z.boolean().optional(),
   version: z.string().max(40).optional(),
   ageVerification: z.enum(['self', 'external']),
+  /** `code` = geschlossene Beta (Registrierung nur mit Einladungscode). */
+  registration: z.enum(['open', 'code']).optional(),
 });
 export type Health = z.infer<typeof HealthSchema>;
 

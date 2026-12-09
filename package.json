@@ -1,6 +1,6 @@
 {
   "name": "visu",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "description": "Visu – privater, lokaler anatomischer Mess- und Vergleichsvisualisierer (Arbeitstitel)",
@@ -22,7 +22,10 @@
     "server:dev": "tsx server/src/main.ts",
     "server:start": "tsx server/src/main.ts",
     "server:seed": "tsx server/src/seed.ts",
-    "test:server": "vitest run tests/server"
+    "test:server": "vitest run tests/server",
+    "server:bundle": "node scripts/bundle-server.mjs",
+    "build:railway": "NEXT_PUBLIC_VISU_SAME_ORIGIN=1 npm run build && npm run server:bundle",
+    "start:railway": "node --disable-warning=ExperimentalWarning dist/server.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.5",

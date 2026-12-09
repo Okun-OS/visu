@@ -109,7 +109,8 @@ describe('Direktnachrichten (Ende-zu-Ende)', () => {
     expect(a.status).toBe(403);
     expect(a.body.error).toBe('blocked');
     expect((await ben.post('/messages', { to: anna.id, ...sealed })).body.error).toBe('blocked');
-    expect((await anna.get(`/users/${ben.id}/key`)).body.error).toBe('blocked');
+    // Schlüssel bleibt abrufbar (bisheriger Verlauf lesbar); nur Senden ist gesperrt
+    expect((await anna.get(`/users/${ben.id}/key`)).status).toBe(200);
     await ben.del(`/blocks/${anna.id}`);
     expect((await anna.post('/messages', { to: ben.id, ...sealed })).status).toBe(201);
   });

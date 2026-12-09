@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+dist
+coverage
+playwright-report
+test-results
+.claude
+.cache
+assets-private
+*.sqlite
+*.sqlite-*
+*.tsbuildinfo
+.env*
+.git

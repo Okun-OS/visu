@@ -62,6 +62,10 @@ export interface ServerConfig {
   loginThrottle: LoginThrottleConfig;
   /** Alle Lesezugriffe nur angemeldet (z. B. falls die rechtliche Prüfung das verlangt). */
   requireLoginForReads: boolean;
+  /** Geschlossene Beta: Registrierung nur mit einem dieser Codes (leer = offen). */
+  registrationCodes: string[];
+  /** Pseudonyme, die bei der Registrierung Admin werden – nur solange es noch keinen Admin gibt (Ersteinrichtung). */
+  bootstrapAdmins: string[];
   version: string;
   now: () => Date;
 }
@@ -91,10 +95,19 @@ export function defaultConfig(overrides: Partial<ServerConfig> = {}): ServerConf
     rateLimits: { global: 300, prelogin: 30, login: 10, register: 5, reports: 10, messages: 60, posts: 20, chat: 60 },
     loginThrottle: { maxFailuresPerName: 5, maxFailuresPerIp: 30, windowMs: 15 * 60 * 1000, baseDelayMs: 30_000, maxDelayMs: 15 * 60 * 1000 },
     requireLoginForReads: false,
+    registrationCodes: [],
+    bootstrapAdmins: [],
     version: '0.0.0',
     now: () => new Date(),
     ...overrides,
   };
+}
+
+function list(v: string | undefined): string[] {
+  return (v ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
 }
 
 function flag(v: string | undefined): boolean | undefined {
@@ -125,6 +138,9 @@ export function loadConfig(env: Record<string, string | undefined>, version = '0
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
+  // Railway: öffentliche Adresse des Dienstes als App-Origin, wenn keine angegeben ist (App und API auf derselben Adresse)
+  const railwayDomain = env.RAILWAY_PUBLIC_DOMAIN?.trim();
+  if (origins.length === 0 && railwayDomain) origins.push(`https://${railwayDomain}`);
   for (const o of origins) {
     let u: URL;
     try {
@@ -133,6 +149,9 @@ export function loadConfig(env: Record<string, string | undefined>, version = '0
       throw new Error(`VISU_APP_ORIGIN enthält keine gültige Origin: ${o}`);
     }
     if (u.origin !== o) throw new Error(`VISU_APP_ORIGIN muss Origins ohne Pfad angeben (z. B. https://app.example.org): ${o}`);
+  }
+  for (const c of list(env.VISU_REGISTRATION_CODES)) {
+    if (c.length < 12) throw new Error('VISU_REGISTRATION_CODES: jeder Code braucht mindestens 12 Zeichen');
   }
   const secret = env.VISU_SERVER_SECRET?.trim() || null;
   if (secret !== null && secret.length < 32) throw new Error('VISU_SERVER_SECRET muss mindestens 32 Zeichen lang sein');
@@ -156,6 +175,8 @@ export function loadConfig(env: Record<string, string | undefined>, version = '0
     trustProxy: trustProxyFrom(env.TRUST_PROXY),
     logger: flag(env.VISU_LOG) ?? true,
     requireLoginForReads: flag(env.VISU_REQUIRE_LOGIN) ?? false,
+    registrationCodes: list(env.VISU_REGISTRATION_CODES),
+    bootstrapAdmins: list(env.VISU_BOOTSTRAP_ADMINS),
     version,
   });
 }
@@ -188,6 +209,9 @@ export function startupPolicy(config: ServerConfig): { error: string | null; war
 
 /** Version aus der package.json des Repositorys (für `GET /health`). */
 export function packageVersion(): string {
+  // Im Bundle (scripts/bundle-server.mjs) beim Bauen eingesetzt
+  const bundled = process.env.VISU_BUNDLED_VERSION;
+  if (bundled) return bundled;
   try {
     return String((JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version?: string }).version ?? '0.0.0');
   } catch {
