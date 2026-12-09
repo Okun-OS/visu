@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error – reines JS-Modul des Build-Skripts (ohne Typdeklaration)
 import { checkLicense, packTemplate, parseGlb, parseObj, suggestAxis } from '../../scripts/lib/template-io.mjs';
-import { parseTemplateAsset, validateManifest } from '@/rendering/template/format';
+import { parseTemplateAsset, templateFits, validateManifest } from '@/rendering/template/format';
 import { makeSyntheticTemplate } from '../fixtures/syntheticTemplate';
 
 const LICENSE = {
@@ -208,5 +208,15 @@ describe('Vorlagenmodell: Import und Laufzeitformat', () => {
     const l = Math.hypot(...ax);
     const cos = Math.abs((ax[0]! * s.axis[0] + ax[1]! * s.axis[1] + ax[2]! * s.axis[2]) / l);
     expect(cos).toBeGreaterThan(0.97);
+  });
+});
+
+describe('Vorlage und Beschneidungsstatus', () => {
+  it('unbeschnittene Vorlage dient für beide (beschnitten = Grundstellung), beschnittene nur für beschnitten', () => {
+    expect(templateFits('uncircumcised', false)).toBe(true);
+    expect(templateFits('uncircumcised', true)).toBe(true);
+    expect(templateFits('circumcised', true)).toBe(true);
+    expect(templateFits('circumcised', false)).toBe(false);
+    expect(templateFits(undefined, false)).toBe(true);
   });
 });

@@ -25,6 +25,7 @@ import { Switch } from '@/components/ui/Switch';
 import { useT } from '@/i18n';
 import { useSettings } from '@/state/settings';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
+import { templateFits } from '@/rendering/template/format';
 import { SKIN_TONES } from '@/rendering/skin';
 
 type Update = (mutator: (c: ProfileContent) => void, key?: string) => void;
@@ -387,7 +388,7 @@ export function ParameterPanel({
             )}
             {useTemplateModel &&
               template.asset.manifest.variant &&
-              template.asset.manifest.variant !== (s.circumcision === 'circumcised' ? 'circumcised' : 'uncircumcised') && (
+              !templateFits(template.asset.manifest.variant, s.circumcision === 'circumcised') && (
                 <div className="stack" style={{ gap: 6 }}>
                   <p className="small muted">{tp.templateVariantMismatch}</p>
                   <button

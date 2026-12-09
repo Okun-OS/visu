@@ -15,6 +15,7 @@ import { PeopleBodies, ReachList } from './PeopleBodies';
 import { ModelStrip } from './ModelStrip';
 import { usePeopleScene, type SceneItem } from './usePeopleScene';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
+import { templateFits } from '@/rendering/template/format';
 import { ReferencePicker } from '@/components/model/ReferencePicker';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { formatLength, formatPercent, formatVolume, lengthUnitFor, type UnitSystem } from '@/domain/units';
@@ -327,11 +328,11 @@ export function ComparePage() {
   };
 
   const overlayTooMany = mode === 'overlay' && items.length > OVERLAY_SAFE_COUNT;
-  // Fotorealistische Vorlage: nur für die passende Variante (beschnitten/unbeschnitten) und ohne Einfärbung
+  // Fotorealistische Vorlage: nur wenn sie zum Beschneidungsstatus passt (templateFits) und ohne Einfärbung
   const templateVariant = template?.asset.manifest.variant;
   const notTemplated =
     template && templateVariant && mode !== 'overlay'
-      ? items.filter((i) => (i.data.meshes!.profile.model.circumcised ? 'circumcised' : 'uncircumcised') !== templateVariant).map((i) => i.alias)
+      ? items.filter((i) => !templateFits(templateVariant, i.data.meshes!.profile.model.circumcised)).map((i) => i.alias)
       : [];
 
   return (

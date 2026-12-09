@@ -22,6 +22,7 @@ import type { ModelMeshes } from './geometry/mesh';
 import { boundingBox } from './geometry/measure';
 import { AnatomicalModel } from './parts/AnatomicalModel';
 import { TemplateModel, TemplateScrotum, type LoadedTemplate } from './parts/TemplateModel';
+import { templateFits } from './template/format';
 import { Dimensions } from './parts/Dimensions';
 import { Scrotum } from './parts/Scrotum';
 import { scrotumDimensions } from './geometry/scrotum';
@@ -57,15 +58,12 @@ export interface ViewerModel {
 }
 
 /**
- * Vorlage nur im realistischen Modus, ohne Einfärbung und bei passendem Beschneidungsstatus
- * (sonst wäre die Darstellung nicht das eingestellte Modell → parametrisches Netz).
+ * Vorlage nur im realistischen Modus, ohne Einfärbung und wenn sie zum Beschneidungsstatus passt (`templateFits`:
+ * eine unbeschnittene Vorlage dient auch für „beschnitten“ in der Grundstellung mit zurückgezogener Vorhaut).
  */
 export function usesTemplate(template: LoadedTemplate | null | undefined, m: ViewerModel, medical: boolean): boolean {
   if (!template || medical || m.tint) return false;
-  const v = template.asset.manifest.variant;
-  if (!v) return true;
-  const circumcised = m.meshes.profile.model.circumcised;
-  return v === (circumcised ? 'circumcised' : 'uncircumcised');
+  return templateFits(template.asset.manifest.variant, m.meshes.profile.model.circumcised);
 }
 
 export interface PlacedReference {

@@ -154,3 +154,17 @@ export function parseTemplateAsset(manifest: unknown, bin: ArrayBuffer): Templat
     .sort((a, b) => a.level - b.level);
   return { manifest, positions, uvs, indices, textures, scrotum, glansMask, morphs };
 }
+
+/**
+ * Passt die Vorlage zum Beschneidungsstatus des Modells?
+ * - Gleiche Variante: ja.
+ * - Unbeschnittene Vorlage, beschnittenes Modell: ja – dargestellt in der Grundstellung (Vorhaut ganz zurückgezogen,
+ *   0 % Bedeckung) als Annäherung; die Messwerte kommen ohnehin aus dem parametrischen Modell.
+ * - Beschnittene Vorlage, unbeschnittenes Modell: nein (die Vorlage hat keine Vorhaut).
+ */
+export function templateFits(variant: TemplateManifest['variant'], circumcised: boolean): boolean {
+  if (!variant) return true;
+  if (variant === 'uncircumcised') return true;
+  return circumcised;
+}
+

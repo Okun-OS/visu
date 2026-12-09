@@ -84,3 +84,10 @@ Das Repository ist öffentlich. Ein gekauftes Modell darf deshalb nie eingecheck
   Hüllkurven und Koronarand) und mit derselben maßtreuen Abbildung verformt; zwischen den beiden nächsten Stufen wird
   linear überblendet (Regler „Bedeckung der Eichel“). Messwerte bleiben unverändert (sie kommen aus dem parametrischen Modell).
 
+## Nachtrag 4 (2026-12-09): Vorlage auch für „beschnitten“
+
+- Eine unbeschnittene Vorlage dient auch für beschnittene Modelle – in der Grundstellung mit ganz zurückgezogener
+  Vorhaut (0 % Bedeckung) als Annäherung (`templateFits` in `rendering/template/format.ts`). Eine beschnittene Vorlage
+  kann dagegen keine Vorhaut darstellen und wird für unbeschnittene Modelle nicht verwendet.
+- Damit zeigt das Studio schon beim Standard-Entwurf die fotorealistische Vorlage.
+
