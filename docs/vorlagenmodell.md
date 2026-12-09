@@ -28,6 +28,15 @@ Alle Punkte müssen mit „ja“ beantwortet sein. Bei Zweifeln den Anbieter um 
 4. Ist eine **Namensnennung** verlangt? Dann wird der Text im Studio angezeigt (`attributionText`).
 5. Ist die geplante Verwendung abgedeckt (privat, später ggf. kommerziell)?
 
+### Marktplätze im Vergleich (Stand 2026-12-09, keine Rechtsberatung)
+
+| Marktplatz | Web-App erlaubt? | Bearbeitung | Hinweise |
+|---|---|---|---|
+| RenderHub | ja, mit **Extended Use License** („computer/web/mobile games … software“). Eine Pflicht zu einem nicht extrahierbaren Format wurde im Lizenztext nicht gefunden. | ja | Weitergabe nur als Teil eines größeren Werks. „Personal Use Only“ gilt nur für nicht-kommerzielle Nutzung. Quelle: renderhub.com/info/3d-content-licensing |
+| TurboSquid | WebGL nur als Export aus Unity, Unreal, Lumberyard oder Stingray. Andere WebGL-Anwendungen brauchen eine Freigabe über use@turbosquid.com. | ja | Verbietet „pornographic, obscene“ Zwecke. Ohne schriftliche Freigabe nicht geeignet. |
+| CGTrader | als „Incorporated Product“, das ohne Reverse Engineering nicht extrahierbar ist | ja | Viele Angebote sind **3D-Scans realer Personen**; diese sind ausgeschlossen. |
+| Sketchfab-Store / Fab | in Apps und Spielen, solange das Modell nicht einzeln herunterladbar ist | ja | Store-Lizenzen gehen in Fab über; die aktuellen Bedingungen dort prüfen. |
+
 ## 3. Einbinden
 
 1. Dateien nach `assets-private/genital-template/` kopieren, z. B. `model.obj`, `albedo.jpg`, `normal.png`, `roughness.png`.
