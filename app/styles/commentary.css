@@ -1,1 +1,128 @@
 /* commentary – bereichsspezifische Stile (werden in app/layout.tsx global eingebunden). */
+
+/* ------------------------------------------------- Vergleich in Worten -- */
+
+.commentary-card .card-body {
+  gap: var(--space-3);
+}
+.commentary-card .card-body[hidden] {
+  display: none;
+}
+
+.commentary-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.commentary-reshuffle svg {
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.commentary-reshuffle:hover:not(:disabled) svg {
+  transform: rotate(-20deg);
+}
+.commentary-reshuffle:active:not(:disabled) svg {
+  transform: rotate(160deg);
+}
+
+.commentary-chevron {
+  transition: transform 0.2s;
+}
+[aria-expanded='false'] > .commentary-chevron {
+  transform: rotate(-90deg);
+}
+
+.commentary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.commentary-line {
+  --commentary-accent: var(--accent);
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--commentary-accent);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  animation: commentary-in 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+.commentary-line[data-kind='height'] {
+  --commentary-accent: var(--info);
+}
+.commentary-line[data-kind='reach'] {
+  --commentary-accent: var(--accent);
+}
+.commentary-line[data-kind='penis'] {
+  --commentary-accent: var(--warning);
+}
+.commentary-line[data-kind='feet'] {
+  --commentary-accent: var(--success);
+}
+.commentary-line[data-kind='group'] {
+  --commentary-accent: var(--text-muted);
+}
+.commentary-card[data-tone='playful'] .commentary-line {
+  background: color-mix(in srgb, var(--commentary-accent) 7%, var(--surface-2));
+}
+
+.commentary-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--commentary-accent);
+  background: var(--surface-3);
+  background: color-mix(in srgb, var(--commentary-accent) 16%, var(--surface));
+}
+
+.commentary-text {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding-top: 3px;
+}
+.commentary-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+@keyframes commentary-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .commentary-line {
+    animation: none;
+  }
+  .commentary-chevron,
+  .commentary-reshuffle svg {
+    transition: none;
+  }
+}
+
+@media print {
+  .commentary-line {
+    animation: none;
+    break-inside: avoid;
+  }
+}
