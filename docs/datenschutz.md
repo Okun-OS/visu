@@ -63,7 +63,15 @@ Teilnahmen.
 Beim ersten Start ist eine Bestätigung der Volljährigkeit erforderlich (lokal gespeichert, keine Verifikation).
 Wettbewerbe verlangen beim Anlegen und bei jeder Teilnahme eine Bestätigung der Volljährigkeit und eine Einwilligung.
 
-## Vor Online-Funktionen (Phase 6/7) zwingend zu klären
+## Optionale Online-Funktionen (ab 0.9, ADR-0018)
+
+Nur nach ausdrücklichem Einschalten in den Einstellungen. Kein Konto mit E-Mail; das Passwort verlässt das Gerät nicht;
+Direktnachrichten sind Ende-zu-Ende verschlüsselt; Forum und Gruppenchat sind es nicht (Moderation). Veröffentlicht
+wird nur, was ausdrücklich freigegeben wird (Modellkarten, Wettbewerbseinträge), jeweils mit Einwilligung.
+Entwürfe: `docs/online/datenschutz-folgenabschaetzung.md`, `docs/online/verarbeitungsverzeichnis.md`,
+`docs/online/community-regeln.md`, `docs/online/betrieb.md`.
+
+## Vor öffentlichem Betrieb der Online-Funktionen zwingend zu klären
 
 - DSGVO: Rechtsgrundlage (ausdrückliche Einwilligung, Art. 9 DSGVO bei Daten zum Sexualleben/Gesundheit),
   Verarbeitungsverzeichnis, Datenschutz-Folgenabschätzung, Auftragsverarbeitung, Hosting im EWR.
