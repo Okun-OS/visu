@@ -140,7 +140,8 @@ export function loadConfig(env: Record<string, string | undefined>, version = '0
   const scale = int('VISU_RATE_LIMIT_SCALE', env.VISU_RATE_LIMIT_SCALE, 1, 1, 1000);
   if (production && scale !== 1) throw new Error('VISU_RATE_LIMIT_SCALE ist im Produktionsbetrieb nicht zulässig');
   const base = defaultConfig().rateLimits;
-  const rateLimits = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v * scale])) as RateLimits;
+  const rateLimits: RateLimits = { ...base };
+  for (const k of Object.keys(base) as (keyof RateLimits)[]) rateLimits[k] = base[k] * scale;
   return defaultConfig({
     rateLimits,
     port: int('PORT', env.PORT, 8787, 1, 65535),
