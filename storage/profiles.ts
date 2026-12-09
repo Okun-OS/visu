@@ -16,8 +16,11 @@ export async function getProfile(id: string): Promise<Profile | undefined> {
   return getDb().profiles.get(id);
 }
 
-/** Legt ein Profil an oder aktualisiert es. Gibt das gespeicherte Profil zurück. */
-export async function saveProfile(input: { id?: string | null; alias: string; content: ProfileContent }, now = new Date()): Promise<Profile> {
+/**
+ * Legt ein Profil an oder aktualisiert es. Gibt das gespeicherte Profil zurück.
+ * `tags` (optional) ersetzt die Schlagwörter, z. B. „community“ bei aus der Community übernommenen Karten.
+ */
+export async function saveProfile(input: { id?: string | null; alias: string; content: ProfileContent; tags?: string[] }, now = new Date()): Promise<Profile> {
   const db = getDb();
   const existing = input.id ? await db.profiles.get(input.id) : undefined;
   const base = existing ?? newProfile(input.id ?? createId(), input.alias, now, input.content);
@@ -25,6 +28,7 @@ export async function saveProfile(input: { id?: string | null; alias: string; co
     ...base,
     ...structuredClone(input.content),
     alias: input.alias,
+    ...(input.tags ? { tags: input.tags } : {}),
     updatedAt: now.toISOString(),
   });
   await db.profiles.put(profile);

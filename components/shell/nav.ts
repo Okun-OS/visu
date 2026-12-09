@@ -1,6 +1,6 @@
-import { ChartColumn, Columns2, Library, PersonStanding, Ruler, Settings, Trophy, type LucideIcon } from 'lucide-react';
+import { ChartColumn, Columns2, Library, PersonStanding, Ruler, Settings, Trophy, UsersRound, type LucideIcon } from 'lucide-react';
 
-export type NavKey = 'studio' | 'body' | 'compare' | 'statistics' | 'competitions' | 'library' | 'settings';
+export type NavKey = 'studio' | 'body' | 'compare' | 'statistics' | 'competitions' | 'library' | 'community' | 'settings';
 
 export interface NavItem {
   href: string;
@@ -16,6 +16,7 @@ export const NAV: NavItem[] = [
   { href: '/statistics/', key: 'statistics', icon: ChartColumn },
   { href: '/competitions/', key: 'competitions', icon: Trophy },
   { href: '/library/', key: 'library', icon: Library },
+  { href: '/community/', key: 'community', icon: UsersRound },
   { href: '/settings/', key: 'settings', icon: Settings },
 ];
 

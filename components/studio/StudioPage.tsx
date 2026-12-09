@@ -1,5 +1,5 @@
 'use client';
-import { Copy, Dices, FilePlus2, PersonStanding, Printer, Redo2, RotateCcw, Save, Star, Undo2 } from 'lucide-react';
+import { CloudUpload, Copy, Dices, FilePlus2, PersonStanding, Printer, Redo2, RotateCcw, Save, Star, Undo2 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import type { CameraMode } from '@/domain/comparison/comparison';
@@ -24,6 +24,7 @@ import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { defaultReferenceLayout, referenceObjects } from '@/domain/comparison/references';
 import type { PlacedReference } from '@/rendering/ModelViewer';
 import { PrintDialog } from './PrintDialog';
+import { DRAFT_SOURCE, PublishCardDialog, useCanPublish } from '@/components/community/PublishCardDialog';
 
 export function StudioPage() {
   const editor = useEditor();
@@ -37,6 +38,9 @@ export function StudioPage() {
   const bodyContextActive = showBodyContext && realisticMode;
   const [view, setView] = useState<CameraMode>('side');
   const [printOpen, setPrintOpen] = useState(false);
+  // Optional: aktuellen Entwurf als Modellkarte veröffentlichen (nur online und angemeldet)
+  const canPublish = useCanPublish();
+  const [publishOpen, setPublishOpen] = useState(false);
   // Alltagsgegenstände zum Größenvergleich (Ansichtszustand)
   const [refs, setRefs] = useState<string[]>([]);
   const [refPos, setRefPos] = useState<Record<string, [number, number, number]>>({});
@@ -218,6 +222,11 @@ export function StudioPage() {
             </button>
           </div>
           <span className="spacer" />
+          {canPublish && (
+            <button type="button" className="btn" onClick={() => setPublishOpen(true)} disabled={data.validation.hasErrors} data-testid="studio-publish">
+              <CloudUpload size={15} /> {t.community.publish.action}
+            </button>
+          )}
           <button type="button" className="btn" onClick={() => setPrintOpen(true)} disabled={!data.meshes}>
             <Printer size={15} /> {tp.print}
           </button>
@@ -348,6 +357,7 @@ export function StudioPage() {
           unit={lengthUnitFor(unitSystem)}
         />
       )}
+      <PublishCardDialog open={publishOpen} onClose={() => setPublishOpen(false)} initialSource={DRAFT_SOURCE} />
     </>
   );
 }

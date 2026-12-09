@@ -1,5 +1,5 @@
 'use client';
-import { Columns2, Copy, FolderOpen, History, Pencil, Search, Star, Trash2, Users } from 'lucide-react';
+import { CloudUpload, Columns2, Copy, FolderOpen, History, Pencil, Search, Star, Trash2, Users } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -20,6 +20,7 @@ import { useSettings } from '@/state/settings';
 import { recordHistory, listHistory } from '@/storage/history';
 import { deleteProfile, duplicateProfile, listProfiles, renameProfile, toggleFavorite } from '@/storage/profiles';
 import { useCompareSelection } from '@/state/compare';
+import { PublishCardDialog, useCanPublish } from '@/components/community/PublishCardDialog';
 
 type SortKey = 'updated' | 'alias' | 'length';
 
@@ -46,6 +47,9 @@ export function LibraryPage() {
   const [toDelete, setToDelete] = useState<Profile | null>(null);
   const [toRename, setToRename] = useState<Profile | null>(null);
   const [newAlias, setNewAlias] = useState('');
+  // Optional: Veröffentlichen als Modellkarte (nur mit eingeschalteten Online-Funktionen und Anmeldung)
+  const canPublish = useCanPublish();
+  const [publishId, setPublishId] = useState<string | null>(null);
 
   const list = useMemo(() => {
     const term = q.trim().toLocaleLowerCase(tag);
@@ -230,6 +234,18 @@ export function LibraryPage() {
                               >
                                 <Copy size={14} />
                               </button>
+                              {canPublish && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-icon btn-sm"
+                                  aria-label={t.community.publish.actionFor(p.alias)}
+                                  title={t.community.publish.action}
+                                  onClick={() => setPublishId(p.id)}
+                                  data-testid={`library-publish-${p.id}`}
+                                >
+                                  <CloudUpload size={14} />
+                                </button>
+                              )}
                               <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={m.deleteProfile(p.alias)} title={t.common.delete} onClick={() => setToDelete(p)}>
                                 <Trash2 size={14} />
                               </button>
@@ -383,6 +399,7 @@ export function LibraryPage() {
           <input id="rename" className="input" maxLength={60} value={newAlias} onChange={(e) => setNewAlias(e.target.value)} />
         </div>
       </Dialog>
+      <PublishCardDialog open={publishId !== null} onClose={() => setPublishId(null)} {...(publishId ? { initialSource: publishId } : {})} />
     </>
   );
 }
