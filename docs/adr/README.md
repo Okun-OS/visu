@@ -21,3 +21,4 @@ Format: Kontext → Entscheidung → Konsequenzen. Status: *akzeptiert*, *ersetz
 | [0015](0015-hauttexturen-koerper.md) | Hauttexturen für den Körper (MakeHuman-Community, CC0) | akzeptiert |
 | [0016](0016-vergleichsarten-und-groessenverhaeltnis.md) | Vergleichsarten, Größenverhältnis „reicht bis“, Handbreiten, Beispielpersonen | akzeptiert |
 | [0017](0017-wettbewerbsformate.md) | Wettbewerbsformate (K.-o.-Duelle, Schätz-Duell mit Verpflichtung), Ziele, Größenklassen, Teams, Aufstellung | akzeptiert |
+| [0018](0018-online-community.md) | Optionale Online-Funktionen: Community, Konten, E2E-Nachrichten, Online-Wettbewerbe | akzeptiert |
