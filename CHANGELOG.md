@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.10.0 – 2026-12-09 (Personen-Studio, Füße, viele Personen im Vergleich, echte Statistik)
+
+### Hinzugefügt
+- **Ein Studio für die ganze Person**: Körper, Beine & Füße und Penis in einem Panel (Filter Alles/Körper/Penis),
+  Ansicht „Ganzer Körper“ oder „Penis-Detail“, Körperkennzahlen mit Annahmen
+- **Personenleiste**: alle gespeicherten Personen im Studio, Wechsel per Klick, „Neue Person“, Rückfrage bei
+  ungespeicherten Änderungen (speichern/verwerfen)
+- **Innenbeinlänge** (statt „Beinlänge“), optionale **Hüfthöhe** (bestimmt ohne Innenbeinlänge die Beinlänge des
+  Modells), **Fußlänge** oder **Schuhgröße** EU/UK/US (gekennzeichnete Näherung); Füße des 3D-Körpers exakt auf Länge
+- **Compare**: bis zu 12 Personen, Personen im Bild greifen und über den Boden verschieben, Reihenfolge nach
+  Körpergröße/Penislänge, ◀ ▶ in der Liste, Aufstellung zurücksetzen; neue Szene **Füße** mit Fußlänge, Schuhgröße
+  und Maßband; **„Vergleich in Worten“** sachlich oder verspielt (DE/EN/FR), Zahlen exakt, Humor ohne Wertung
+- **Statistik-Dashboard**: echte Referenzverteilungen mit dir und deinen Personen eingezeichnet; Körpermaße aus
+  ANSUR II (empirische Perzentile, selbst aus den Rohdaten berechnet), Penismaße nach Veale 2015/Herbenick 2014
+- Beispielpersonen mit konstruierter Fußlänge (Körpergröße × 0,154, ANSUR-II-Verhältnis)
+
+### Geändert
+- Seite „Body“ entfällt; frühere Links öffnen das Studio in der Ganzkörperansicht
+- Design aufgefrischt: Farbverläufe mit zweitem Akzent, Navigation mit Akzentbalken, Karten mit Tiefe, Bühne mit
+  Vignette, sanftes Einblenden (reduzierte Bewegung respektiert)
+- Maßlinien am Körper im hellen Thema gut sichtbar
+
 ## 0.9.0 – 2026-12-09 (Online-Funktionen und Railway)
 
 ### Hinzugefügt

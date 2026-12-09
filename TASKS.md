@@ -108,6 +108,13 @@ Bundle: statischer Export 5,0 MB (inkl. Körpermodell 1,8 MB). Der größte JS-C
 
 ---
 
+## Personen-Studio, Füße, viele Personen, echte Statistik (0.10.0) ✅
+- ✅ Studio für die ganze Person (Körper + Beine & Füße + Penis), Personenleiste, Ganzkörper-/Detailansicht; Seite „Body“ entfällt
+- ✅ Innenbeinlänge, Hüfthöhe, Fußlänge/Schuhgröße (Näherung), Füße des Körpermodells exakt auf Länge
+- ✅ Compare: 12 Personen, Ziehen auf dem Boden, Reihenfolge, Szene „Füße“, „Vergleich in Worten“ (sachlich/verspielt)
+- ✅ Statistik-Dashboard mit eingezeichneten Personen; ANSUR II (empirisch) und Veale/Herbenick
+- ✅ Design aufgefrischt; E2E/A11y angepasst und ergänzt
+
 ## Bekannte Grenzen und Backlog
 
 | Thema | Status / nächster Schritt |
@@ -119,6 +126,8 @@ Bundle: statischer Export 5,0 MB (inkl. Körpermodell 1,8 MB). Der größte JS-C
 | Browserabdeckung | E2E nur Chromium. Firefox/WebKit ergänzen (benötigt passende Browser-Builds). |
 | Lokale Verschlüsselung | IndexedDB unverschlüsselt. Optional: App-Passphrase mit Verschlüsselung auf Feldebene. |
 | Wettbewerbsdateien | Nicht signiert (ohnehin „unverifiziert“). Signaturen erst im Online-Modus. |
-| Weitere Ideen aus dem Briefing | Szenario-Builder und Dashboard noch nicht umgesetzt |
+| Weitere Ideen aus dem Briefing | Szenario-Builder noch nicht umgesetzt |
+| Compare | Ziehen nur in „Ganzer Körper · Nebeneinander“ (nicht bei „Aufrecht am Boden“); verschobene Standorte sind absolut – beim Hinzufügen von Personen ggf. „Aufstellung zurücksetzen“ |
+| Körperstatistik | ANSUR II = US-Militär, nicht repräsentativ; eine Referenz für die Allgemeinbevölkerung (z. B. Deutschland) mit SD/Perzentilen fehlt |
 | i18n | Deutsch, Englisch, Französisch. axe-Prüfungen bisher nur auf Deutsch; Übersetzungen fachlich gegenlesen lassen. |
 | Population Simulator | Nur klinische Verteilungen (Veale). Selbstmessungs-Simulation bewusst nicht angeboten. |
