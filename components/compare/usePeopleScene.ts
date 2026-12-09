@@ -3,10 +3,14 @@
  * Ganzkörper-Vergleich: passt für jede Person den realistischen Körper an ihre eigenen Körperdaten an
  * (fitHuman), setzt das Modell am Penisansatz an und ordnet die Personen an (nebeneinander, Rücken an Rücken,
  * gegenüber). Liefert außerdem die Körper-Messpunkte je Person für die Angabe „reicht bis“.
+ *
+ * Nebeneinander gilt die gespeicherte Reihenfolge (Platz 1 steht in der Frontansicht links) und von Hand
+ * verschobene Standorte; Paar-Anordnungen werden immer berechnet.
  */
 import { useMemo } from 'react';
 import { DEFAULT_HEIGHT_MM } from '@/domain/body/proportions';
 import { backToBack, facing, placePoint, sideBySide, type PersonArrangement, type PersonFootprint, type Placement } from '@/domain/comparison/arrangement';
+import { applyOrder } from '@/domain/comparison/lineup';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { tipPosition } from '@/domain/model/centerline';
 import type { Bounds } from '@/rendering/parts/Scenery';
@@ -43,6 +47,31 @@ export interface PeopleScene {
   pelvisBounds: Bounds | null;
   /** Gap zwischen den Personen bzw. Spitzen (mm). */
   gapMm: number;
+  /**
+   * Schlüssel für das automatische Einpassen der Kamera: aus der Standardaufstellung (ohne von Hand verschobene
+   * Standorte), damit Verschieben die Ansicht nicht neu einpasst.
+   */
+  fitKey: string;
+}
+
+/** Angepasster Körper einer Person (unabhängig von der Anordnung; auch für den Fußvergleich). */
+export interface FittedPerson {
+  id: string;
+  alias: string;
+  content: ProfileContent;
+  human: FittedHuman;
+  anchor: [number, number, number];
+  bb: { min: [number, number, number]; max: [number, number, number] };
+  foot: PersonFootprint;
+  heightMm: number;
+  heightAssumed: boolean;
+  levels: BodyLevel[];
+}
+
+/** Aufstellung nebeneinander: Reihenfolge (Kennungen) und von Hand gesetzte Standorte [x, z] (mm). */
+export interface PeopleLayout {
+  order: readonly string[];
+  positions: Readonly<Record<string, readonly [number, number]>>;
 }
 
 /** Seitlicher Abstand nebeneinander und Spitzenabstand „gegenüber“ (mm). */
@@ -62,11 +91,12 @@ function localBounds(h: FittedHuman): { min: [number, number, number]; max: [num
   return { min, max };
 }
 
-export function usePeopleScene(items: SceneItem[], enabled: boolean, arrangement: PersonArrangement, pair: [string, string] | null): PeopleScene {
+/** Körper aller Personen anpassen (nur wenn aktiv und das Körper-Asset geladen ist). */
+export function useFittedPeople(items: SceneItem[], enabled: boolean): FittedPerson[] {
   const { asset } = useHumanAsset(enabled);
-  const fitted = useMemo(() => {
+  return useMemo(() => {
     if (!asset || !enabled) return [];
-    return items.map((it) => {
+    return items.map((it): FittedPerson => {
       const b = it.content.bodyParameters;
       const heightMm = b.heightMm ?? DEFAULT_HEIGHT_MM;
       const human = fitHuman(asset, humanSpecFromBody(b, heightMm));
@@ -78,23 +108,55 @@ export function usePeopleScene(items: SceneItem[], enabled: boolean, arrangement
       const s = Math.sin(it.elevationRad);
       const tipX = anchor[0] + tip[0] * c - tip[1] * s;
       const foot: PersonFootprint = { backX: bb.min[0], halfWidthZ: Math.max(-bb.min[2], bb.max[2]), tipX: Math.max(tipX, bb.max[0]) };
-      return { it, human, anchor, bb, foot, heightMm, heightAssumed: b.heightMm === undefined, levels: bodyLevels(human, anchor[1]) };
+      return { id: it.id, alias: it.alias, content: it.content, human, anchor, bb, foot, heightMm, heightAssumed: b.heightMm === undefined, levels: bodyLevels(human, anchor[1]) };
     });
   }, [asset, enabled, items]);
+}
 
+function expand(min: [number, number, number], max: [number, number, number], w: readonly [number, number, number]): void {
+  for (let k = 0; k < 3; k++) {
+    min[k] = Math.min(min[k]!, w[k]!);
+    max[k] = Math.max(max[k]!, w[k]!);
+  }
+}
+
+function bodyBounds(chosen: readonly FittedPerson[], placements: readonly Placement[]): Bounds {
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  chosen.forEach((f, i) => {
+    const pl = placements[i]!;
+    for (const x of [f.bb.min[0], Math.max(f.bb.max[0], f.foot.tipX)])
+      for (const y of [0, f.bb.max[1] + 240])
+        for (const z of [f.bb.min[2], f.bb.max[2]]) expand(min, max, placePoint(pl, [x, y, z]));
+  });
+  return { min, max };
+}
+
+export function usePeopleScene(fitted: FittedPerson[], arrangement: PersonArrangement, pair: [string, string] | null, layout: PeopleLayout): PeopleScene {
   return useMemo((): PeopleScene => {
-    if (!fitted.length) return { persons: [], bounds: null, pelvisBounds: null, gapMm: 0 };
+    if (!fitted.length) return { persons: [], bounds: null, pelvisBounds: null, gapMm: 0, fitKey: '' };
     let chosen = fitted;
     let placements: Placement[];
+    let defaults: Placement[];
     let gapMm = SIDE_GAP_MM;
     if (arrangement === 'sideBySide' || !pair) {
-      placements = sideBySide(
+      const byId = new Map(fitted.map((f) => [f.id, f]));
+      chosen = applyOrder(
+        fitted.map((f) => f.id),
+        layout.order,
+      ).map((id) => byId.get(id)!);
+      // Platz 1 links in der Frontansicht (Kamera vorne, Bild-rechts = −Z): Reihe gespiegelt
+      defaults = sideBySide(
         chosen.map((f) => f.foot),
         SIDE_GAP_MM,
-      );
+      ).map((p) => ({ ...p, z: p.z === 0 ? 0 : -p.z }));
+      placements = defaults.map((p, i) => {
+        const m = layout.positions[chosen[i]!.id];
+        return m ? { x: m[0], z: m[1], yaw: 0 } : p;
+      });
     } else {
-      const a = fitted.find((f) => f.it.id === pair[0]);
-      const b = fitted.find((f) => f.it.id === pair[1]);
+      const a = fitted.find((f) => f.id === pair[0]);
+      const b = fitted.find((f) => f.id === pair[1]);
       if (!a || !b || a === b) {
         chosen = fitted.slice(0, 1);
         placements = [{ x: 0, z: 0, yaw: 0 }];
@@ -108,45 +170,38 @@ export function usePeopleScene(items: SceneItem[], enabled: boolean, arrangement
           placements = facing(a.foot, b.foot, TIP_GAP_MM);
         }
       }
+      defaults = placements;
     }
-    const min: [number, number, number] = [Infinity, Infinity, Infinity];
-    const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-    const persons: ScenePerson[] = chosen.map((f, i) => {
-      const pl = placements[i]!;
-      for (const x of [f.bb.min[0], Math.max(f.bb.max[0], f.foot.tipX)])
-        for (const y of [0, f.bb.max[1] + 240])
-          for (const z of [f.bb.min[2], f.bb.max[2]]) {
-            const w = placePoint(pl, [x, y, z]);
-            for (let k = 0; k < 3; k++) {
-              min[k] = Math.min(min[k]!, w[k]!);
-              max[k] = Math.max(max[k]!, w[k]!);
-            }
-          }
-      return {
-        id: f.it.id,
-        alias: f.it.alias,
-        human: f.human,
-        placement: pl,
-        anchor: f.anchor,
-        levels: f.levels,
-        heightMm: f.human.achieved.heightMm,
-        heightAssumed: f.heightAssumed,
-      };
-    });
+    const bounds = bodyBounds(chosen, placements);
+    const fitBounds = defaults === placements ? bounds : bodyBounds(chosen, defaults);
+    if (arrangement === 'sideBySide' || !pair) {
+      // Seitlich Platz für die Beschriftungen der äußeren Personen (breiter als der Körper)
+      for (const b of fitBounds === bounds ? [bounds] : [bounds, fitBounds]) {
+        const pad = (b.max[2] - b.min[2]) * 0.04 + 80;
+        b.min[2] -= pad;
+        b.max[2] += pad;
+      }
+    }
+    const persons: ScenePerson[] = chosen.map((f, i) => ({
+      id: f.id,
+      alias: f.alias,
+      human: f.human,
+      placement: placements[i]!,
+      anchor: f.anchor,
+      levels: f.levels,
+      heightMm: f.human.achieved.heightMm,
+      heightAssumed: f.heightAssumed,
+    }));
     // Becken-Ausschnitt: um den Penisansatz jeder Person (vorne/unten großzügig für Penis und Hodensack)
     const pmin: [number, number, number] = [Infinity, Infinity, Infinity];
     const pmax: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     for (const p of persons) {
       for (const x of [-170, 260])
         for (const y of [-230, 150])
-          for (const z of [-190, 190]) {
-            const w = placePoint(p.placement, [p.anchor[0] + x, p.anchor[1] + y, z]);
-            for (let k = 0; k < 3; k++) {
-              pmin[k] = Math.min(pmin[k]!, w[k]!);
-              pmax[k] = Math.max(pmax[k]!, w[k]!);
-            }
-          }
+          for (const z of [-190, 190]) expand(pmin, pmax, placePoint(p.placement, [p.anchor[0] + x, p.anchor[1] + y, z]));
     }
-    return { persons, bounds: { min, max }, pelvisBounds: { min: pmin, max: pmax }, gapMm };
-  }, [fitted, arrangement, pair]);
+    const r = (v: number[]) => v.map((x) => Math.round(x)).join(',');
+    const fitKey = `${arrangement}|${chosen.map((f) => f.id).join(',')}|${r(fitBounds.min)}|${r(fitBounds.max)}`;
+    return { persons, bounds, pelvisBounds: { min: pmin, max: pmax }, gapMm, fitKey };
+  }, [fitted, arrangement, pair, layout]);
 }

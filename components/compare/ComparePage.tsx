@@ -5,15 +5,20 @@ import { useMemo, useState } from 'react';
 import { computeDifferences, protocolWarnings, type CameraMode, type ComparisonItem, type DiffRow } from '@/domain/comparison/comparison';
 import { defaultReferenceLayout, referenceObjects } from '@/domain/comparison/references';
 import { placePoint, tipToTip } from '@/domain/comparison/arrangement';
+import { applyOrder, MAX_COMPARE, moveSlot, orderByValue } from '@/domain/comparison/lineup';
+import { DEFAULT_HEIGHT_MM } from '@/domain/body/proportions';
 import { HANDS, handCount, handLabel, handsForDisplay } from '@/domain/comparison/hands';
-import { EXAMPLE_PEOPLE, exampleAlias, exampleContent, findExample, isExampleId } from '@/domain/measurement/examples';
+import { exampleAlias, exampleContent, findExample, isExampleId } from '@/domain/measurement/examples';
 import { tipPosition } from '@/domain/model/centerline';
 import { withState } from '@/domain/measurement/states';
 import { blendContent } from '@/domain/comparison/blend';
 import { CrossSectionRings, sectionBounds, type SectionItem } from '@/rendering/parts/CrossSectionRings';
 import { PeopleBodies, ReachList } from './PeopleBodies';
 import { ModelStrip } from './ModelStrip';
-import { usePeopleScene, type SceneItem } from './usePeopleScene';
+import { useFittedPeople, usePeopleScene, type FittedPerson, type PeopleLayout, type SceneItem } from './usePeopleScene';
+import { FeetBodies, FeetCard, useFeetScene } from './FeetScene';
+import { PersonList, PersonSources } from './PersonPicker';
+import { LineupControls, type LineupOrder } from './LineupControls';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
 import { templateFits } from '@/rendering/template/format';
 import { ReferencePicker } from '@/components/model/ReferencePicker';
@@ -22,7 +27,6 @@ import { formatLength, formatPercent, formatVolume, lengthUnitFor, type UnitSyst
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Segmented } from '@/components/ui/Segmented';
 import { Switch } from '@/components/ui/Switch';
-import { ProvenanceBadge } from '@/components/ui/ProvenanceBadge';
 import { toast } from '@/components/ui/toast';
 import { ViewerPanel } from '@/components/model/ViewerPanel';
 import { computeModelData, type ModelData } from '@/components/model/useModelData';
@@ -40,6 +44,8 @@ import { deleteComparison, listComparisons, saveComparison } from '@/storage/com
 import { listProfiles } from '@/storage/profiles';
 
 const DRAFT_ID = '__draft__';
+/** Stabile leere Liste (Szenen, die gerade nicht angezeigt werden). */
+const NO_PEOPLE: FittedPerson[] = [];
 
 interface Item extends ComparisonItem {
   data: ModelData;
@@ -92,7 +98,10 @@ export function ComparePage() {
   const tc = t.compare;
   const locale = useLocale();
   const referenceList = referenceObjects(locale);
-  const [view, setView] = useState<CameraMode>('side');
+  // Startansicht passend zur gespeicherten Szene (nebeneinander von vorne, Füße von oben)
+  const [view, setView] = useState<CameraMode>(() =>
+    sel.scene === 'feet' ? 'top' : sel.scene === 'people' && sel.peopleArrangement === 'sideBySide' ? 'front' : 'side',
+  );
   const scene = sel.scene;
   const modelArr = sel.modelArrangement;
   const peopleArr = sel.peopleArrangement;
@@ -129,7 +138,7 @@ export function ComparePage() {
       const p = profiles?.find((x) => x.id === id);
       if (p) sources.push({ id: p.id, alias: p.alias, content: p });
     }
-    return sources.slice(0, 8).flatMap((s, i) => {
+    return sources.slice(0, MAX_COMPARE).flatMap((s, i) => {
       // Zustand je Modell (sonst Gesamteinstellung) – nur mit eingegebenen Maßen des anderen Zustands
       const want = sel.stateOverrides[s.id] ?? (sel.stateView === 'stored' ? null : sel.stateView);
       const switched = want ? withState(s.content, want) : s.content;
@@ -163,8 +172,30 @@ export function ComparePage() {
     () => items.map((it) => ({ id: it.id, alias: it.alias, content: it.content, data: it.data, elevationRad: it.data.model!.elevationRad })),
     [items],
   );
-  const people = usePeopleScene(sceneItems, scene === 'people', peopleArr, pair);
-  const peopleLoading = scene === 'people' && items.length > 0 && people.persons.length === 0;
+  // Ganzer Körper und Füße: dieselben angepassten Körper; Reihenfolge der Reihe und von Hand verschobene Standorte
+  const fitted = useFittedPeople(sceneItems, scene !== 'models');
+  const rowIds = useMemo(() => applyOrder(items.map((i) => i.id), sel.personOrder), [items, sel.personOrder]);
+  // Während des Ziehens nur lokal (kein Schreiben in den Speicher bei jeder Bewegung), am Ende festhalten
+  const [dragPos, setDragPos] = useState<{ id: string; x: number; z: number } | null>(null);
+  const layout: PeopleLayout = useMemo(
+    () => ({ order: sel.personOrder, positions: dragPos ? { ...sel.personPositions, [dragPos.id]: [dragPos.x, dragPos.z] as const } : sel.personPositions }),
+    [sel.personOrder, sel.personPositions, dragPos],
+  );
+  const people = usePeopleScene(scene === 'people' ? fitted : NO_PEOPLE, peopleArr, pair, layout);
+  const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder);
+  const peopleLoading = scene !== 'models' && items.length > 0 && fitted.length === 0;
+  const canDrag = scene === 'people' && peopleArr === 'sideBySide';
+  const lineupApplies = scene === 'feet' || canDrag;
+  const orderRow = (o: LineupOrder) => {
+    if (o === 'selection') return sel.setPersonOrder([]);
+    sel.setPersonOrder(
+      orderByValue(items.map((it) => ({ id: it.id, value: o === 'height' ? (it.content.bodyParameters.heightMm ?? DEFAULT_HEIGHT_MM) : it.metrics.visibleArcLengthMm }))),
+    );
+  };
+  const moveInRow = (id: string, dir: -1 | 1) => {
+    const other = rowIds[rowIds.indexOf(id) + dir];
+    if (other) sel.setPersonOrder(moveSlot(rowIds, id, dir), [id, other]);
+  };
 
   const hand = sel.hands === 'off' ? null : HANDS[sel.hands];
   const numFmt = useMemo(() => new Intl.NumberFormat(LOCALE_TAG[locale], { maximumFractionDigits: 2, minimumFractionDigits: 2 }), [locale]);
@@ -189,7 +220,10 @@ export function ComparePage() {
   // Im Schattenriss werden Modelle in zufälliger Reihenfolge und ohne Namen gezeigt
   const ordered = masked ? [...items].sort((x, y) => blindLetter.get(x.id)!.localeCompare(blindLetter.get(y.id)!)) : items;
   const shownAlias = (it: Item) => (masked ? blindLetter.get(it.id)! : it.alias);
-  if (scene === 'people') {
+  if (scene === 'feet') {
+    // Fußvergleich: nur Füße, keine Modelle
+    viewerModels = [];
+  } else if (scene === 'people') {
     viewerModels = people.persons.flatMap((p) => {
       const it = items.find((x) => x.id === p.id);
       if (!it) return [];
@@ -277,13 +311,24 @@ export function ComparePage() {
   }, [refs, refBaseY, referenceList, refPos]);
 
   const nameLabels =
-    scene === 'people' ? (
+    scene === 'feet' ? (
+      <FeetBodies persons={feet.persons} items={items} unit={unit} unitSystem={unitSystem} />
+    ) : scene === 'people' ? (
       <PeopleBodies
         persons={people.persons}
         items={items}
         unit={unit}
         showLabels={peopleZoom === 'body'}
         onBodyClick={() => setPeopleZoom((z) => (z === 'body' ? 'pelvis' : 'body'))}
+        {...(canDrag
+          ? {
+              onMove: (id: string, x: number, z: number) => setDragPos({ id, x, z }),
+              onMoveEnd: (id: string, x: number, z: number) => {
+                sel.setPersonPosition(id, x, z);
+                setDragPos(null);
+              },
+            }
+          : {})}
       />
     ) : modelArr === 'tipToTip' && pair ? (
       <>
@@ -351,30 +396,31 @@ export function ComparePage() {
             <div className="card-head">
               <h2>{tc.models}</h2>
               <span className="spacer" />
-              <span className="small faint">{tc.maxModels}</span>
+              <span className={`badge${items.length >= MAX_COMPARE ? ' warning' : ''}`} title={tc.countAria(items.length, MAX_COMPARE)} data-testid="person-count">
+                {tc.count(items.length, MAX_COMPARE)}
+              </span>
             </div>
             <div className="card-body">
-              <label className="check-row">
-                <input type="checkbox" checked={sel.includeDraft} onChange={(e) => sel.setIncludeDraft(e.target.checked)} />
-                <span>{tc.currentDraft}</span>
-              </label>
-              {(profiles ?? []).map((p) => (
-                <label key={p.id} className="check-row">
-                  <input type="checkbox" checked={sel.ids.includes(p.id)} onChange={() => sel.toggle(p.id)} />
-                  <span>{p.alias}</span>
-                  <ProvenanceBadge provenance={p.provenance} />
-                </label>
-              ))}
-              {profiles && profiles.length === 0 && <p className="small muted">{tc.noProfiles}</p>}
-              <details className="examples-select" data-testid="compare-examples" open={sel.ids.some(isExampleId)}>
-                <summary className="small">{tc.examples}</summary>
-                {EXAMPLE_PEOPLE.map((e) => (
-                  <label key={e.id} className="check-row">
-                    <input type="checkbox" checked={sel.ids.includes(e.id)} onChange={() => sel.toggle(e.id)} />
-                    <span>{exampleAlias(e, locale)}</span>
-                  </label>
-                ))}
-              </details>
+              <PersonList
+                persons={rowIds.flatMap((id) => {
+                  const it = items.find((i) => i.id === id);
+                  return it ? [{ id, alias: it.alias, color: it.color }] : [];
+                })}
+                showMove={lineupApplies && items.length > 1}
+                onMove={moveInRow}
+                onRemove={(id) => (id === DRAFT_ID ? sel.setIncludeDraft(false) : sel.toggle(id))}
+              />
+              <PersonSources
+                profiles={profiles}
+                ids={sel.ids}
+                includeDraft={sel.includeDraft}
+                full={items.length >= MAX_COMPARE}
+                room={MAX_COMPARE - items.length}
+                locale={locale}
+                onToggle={sel.toggle}
+                onDraft={sel.setIncludeDraft}
+                onSetIds={sel.set}
+              />
               <hr className="divider" />
               <div className="field">
                 <span className="field-label">{tc.scene}</span>
@@ -384,14 +430,16 @@ export function ComparePage() {
                   value={scene}
                   onChange={(v) => {
                     sel.setView({ scene: v });
-                    setView(v === 'people' ? (peopleArr === 'sideBySide' ? 'front' : 'side') : 'side');
+                    setView(v === 'feet' ? 'top' : v === 'people' ? (peopleArr === 'sideBySide' ? 'front' : 'side') : 'side');
                   }}
                   options={[
-                    { value: 'models', label: tc.sceneModels },
-                    { value: 'people', label: tc.scenePeople },
+                    { value: 'models', label: tc.sceneModels, testId: 'scene-models' },
+                    { value: 'people', label: tc.scenePeople, testId: 'scene-people' },
+                    { value: 'feet', label: tc.sceneFeet, testId: 'scene-feet' },
                   ]}
                 />
               </div>
+              {scene !== 'feet' && (
               <div className="field">
                 <span className="field-label">{tc.arrangement}</span>
                 {scene === 'models' ? (
@@ -432,6 +480,17 @@ export function ComparePage() {
                   </select>
                 )}
               </div>
+              )}
+              {lineupApplies && items.length > 1 && (
+                <LineupControls
+                  onOrder={orderRow}
+                  onReset={sel.resetLayout}
+                  canReset={Object.keys(sel.personPositions).some((id) => rowIds.includes(id))}
+                  showReset={canDrag}
+                  hint={scene === 'feet' ? tc.feetHint : tc.dragHint}
+                />
+              )}
+              {scene !== 'feet' && (
               <div className="field">
                 <span className="field-label">{tc.state}</span>
                 <Segmented<StateView>
@@ -446,6 +505,7 @@ export function ComparePage() {
                   ]}
                 />
               </div>
+              )}
               {scene === 'people' && (
                 <div className="field">
                   <span className="field-label">{tc.zoom}</span>
@@ -462,8 +522,8 @@ export function ComparePage() {
                   <span className="small muted">{tc.zoomHint}</span>
                 </div>
               )}
-              <Switch label={tc.tape} checked={sel.tape} onChange={(v) => sel.setView({ tape: v })} />
-              <Switch label={tc.uniformPose} checked={uniformPose} onChange={setUniformPose} />
+              {scene !== 'feet' && <Switch label={tc.tape} checked={sel.tape} onChange={(v) => sel.setView({ tape: v })} />}
+              {scene !== 'feet' && <Switch label={tc.uniformPose} checked={uniformPose} onChange={setUniformPose} />}
               <div className="field">
                 <label className="field-label" htmlFor="baseline">
                   {tc.baseline}
@@ -568,7 +628,7 @@ export function ComparePage() {
                   />
                 </div>
               )}
-              <ReferencePicker selected={refs} onChange={setRefs} onReset={() => setRefPos({})} />
+              {scene !== 'feet' && <ReferencePicker selected={refs} onChange={setRefs} onReset={() => setRefPos({})} />}
               <hr className="divider" />
               <div className="field">
                 <label className="field-label" htmlFor="cmp-name">
@@ -631,13 +691,16 @@ export function ComparePage() {
           <div className="stack" style={{ minWidth: 0 }}>
             <ViewerPanel
               models={viewerModels}
-              references={placedRefs}
+              references={scene === 'feet' ? [] : placedRefs}
               view={view}
               onViewChange={setView}
               ariaLabel={tc.viewerAria(items.length)}
               extra={nameLabels}
               refitKey={`${scene}-${peopleZoom}-${modelArr}-${peopleArr}`}
-              {...(scene === 'people' && people.bounds
+              {...(scene === 'people' && people.fitKey ? { fitKey: people.fitKey } : {})}
+              {...(scene === 'feet' && feet.bounds
+                ? { extraBounds: feet.bounds }
+                : scene === 'people' && people.bounds
                 ? { extraBounds: peopleZoom === 'pelvis' && people.pelvisBounds ? people.pelvisBounds : people.bounds }
                 : scene === 'models' && modelArr === 'sections'
                   ? { extraBounds: sectionBounds(sectionItems) }
@@ -648,6 +711,7 @@ export function ComparePage() {
               height="min(64dvh, 640px)"
               fallback={<p className="muted">{tc.fallback}</p>}
             />
+            {scene !== 'feet' && (
             <ModelStrip
               items={ordered.map((it) => ({ id: it.id, alias: it.alias, color: it.color, stored: it.stored, state: it.content.measurementProtocol.state, metrics: it.metrics }))}
               unit={unit}
@@ -655,7 +719,9 @@ export function ComparePage() {
               masked={masked}
               onState={(id, st) => sel.setStateFor(id, st)}
             />
+            )}
             {peopleLoading && <p className="small muted">{tc.loadingBodies}</p>}
+            {scene === 'feet' && <FeetCard persons={feet.persons} items={items} baselineId={baselineId} unit={unit} unitSystem={unitSystem} />}
             {blendInfo && blendInfo.data.metrics && (
               <p className="small" data-testid="blend-info">
                 {tc.blendInfo(

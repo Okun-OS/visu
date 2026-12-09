@@ -15,7 +15,7 @@ import { Label } from './Label';
 import { prefersReducedMotion } from './ModelTransition';
 
 /** Länge der Skala auf der Textur (mm); längere Modelle sind nicht plausibel. */
-const TAPE_MM = 400;
+export const TAPE_MM = 400;
 const PX_PER_MM = 8;
 const WIDTH_MM = 9;
 const SEGMENTS = 96;
@@ -23,7 +23,8 @@ const UNROLL_MS = 900;
 
 const textures = new Map<LengthUnit, THREE.CanvasTexture>();
 
-function tapeTexture(unit: LengthUnit): THREE.CanvasTexture {
+/** Gemeinsame Skalen-Textur (je Einheit einmal erzeugt), auch für das Maßband am Fuß. */
+export function tapeTexture(unit: LengthUnit): THREE.CanvasTexture {
   const cached = textures.get(unit);
   if (cached) return cached;
   const c = document.createElement('canvas');

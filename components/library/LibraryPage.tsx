@@ -19,7 +19,7 @@ import { useEditor } from '@/state/editor';
 import { useSettings } from '@/state/settings';
 import { recordHistory, listHistory } from '@/storage/history';
 import { deleteProfile, duplicateProfile, listProfiles, renameProfile, toggleFavorite } from '@/storage/profiles';
-import { useCompareSelection } from '@/state/compare';
+import { MAX_COMPARE, useCompareSelection } from '@/state/compare';
 import { PublishCardDialog, useCanPublish } from '@/components/community/PublishCardDialog';
 
 type SortKey = 'updated' | 'alias' | 'length';
@@ -149,7 +149,7 @@ export function LibraryPage() {
                     type="button"
                     className="btn btn-sm"
                     onClick={() => {
-                      compareSel.set(selected.slice(0, 8));
+                      compareSel.set(selected.slice(0, MAX_COMPARE));
                       router.push('/compare/');
                     }}
                   >

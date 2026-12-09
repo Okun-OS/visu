@@ -5,6 +5,8 @@ export interface SegmentOption<T extends string> {
   value: T;
   label: ReactNode;
   title?: string;
+  /** Optionale Test-Kennung (data-testid) der Schaltfläche. */
+  testId?: string;
 }
 
 /** Segmentierte Auswahl als Radiogruppe (Pfeiltasten wechseln die Auswahl). */
@@ -49,6 +51,7 @@ export function Segmented<T extends string>({
           aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}
           title={o.title}
+          data-testid={o.testId}
           onClick={() => onChange(o.value)}
         >
           {o.label}
