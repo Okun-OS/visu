@@ -32,7 +32,7 @@ Pflicht:
 |---|---|---|
 | `VISU_SERVER_SECRET` | 64 zufällige Hex-Zeichen, z. B. `openssl rand -hex 32` | Schein-Salze bleiben über Neustarts gleich (keine Kontoaufzählung) |
 | `VISU_REGISTRATION_CODES` | ein oder mehrere Codes, kommagetrennt, je ≥ 12 Zeichen | **Geschlossene Beta**: Registrierung nur mit Code |
-| `VISU_BOOTSTRAP_ADMINS` | dein Pseudonym, z. B. `Chefin` | Dieses Konto wird bei der Registrierung Admin (nur solange es noch keinen Admin gibt) |
+| `VISU_BOOTSTRAP_ADMINS` | dein Pseudonym, z. B. `Chefin` (3–24 Zeichen, Beginn mit Buchstabe, nur Buchstaben/Ziffern/`._-`; reserviert und daher unzulässig: admin, moderator, visu, support, system, team …) | Dieses Konto wird bei der Registrierung Admin (nur solange es noch keinen Admin gibt) |
 | `VISU_ALLOW_SELF_AGE` | `1` | Nur für die geschlossene Beta: Alter per Selbstauskunft. Für den öffentlichen Betrieb stattdessen `AGE_VERIFICATION=external` + Dienst |
 
 Schon im Dockerfile gesetzt (nur bei Bedarf überschreiben):
@@ -48,7 +48,8 @@ Schon im Dockerfile gesetzt (nur bei Bedarf überschreiben):
 Automatisch: `RAILWAY_PUBLIC_DOMAIN` (von Railway) wird als erlaubte App-Adresse verwendet. **Eigene Domain**: zusätzlich
 `VISU_APP_ORIGIN=https://deine-domain.example,https://<name>.up.railway.app` setzen.
 
-Optional: `VISU_REQUIRE_LOGIN=1` (auch öffentliche Inhalte nur nach Anmeldung), `VISU_LOG=0` (Request-Log aus).
+Optional: `VISU_REQUIRE_LOGIN=1` (auch öffentliche Inhalte nur nach Anmeldung – für die geschlossene Beta empfohlen), `VISU_LOG=0` (Request-Log aus).
+**Nie** setzen: `VISU_RATE_LIMIT_SCALE` (nur für Tests, im Produktionsbetrieb verweigert der Server den Start).
 Alle weiteren Variablen: `server/README.md`.
 
 ## 4. Health-Check
