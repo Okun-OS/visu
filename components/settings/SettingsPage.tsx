@@ -185,6 +185,26 @@ export function SettingsPage() {
           </div>
         </section>
 
+        <section className="card" aria-labelledby="s-credits" data-testid="credits">
+          <div className="card-head">
+            <h2 id="s-credits">{ts.credits.heading}</h2>
+          </div>
+          <div className="card-body stack" style={{ gap: 6 }}>
+            <p className="small muted">{ts.credits.intro}</p>
+            <p className="small">{ts.credits.body}</p>
+            <p className="small">{ts.credits.skins}</p>
+            <p className="small">
+              {/* Vorlage liegt im Repository (public/assets/genital-template, siehe LICENSE.md dort) */}
+              {ts.credits.template('Realistic Penis Rigged', 'ThineCrawler')}{' '}
+              <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">
+                {ts.credits.licenseLink}
+              </a>
+            </p>
+            <p className="small">{ts.credits.hands}</p>
+            <p className="small">{ts.credits.data}</p>
+          </div>
+        </section>
+
         <section className="card" aria-labelledby="s-data">
           <div className="card-head">
             <h2 id="s-data">{ts.data.heading}</h2>

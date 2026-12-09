@@ -20,9 +20,9 @@ Alle Daten bleiben auf dem Gerät. Es gibt keinen Server, kein Tracking und kein
 | **Library** | Profile suchen/filtern/sortieren, Favoriten, Duplizieren, Umbenennen, Löschen, Verlauf, Referenzmodelle, 10 synthetische Beispielpersonen (160–200 cm × klein/groß) mit Schnellvergleichen, Import/Export |
 | **Settings** | Sprache (Deutsch/Englisch/Französisch), Einheiten (Zentimeter metrisch / Inch imperial), Breite als Umfang oder Durchmesser, Dark/Light, Bildschirmkalibrierung für 1:1, Datenschutzinfos, (verschlüsselte) Sicherung, vollständige Löschung |
 
-Optional: **fotorealistisches Vorlagenmodell** (lizenziert, texturiert), das exakt auf die eingegebenen Maße verformt wird.
-Es wird lokal gebaut und nie eingecheckt ([ADR-0013](docs/adr/0013-lizenzierte-vorlage-masstreu.md), Anleitung:
-[docs/vorlagenmodell.md](docs/vorlagenmodell.md)).
+**Fotorealistisches Vorlagenmodell**: „Realistic Penis Rigged“ von ThineCrawler (CC BY-SA 4.0, bearbeitet), exakt auf die
+eingegebenen Maße verformt – im Studio, im Vergleich und am ganzen Körper ([ADR-0013](docs/adr/0013-lizenzierte-vorlage-masstreu.md),
+Anleitung für weitere Vorlagen: [docs/vorlagenmodell.md](docs/vorlagenmodell.md)).
 
 Weitere Eigenschaften: dreisprachig (DE/EN/FR, [ADR-0012](docs/adr/0012-mehrsprachigkeit.md)), responsive (Desktop/Mobil), Tastaturbedienung, WCAG-2.1-AA-Prüfung per axe, WebGL-Fallback
 auf Tabellen, Offline-Betrieb (PWA/Service Worker).

@@ -1,8 +1,10 @@
 # Fotorealistisches Vorlagenmodell einbinden
 
 Visu kann statt des parametrischen Modells ein **lizenziertes, texturiertes Modell** zeigen, das exakt auf die
-eingegebenen Maße verformt wird (ADR-0013). Das Repository ist öffentlich: **Modell- und Texturdateien dürfen nie
-eingecheckt werden.** Die Ordner `assets-private/` und `public/assets/genital-template/` sind deshalb in `.gitignore`.
+eingegebenen Maße verformt wird (ADR-0013). Das Repository ist öffentlich: **Gekaufte oder nicht bestätigte Modelle dürfen
+nie eingecheckt werden.** Quelldateien liegen in `assets-private/` (in `.gitignore`). Eingecheckt wird nur eine gebaute
+Vorlage mit bestätigter, die Weitergabe erlaubender Lizenz und beigelegter `LICENSE.md` – derzeit „Realistic Penis Rigged“
+von ThineCrawler (CC BY-SA 4.0) in `public/assets/genital-template/`.
 
 ## 1. Modell auswählen
 
@@ -76,11 +78,12 @@ Alle Punkte müssen mit „ja“ beantwortet sein. Bei Zweifeln den Anbieter um 
    - Optional `hints.coronaDorsalFraction` (0 bis 1): Lage des dorsalen Kranzscheitels als Anteil der Länge. Nur nötig,
      wenn die Automatik daneben liegt, etwa bei einem Vorhautwulst, der breiter ist als der Kranz.
 4. Bauen: `node scripts/build-genital-template.mjs` und danach `npm run build`. Das Ergebnis liegt in
-   `public/assets/genital-template/` und `out/`, **nicht im Repository**.
+   `public/assets/genital-template/` und `out/`. Einchecken nur bei bestätigter Lizenz, die Weitergabe erlaubt (z. B. CC BY,
+   CC BY-SA), mit `LICENSE.md` (Namensnennung, Lizenzlink, Änderungen); gekaufte Modelle nie.
 5. Im Studio erscheint unter „Haut & Details“ der Schalter „Fotorealistische Vorlage verwenden“ mit der Quellenangabe.
 
 Claude kann die Schritte 2 bis 5 übernehmen, wenn die Dateien in der Arbeitsumgebung liegen (z. B. hochgeladen) und die
-Lizenzangaben vorliegen. Die Dateien werden dabei nicht eingecheckt.
+Lizenzangaben vorliegen.
 
 ## 3a. Vorschau, Zusatzteile, Eichelmaske
 
@@ -99,9 +102,10 @@ Lizenzangaben vorliegen. Die Dateien werden dabei nicht eingecheckt.
 
 „Realistic Penis Rigged“ von **ThineCrawler** (öffentliches Archiv des Künstlers). Die Referenzseite peniscomparator.com
 nennt in ihrem Impressum (Abschnitt 8) für ihr Penismodell den Urheber ThineCrawler und die Lizenz **CC BY-SA 4.0**.
-**Noch offen:** eine Lizenzangabe des Urhebers selbst und die Bestätigung, dass es eine Skulptur und kein Scan einer realen
-Person ist. Bis dahin nur als lokale Vorschau. Unter CC BY-SA 4.0 dürfte die angepasste Vorlage mit Namensnennung und unter
-gleicher Lizenz auch veröffentlicht werden.
+**Lizenz am 2026-12-09 vom Projektinhaber bestätigt.** Vom Urheber als 3D-Modell veröffentlicht, nicht als Scan ausgewiesen.
+Die bearbeitete Vorlage liegt im Repository (`public/assets/genital-template/`, CC BY-SA 4.0 mit `LICENSE.md`); die
+Namensnennung steht im Studio und in den Einstellungen unter „Lizenzen & Quellen“. Farbtextur als JPEG 4096², Normalentextur
+2048² (zusammen 1,3 MB statt 19,5 MB).
 
 ## 4. Was maßtreu ist und was von der Vorlage kommt
 

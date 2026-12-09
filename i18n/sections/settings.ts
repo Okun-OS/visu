@@ -53,6 +53,17 @@ const de = {
     history: 'Verlaufseinträge',
     ageConfirmed: (date: string) => `Altersbestätigung: ${date} (nur lokal gespeichert)`,
   },
+  credits: {
+    heading: 'Lizenzen & Quellen',
+    intro: 'Fremde Inhalte in dieser App und ihre Lizenzen. Messwerte stammen nur aus den genannten Quellen.',
+    body: 'Körpermodell: MakeHuman-Basismesh hm08 mit Targets und Standard-Skelett – MakeHuman-Team, CC0 1.0.',
+    skins: 'Hauttexturen: MakeHuman-Community, Paket „skins02“ (MargaretToigo, Mindfront) – je Asset CC0.',
+    template: (title: string, author: string) =>
+      `Penis-Vorlage: „${title}“ von ${author}, CC BY-SA 4.0 – bearbeitet: zugeschnitten, Texturen verkleinert, zur Laufzeit maßtreu verformt. Die bearbeiteten Asset-Dateien stehen ebenfalls unter CC BY-SA 4.0.`,
+    licenseLink: 'Lizenztext CC BY-SA 4.0',
+    hands: 'Handmaße: ANSUR II (US-Armee 2012), öffentliche Rohdaten, Mittelwerte selbst berechnet.',
+    data: 'Referenzdaten: Veale et al. 2015, Herbenick et al. 2014 (siehe Statistik).',
+  },
   data: {
     heading: 'Daten sichern & löschen',
     backupHint: 'Vollständige Sicherung aller Profile, Vergleiche und Wettbewerbe als JSON-Datei – optional mit Passwort verschlüsselt.',
@@ -144,6 +155,17 @@ const en: Section = {
     history: 'History entries',
     ageConfirmed: (date) => `Age confirmation: ${date} (stored locally only)`,
   },
+  credits: {
+    heading: 'Licences & sources',
+    intro: 'Third-party content in this app and its licences. Measurement data come only from the sources named.',
+    body: 'Body model: MakeHuman base mesh hm08 with targets and default skeleton – MakeHuman team, CC0 1.0.',
+    skins: 'Skin textures: MakeHuman community, pack “skins02” (MargaretToigo, Mindfront) – each asset CC0.',
+    template: (title: string, author: string) =>
+      `Penis template: “${title}” by ${author}, CC BY-SA 4.0 – modified: split, textures downsized, deformed at run time to the entered measurements. The modified asset files are also licensed CC BY-SA 4.0.`,
+    licenseLink: 'CC BY-SA 4.0 licence text',
+    hands: 'Hand measurements: ANSUR II (US Army 2012), public raw data, means computed by us.',
+    data: 'Reference data: Veale et al. 2015, Herbenick et al. 2014 (see Statistics).',
+  },
   data: {
     heading: 'Back up & delete data',
     backupHint: 'Complete backup of all profiles, comparisons and competitions as a JSON file – optionally encrypted with a password.',
@@ -231,6 +253,17 @@ const fr: Section = {
     calibrations: 'Calibrages',
     history: 'Entrées d’historique',
     ageConfirmed: (date) => `Confirmation de l’âge : ${date} (enregistrée uniquement en local)`,
+  },
+  credits: {
+    heading: 'Licences et sources',
+    intro: 'Contenus tiers de cette application et leurs licences. Les mesures proviennent uniquement des sources citées.',
+    body: 'Modèle corporel : maillage de base MakeHuman hm08 avec cibles et squelette standard – équipe MakeHuman, CC0 1.0.',
+    skins: 'Textures de peau : communauté MakeHuman, pack « skins02 » (MargaretToigo, Mindfront) – chaque asset en CC0.',
+    template: (title: string, author: string) =>
+      `Modèle de pénis : « ${title} » de ${author}, CC BY-SA 4.0 – modifié : découpé, textures réduites, déformé à l’exécution selon les mesures saisies. Les fichiers modifiés sont également sous CC BY-SA 4.0.`,
+    licenseLink: 'Texte de la licence CC BY-SA 4.0',
+    hands: 'Mesures de la main : ANSUR II (armée américaine 2012), données brutes publiques, moyennes calculées par nos soins.',
+    data: 'Données de référence : Veale et al. 2015, Herbenick et al. 2014 (voir Statistiques).',
   },
   data: {
     heading: 'Sauvegarder et supprimer les données',

@@ -68,3 +68,11 @@ Das Repository ist öffentlich. Ein gekauftes Modell darf deshalb nie eingecheck
 - Erster echter Kandidat: „Realistic Penis Rigged“ (ThineCrawler), Lizenz laut Referenzseite CC BY-SA 4.0 – Bestätigung durch
   den Urheber und Herkunft (Skulptur, kein Scan) stehen aus.
 
+## Nachtrag 2 (2026-12-09): Vorlage im Repository
+
+- Die Lizenz CC BY-SA 4.0 wurde vom Projektinhaber bestätigt; das Modell ist nicht als Scan ausgewiesen. Damit ist die
+  Weitergabe erlaubt: Die gebaute, bearbeitete Vorlage liegt in `public/assets/genital-template/` (CC BY-SA 4.0,
+  `LICENSE.md` mit Namensnennung, Lizenzlink und Änderungen). Die Regel „gekaufte Modelle nie einchecken“ bleibt bestehen;
+  Quelldateien bleiben in `assets-private/`.
+- Texturen verkleinert (JPEG): 4,4 MB statt 22,8 MB. Namensnennung im Studio und unter Einstellungen → „Lizenzen & Quellen“.
+

@@ -4,7 +4,7 @@
 //   template.config.json   Lizenzangaben, Dateinamen, Platzierungshinweise (siehe docs/vorlagenmodell.md)
 //   model.obj | model.glb  Netz (GLB: unkomprimiert; Texturen werden aus dem ersten Material übernommen)
 //   Texturen (bei OBJ)     albedo / normal / roughness laut config
-// Ausgabe (nie einchecken): public/assets/genital-template/template.json + template.bin
+// Ausgabe: public/assets/genital-template/template.json + template.bin (einchecken nur mit bestätigter Lizenz + LICENSE.md)
 //
 // Aufruf:  node scripts/build-genital-template.mjs            Bauen
 //          node scripts/build-genital-template.mjs --suggest  Nur Achsenvorschlag (Basis/Spitze) ausgeben
@@ -109,5 +109,5 @@ await writeFile(join(OUT, 'template.bin'), bin);
 await writeFile(join(OUT, 'template.json'), JSON.stringify(manifest, null, 2));
 process.stdout.write(
   `✓ Vorlage gebaut: ${manifest.vertexCount} Vertices, ${manifest.indexCount / 3} Dreiecke, ${images.length} Texturen, ` +
-    `${(bin.byteLength / 1048576).toFixed(1)} MB → ${OUT}/ (nicht einchecken)${preview ? ' · VORSCHAU: Lizenz/Herkunft nicht vollständig bestätigt' : ''}\n`,
+    `${(bin.byteLength / 1048576).toFixed(1)} MB → ${OUT}/${preview ? ' (nicht einchecken)' : ' (nur mit bestätigter Lizenz einchecken, Lizenzdatei beilegen)'}${preview ? ' · VORSCHAU: Lizenz/Herkunft nicht vollständig bestätigt' : ''}\n`,
 );

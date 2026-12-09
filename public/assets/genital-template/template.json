@@ -1,0 +1,99 @@
+{
+  "format": "visu-genital-template",
+  "version": 1,
+  "vertexCount": 61408,
+  "indexCount": 361248,
+  "hints": {
+    "base": [
+      -3.719115326816791e-8,
+      0.06114434823393822,
+      0
+    ],
+    "tip": [
+      0.0031867758370935917,
+      -0.09429910033941269,
+      -0.049464527517557144
+    ],
+    "dorsal": [
+      5.6331106890183946e-8,
+      -0.2857368290424347,
+      0.9583081603050232
+    ],
+    "up": [
+      0,
+      0,
+      1
+    ]
+  },
+  "variant": "uncircumcised",
+  "parts": {
+    "scrotum": {
+      "vertexCount": 11951,
+      "indexCount": 68832,
+      "positions": {
+        "byteOffset": 4047812,
+        "byteLength": 143412
+      },
+      "uvs": {
+        "byteOffset": 4191224,
+        "byteLength": 95608
+      },
+      "indices": {
+        "byteOffset": 4286832,
+        "byteLength": 275328
+      }
+    }
+  },
+  "license": {
+    "title": "Realistic Penis Rigged",
+    "author": "ThineCrawler",
+    "source": "ThineCrawler's Archive (öffentlicher MEGA-Ordner), Models/Realistic_Penis_Rigged.zip",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "acquired": "2026-12-09 (Download aus dem öffentlichen Archiv des Urhebers); Lizenz am 2026-12-09 vom Projektinhaber bestätigt",
+    "allowsModification": true,
+    "allowsDistributionInApp": true,
+    "isScanOfRealPerson": false,
+    "adultContentAllowed": true,
+    "attributionRequired": true,
+    "attributionText": "Penismodell „Realistic Penis Rigged“ von ThineCrawler, lizenziert unter CC BY-SA 4.0 – für Visu zugeschnitten, Texturen verkleinert und maßtreu verformt.",
+    "unverified": [],
+    "note": "Vom Urheber als 3D-Modell veröffentlicht, nicht als Scan einer realen Person ausgewiesen."
+  },
+  "source": {
+    "file": "penis.obj",
+    "sha256": "b0e28f0eb966896171e8ef60a520befb166b7dfb2c0e9128190bdff1f3462f2e"
+  },
+  "buffers": {
+    "positions": {
+      "byteOffset": 0,
+      "byteLength": 736896
+    },
+    "uvs": {
+      "byteOffset": 736896,
+      "byteLength": 491264
+    },
+    "indices": {
+      "byteOffset": 1228160,
+      "byteLength": 1444992
+    },
+    "glansMask": {
+      "byteOffset": 2673152,
+      "byteLength": 61408
+    }
+  },
+  "textures": [
+    {
+      "kind": "albedo",
+      "mime": "image/jpeg",
+      "byteOffset": 2734560,
+      "byteLength": 857607
+    },
+    {
+      "kind": "normal",
+      "mime": "image/jpeg",
+      "byteOffset": 3592168,
+      "byteLength": 455644
+    }
+  ]
+}
