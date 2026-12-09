@@ -26,8 +26,16 @@ describe('Architektur', () => {
     }
   });
 
+  it('Online-Client: reine Module ohne UI-, 3D- und Persistenz-Abhängigkeiten (React nur in hooks.ts)', () => {
+    for (const f of files('online')) {
+      if (f.endsWith('hooks.ts')) continue;
+      const src = readFileSync(f, 'utf8');
+      for (const rule of FORBIDDEN) expect(rule.test(src), `${f} verletzt ${rule}`).toBe(false);
+    }
+  });
+
   it('Kein console.log in Anwendungscode (keine Messwerte in Logs)', () => {
-    for (const dir of ['domain', 'rendering', 'storage', 'state', 'components', 'app']) {
+    for (const dir of ['domain', 'rendering', 'storage', 'state', 'components', 'app', 'online']) {
       for (const f of files(dir)) {
         expect(/console\.log\(/.test(readFileSync(f, 'utf8')), f).toBe(false);
       }

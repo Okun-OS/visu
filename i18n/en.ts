@@ -41,6 +41,7 @@ const nav: Messages['nav'] = {
   statistics: { label: 'Statistics', description: 'Reference data and simulations' },
   competitions: { label: 'Competitions', description: 'Private, local competitions' },
   library: { label: 'Library', description: 'Profiles, favorites, import/export' },
+  community: { label: 'Community', description: 'Optional online features: forum, groups, messages' },
   settings: { label: 'Settings', description: 'Language, units, calibration, privacy' },
   main: 'Main navigation',
   mainMobile: 'Main navigation (mobile)',
@@ -58,6 +59,9 @@ const shell: Messages['shell'] = {
   themeLight: 'Light color scheme',
   notFound: 'Page not found',
   toStudio: 'Go to Studio',
+  onlineActive: 'Online',
+  onlineText: 'only what you publish leaves the device',
+  onlineTitle: 'Online features enabled – local profiles stay on this device',
 };
 
 const ageGate: Messages['ageGate'] = {

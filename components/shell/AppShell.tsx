@@ -1,5 +1,5 @@
 'use client';
-import { Lock } from 'lucide-react';
+import { Globe, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
@@ -8,6 +8,7 @@ import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { setDefaultNumberLocale } from '@/domain/units';
 import { useLocale, useT } from '@/i18n';
 import { useSettings } from '@/state/settings';
+import { useOnline } from '@/online/session';
 import { AgeGate } from './AgeGate';
 import { isActive, NAV } from './nav';
 import { useHydrated } from './useHydrated';
@@ -50,6 +51,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
   const hydrated = useHydrated();
   const ageConfirmed = useSettings((s) => s.ageConfirmedAt !== null);
+  // Erst nach der Hydration (statischer Export ist ohne Online-Einstellung vorgerendert)
+  const online = useOnline((s) => s.enabled) && hydrated;
   useThemeSync();
   useLanguageSync();
   useServiceWorker();
@@ -81,12 +84,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="sidebar-foot">
-            <div className="privacy-pill" title={t.shell.privacyTitle}>
-              <Lock size={14} aria-hidden />
-              <span>
-                <strong>{t.shell.privacyLocal}</strong> · {t.shell.privacyText}
-              </span>
-            </div>
+            {online ? (
+              <div className="privacy-pill" title={t.shell.onlineTitle} data-testid="online-pill">
+                <Globe size={14} aria-hidden />
+                <span>
+                  <strong>{t.shell.onlineActive}</strong> · {t.shell.onlineText}
+                </span>
+              </div>
+            ) : (
+              <div className="privacy-pill" title={t.shell.privacyTitle}>
+                <Lock size={14} aria-hidden />
+                <span>
+                  <strong>{t.shell.privacyLocal}</strong> · {t.shell.privacyText}
+                </span>
+              </div>
+            )}
           </div>
         </aside>
         <div className="main">

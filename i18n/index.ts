@@ -13,6 +13,7 @@ import { de, type Messages as CoreMessages } from './de';
 import { en } from './en';
 import { fr } from './fr';
 import { body } from './sections/body';
+import { community } from './sections/community';
 import { compare } from './sections/compare';
 import { competitions } from './sections/competitions';
 import { library } from './sections/library';
@@ -29,6 +30,7 @@ type SectionCatalogs = {
   competitions: typeof competitions;
   library: typeof library;
   settings: typeof settings;
+  community: typeof community;
 };
 type Sections = { [K in keyof SectionCatalogs]: SectionCatalogs[K]['de'] };
 
@@ -44,6 +46,7 @@ function build(l: Locale): Messages {
     competitions: competitions[l],
     library: library[l],
     settings: settings[l],
+    community: community[l],
   };
 }
 

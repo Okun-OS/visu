@@ -47,9 +47,14 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  // Nur eigene, statische App-Dateien: verändernde Anfragen, fremde Herkünfte (z. B. Community-Server)
+  // und die optionale Online-API (/api/, inkl. Ereignisstrom) laufen unverändert am Service Worker vorbei –
+  // nie gecacht, nie beantwortet.
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // keine fremden Anfragen anfassen
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
+  if ((req.headers.get('accept') || '').includes('text/event-stream')) return;
   if (req.mode === 'navigate') {
     // Netz zuerst (Aktualität), offline: Cache der Seite bzw. Startseite
     event.respondWith(

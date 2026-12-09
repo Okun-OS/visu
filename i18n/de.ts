@@ -43,6 +43,7 @@ const nav = {
   statistics: { label: 'Statistics', description: 'Referenzdaten und Simulationen' },
   competitions: { label: 'Competitions', description: 'Private, lokale Wettbewerbe' },
   library: { label: 'Library', description: 'Profile, Favoriten, Import/Export' },
+  community: { label: 'Community', description: 'Optionale Online-Funktionen: Forum, Gruppen, Nachrichten' },
   settings: { label: 'Settings', description: 'Sprache, Einheiten, Kalibrierung, Datenschutz' },
   main: 'Hauptnavigation',
   mainMobile: 'Hauptnavigation (mobil)',
@@ -60,6 +61,9 @@ const shell = {
   themeLight: 'Helles Farbschema',
   notFound: 'Seite nicht gefunden',
   toStudio: 'Zum Studio',
+  onlineActive: 'Online',
+  onlineText: 'nur Veröffentlichtes verlässt das Gerät',
+  onlineTitle: 'Online-Funktionen eingeschaltet – lokale Profile bleiben auf diesem Gerät',
 };
 
 const ageGate = {

@@ -16,6 +16,8 @@ import { useSettings } from '@/state/settings';
 import { deleteAllLocalData } from '@/storage/backup';
 import { getDb } from '@/storage/db';
 import { CalibrationTool } from './CalibrationTool';
+import { OnlineSettings } from './OnlineSettings';
+import { disableOnline } from '@/online/actions';
 
 function useCounts() {
   return useLiveQuery(async () => {
@@ -185,6 +187,8 @@ export function SettingsPage() {
           </div>
         </section>
 
+        <OnlineSettings />
+
         <section className="card" aria-labelledby="s-credits" data-testid="credits">
           <div className="card-head">
             <h2 id="s-credits">{ts.credits.heading}</h2>
@@ -242,6 +246,8 @@ export function SettingsPage() {
               disabled={confirmText.trim().toLocaleUpperCase(LOCALE_TAG[locale]) !== ts.data.confirmWord}
               data-testid="btn-delete-confirm"
               onClick={async () => {
+                // Online-Sitzung beenden (best effort) und lokalen Online-Zustand verwerfen – Serverdaten bleiben
+                await disableOnline();
                 await deleteAllLocalData();
                 useEditor.getState().newDraft();
                 useSettings.getState().resetAll();
