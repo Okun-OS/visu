@@ -16,6 +16,7 @@ import { LENGTH_RANGES } from '@/domain/measurement/ranges';
 import { lengthUnitFor, type UnitSystem } from '@/domain/units';
 import { LengthField } from '@/components/ui/LengthField';
 import { NumberField } from '@/components/ui/NumberField';
+import { withState } from '@/domain/measurement/states';
 import { Segmented } from '@/components/ui/Segmented';
 import { SelectField } from '@/components/ui/SelectField';
 import { IssueMessages } from '@/components/ui/IssueList';
@@ -461,6 +462,80 @@ export function ParameterPanel({
             onChange={(v) => update((c) => void (c.measurementProtocol.state = v), 'measurementProtocol.state')}
             options={opts(t.enums.stateShort)}
           />
+        </div>
+        <div className="field" data-testid="other-state">
+          <span className="field-label">
+            {tp.otherState} <InfoTip text={tp.otherStateHelp} label={tp.otherState} />
+          </span>
+          {m.otherState ? (
+            <div className="stack" style={{ gap: 8 }}>
+              <SelectField
+                label={tp.otherStateWhich}
+                value={m.otherState.state}
+                options={opts(t.enums.stateShort).filter((o) => o.value !== p.state)}
+                onChange={(v) => update((c) => void (c.measurements.otherState && (c.measurements.otherState.state = v)), 'measurements.otherState.state')}
+              />
+              <LengthField
+                label={tp.otherLength}
+                testId="field-other-length"
+                valueMm={m.otherState.lengthMm}
+                unit={unit}
+                sliderMinMm={30}
+                sliderMaxMm={260}
+                onChange={(v) => v !== undefined && update((c) => void (c.measurements.otherState && (c.measurements.otherState.lengthMm = v)), 'measurements.otherState.lengthMm')}
+              />
+              <LengthField
+                label={tp.otherGirth}
+                testId="field-other-girth"
+                optional
+                valueMm={m.otherState.circumferenceMidMm}
+                unit={unit}
+                sliderMinMm={50}
+                sliderMaxMm={200}
+                onChange={(v) =>
+                  update((c) => {
+                    const o = c.measurements.otherState;
+                    if (!o) return;
+                    if (v === undefined) delete o.circumferenceMidMm;
+                    else o.circumferenceMidMm = v;
+                  }, 'measurements.otherState.circumferenceMidMm')
+                }
+              />
+              <div className="row" style={{ gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  data-testid="swap-state"
+                  onClick={() =>
+                    update((c) => {
+                      const o = c.measurements.otherState;
+                      const n = o ? withState(c, o.state) : null;
+                      if (n) Object.assign(c, n);
+                    }, 'measurementProtocol.state')
+                  }
+                >
+                  {tp.swapTo(t.enums.stateShort[m.otherState.state])}
+                </button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => update((c) => void delete c.measurements.otherState, 'measurements.otherState')}>
+                  {tp.otherStateRemove}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-sm"
+              data-testid="add-other-state"
+              onClick={() =>
+                update((c) => {
+                  // Startwert: leer gibt es nicht (Länge ist Pflicht) – die aktuelle Länge als Ausgangspunkt, sichtbar und änderbar
+                  c.measurements.otherState = { state: p.state === 'erect' ? 'flaccid' : 'erect', lengthMm: c.measurements.lengthMm };
+                }, 'measurements.otherState')
+              }
+            >
+              {tp.otherStateAdd}
+            </button>
+          )}
         </div>
         <SelectField
           label={tp.lengthRef}

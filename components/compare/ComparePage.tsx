@@ -8,6 +8,9 @@ import { placePoint, tipToTip } from '@/domain/comparison/arrangement';
 import { HANDS, handCount, handLabel, handsForDisplay } from '@/domain/comparison/hands';
 import { EXAMPLE_PEOPLE, exampleAlias, exampleContent, findExample, isExampleId } from '@/domain/measurement/examples';
 import { tipPosition } from '@/domain/model/centerline';
+import { withState } from '@/domain/measurement/states';
+import { blendContent } from '@/domain/comparison/blend';
+import { CrossSectionRings, sectionBounds, type SectionItem } from '@/rendering/parts/CrossSectionRings';
 import { PeopleBodies, ReachList } from './PeopleBodies';
 import { usePeopleScene, type SceneItem } from './usePeopleScene';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
@@ -25,7 +28,7 @@ import { downloadText, PrintDialog } from '@/components/studio/PrintDialog';
 import { Label } from '@/rendering/parts/Label';
 import { currentTheme, OVERLAY_SAFE_COUNT, seriesColor } from '@/rendering/palette';
 import type { PlacedReference, ViewerModel } from '@/rendering/ModelViewer';
-import { useCompareSelection, type CompareScene, type ModelArrangement } from '@/state/compare';
+import { useCompareSelection, type CompareScene, type ModelArrangement, type StateView } from '@/state/compare';
 import type { PersonArrangement } from '@/domain/comparison/arrangement';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { useEditor } from '@/state/editor';
@@ -40,6 +43,8 @@ interface Item extends ComparisonItem {
   data: ModelData;
   color: string;
   provenance: ProfileContent['provenance'];
+  /** Gewünschter Zustand nicht verfügbar (keine Maße dafür) – wird wie gespeichert gezeigt. */
+  stateMissing: boolean;
 }
 
 function fmtValue(row: DiffRow, v: number | null, unitSystem: UnitSystem, signed = false): string {
@@ -49,6 +54,16 @@ function fmtValue(row: DiffRow, v: number | null, unitSystem: UnitSystem, signed
   // Auf null gerundete Differenzen ohne Vorzeichen anzeigen (kein „-0,0“).
   if (/^-?0([.,]0+)?(\s|$)/.test(raw)) return '±' + raw.replace(/^-/, '');
   return v > 0 ? `+${raw}` : raw;
+}
+
+/** Deterministischer Sortierschlüssel je Runde (FNV-1a über Kennung und Rundenwert). */
+function hashKey(id: string, seed: number): number {
+  let h = 2166136261 ^ seed;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }
 
 function fmtPct(p: number): string {
@@ -80,6 +95,12 @@ export function ComparePage() {
   // Bisherige Logik: „overlay“ vs. „nebeneinander“ (Spitze an Spitze ist eine Variante von nebeneinander)
   const mode: 'sideBySide' | 'overlay' = scene === 'models' && modelArr === 'overlay' ? 'overlay' : 'sideBySide';
   const [uniformPose, setUniformPose] = useState(true);
+  // Überblenden A → B (0 … 1), Querschnitt-Position, Schattenriss (anonym, aufdeckbar)
+  const [blendT, setBlendT] = useState(0.5);
+  const [sectionPos, setSectionPos] = useState<'base' | 'mid' | 'distal'>('mid');
+  const [blind, setBlind] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [blindSeed, setBlindSeed] = useState(1);
   const [refs, setRefs] = useState<string[]>([]);
   // Vom Nutzer verschobene Positionen (mm); ohne Eintrag gilt die Standardreihe
   const [refPos, setRefPos] = useState<Record<string, [number, number, number]>>({});
@@ -103,11 +124,14 @@ export function ComparePage() {
       if (p) sources.push({ id: p.id, alias: p.alias, content: p });
     }
     return sources.slice(0, 8).flatMap((s, i) => {
-      const data = computeModelData(s.content, 'low', { locale, lengthUnit: unit });
+      // Zustand umschalten nur mit eingegebenen Maßen des anderen Zustands (sonst wie gespeichert, mit Hinweis)
+      const switched = sel.stateView === 'stored' ? s.content : withState(s.content, sel.stateView);
+      const content = switched ?? s.content;
+      const data = computeModelData(content, 'low', { locale, lengthUnit: unit });
       if (!data.metrics || !data.meshes) return [];
-      return [{ id: s.id, alias: s.alias, content: s.content, metrics: data.metrics, data, color: seriesColor(i, theme), provenance: s.content.provenance }];
+      return [{ id: s.id, alias: s.alias, content, metrics: data.metrics, data, color: seriesColor(i, theme), provenance: content.provenance, stateMissing: !switched }];
     });
-  }, [sel.ids, sel.includeDraft, profiles, draftContent, draftAlias, draftProfileId, theme, tc, locale, unit]);
+  }, [sel.ids, sel.includeDraft, sel.stateView, profiles, draftContent, draftAlias, draftProfileId, theme, tc, locale, unit]);
 
   const baselineId = items.some((i) => i.id === baseline) ? baseline : (items[0]?.id ?? '');
   const diffs = useMemo(() => computeDifferences(items, baselineId, locale), [items, baselineId, locale]);
@@ -118,7 +142,14 @@ export function ComparePage() {
   // Paarvergleiche (Spitze an Spitze, Rücken an Rücken, gegenüber): Basis + zweite Person
   const partnerId = items.find((i) => i.id === sel.partnerId && i.id !== baselineId)?.id ?? items.find((i) => i.id !== baselineId)?.id ?? null;
   const pair: [string, string] | null = partnerId ? [baselineId, partnerId] : null;
-  const pairMode = (scene === 'models' && modelArr === 'tipToTip') || (scene === 'people' && peopleArr !== 'sideBySide');
+  const pairMode = (scene === 'models' && (modelArr === 'tipToTip' || modelArr === 'blend')) || (scene === 'people' && peopleArr !== 'sideBySide');
+  // Schattenriss: nur Modelle, nur in Anordnungen mit einzeln erkennbaren Modellen
+  const masked = blind && !revealed && scene === 'models' && modelArr !== 'blend' && modelArr !== 'sections';
+  const blindLetter = useMemo(() => {
+    // Zufällige, aber für diese Runde feste Reihenfolge (Position verrät nichts)
+    const order = [...items].sort((a, b) => hashKey(a.id, blindSeed) - hashKey(b.id, blindSeed));
+    return new Map(order.map((it, i) => [it.id, String.fromCharCode(65 + i)]));
+  }, [items, blindSeed]);
 
   const sceneItems: SceneItem[] = useMemo(
     () => items.map((it) => ({ id: it.id, alias: it.alias, content: it.content, data: it.data, elevationRad: uniformPose ? 0 : it.data.model!.elevationRad })),
@@ -141,6 +172,12 @@ export function ComparePage() {
 
   let viewerModels: ViewerModel[];
   let tipLabels: { key: string; alias: string; x: number }[] = [];
+  const uprightLabels: { key: string; alias: string; x: number }[] = [];
+  let sectionItems: SectionItem[] = [];
+  let blendInfo: { a: Item; b: Item; data: ModelData } | null = null;
+  // Im Schattenriss werden Modelle in zufälliger Reihenfolge und ohne Namen gezeigt
+  const ordered = masked ? [...items].sort((x, y) => blindLetter.get(x.id)!.localeCompare(blindLetter.get(y.id)!)) : items;
+  const shownAlias = (it: Item) => (masked ? blindLetter.get(it.id)! : it.alias);
   if (scene === 'people') {
     viewerModels = people.persons.flatMap((p) => {
       const it = items.find((x) => x.id === p.id);
@@ -164,18 +201,51 @@ export function ComparePage() {
       { ...baseModel(a), compactLabels: true },
       { ...baseModel(b), offset: [pb.x, 0, pb.z], yaw: pb.yaw, compactLabels: true },
     ];
+  } else if (modelArr === 'sections') {
+    viewerModels = [];
+    sectionItems = items.map((it) => {
+      const cs = it.metrics.crossSections.find((c) => c.position === sectionPos) ?? it.metrics.crossSections[1]!;
+      return { key: it.id, profile: it.data.meshes!.profile, sMm: cs.sMm, color: it.color };
+    });
+  } else if (modelArr === 'blend' && pair) {
+    const a = items.find((x) => x.id === pair[0])!;
+    const b = items.find((x) => x.id === pair[1])!;
+    const data = computeModelData(blendContent(a.content, b.content, blendT), 'low', { locale, lengthUnit: unit });
+    blendInfo = { a, b, data };
+    viewerModels = [
+      { ...baseModel(a), key: 'ghost-a', tint: a.color, opacity: 0.16, showDimensions: false },
+      { ...baseModel(b), key: 'ghost-b', tint: b.color, opacity: 0.16, showDimensions: false },
+      ...(data.meshes && data.metrics && data.model
+        ? [{ key: 'blend', meshes: data.meshes, metrics: data.metrics, skin: (blendT < 0.5 ? a : b).content.appearance.skinTone, elevationRad: uniformPose ? 0 : data.model.elevationRad, compactLabels: true }]
+        : []),
+    ];
+  } else if (modelArr === 'upright') {
+    // Aufrecht nebeneinander, Basis auf dem Boden (y = 0), Abstand nach Breite
+    let x = 0;
+    viewerModels = ordered.map((it, i) => {
+      const w = Math.max(...it.metrics.crossSections.map((c) => Math.max(c.widthMm, c.heightMm)), it.metrics.glansCircumferenceMm / Math.PI);
+      if (i > 0) x += w / 2;
+      const vm: ViewerModel = { ...baseModel(it), elevationRad: Math.PI / 2, offset: [x, 0, 0], compactLabels: true };
+      uprightLabels.push({ key: it.id, alias: shownAlias(it), x });
+      x += w / 2 + 45;
+      return vm;
+    });
   } else {
-    viewerModels = items.map((it, i) => ({
+    viewerModels = ordered.map((it, i) => ({
       ...baseModel(it),
       offset: mode === 'overlay' ? [0, 0, 0] : view === 'top' ? [0, 0, i * spacing] : [0, -i * spacing, 0],
       ...(mode === 'overlay' ? { tint: it.color, opacity: 0.5, showDimensions: it.id === baselineId } : { compactLabels: true }),
     }));
   }
-  if (hand && scene === 'models') {
+  if (masked) {
+    // Ratemodus: echte Haut, aber für alle derselbe Hautton (verrät niemanden), ohne Maßbeschriftung
+    viewerModels = viewerModels.map((m) => ({ ...m, skin: 't3', showDimensions: false }));
+  }
+  if (hand && scene === 'models' && !masked && modelArr !== 'sections') {
     viewerModels = viewerModels.map((m) => ({ ...m, handBands: { breadthMm: hand.breadthMm.mean, color: sel.hands === 'female' ? '#d9467a' : '#2f6fd6', format: handFormat } }));
   }
 
-  const refBaseY = scene === 'people' ? -80 : mode === 'overlay' || modelArr === 'tipToTip' ? -spacing : -items.length * spacing;
+  const refBaseY = scene === 'people' || modelArr === 'upright' ? -80 : mode === 'overlay' || modelArr === 'tipToTip' ? -spacing : -items.length * spacing;
   const placedRefs: PlacedReference[] = useMemo(() => {
     const objs = refs.map((id) => referenceList.find((r) => r.id === id)).filter((o) => o !== undefined);
     const layout = defaultReferenceLayout(objs, refBaseY - 10);
@@ -193,15 +263,28 @@ export function ComparePage() {
       <>
         {tipLabels.map((l) => (
           <Label key={l.key} position={[l.x, -spacing * 0.6, 0]}>
-            <div className="dim-label">{l.alias}</div>
+            <div className="dim-label">{masked ? blindLetter.get(l.key) : l.alias}</div>
+          </Label>
+        ))}
+      </>
+    ) : modelArr === 'sections' ? (
+      <CrossSectionRings items={sectionItems} />
+    ) : modelArr === 'blend' ? null : modelArr === 'upright' ? (
+      <>
+        {uprightLabels.map((l, i) => (
+          <Label key={l.key} position={[l.x, -30 - (i % 3) * 34, 0]}>
+            {/* Zweizeilig (Name · Größe), in drei Reihen versetzt – gegen Überlappung bei schmalen Modellen */}
+            <div className="dim-label" style={{ whiteSpace: 'pre-line', textAlign: 'center' }}>
+              {l.alias.replace(' · ', '\n')}
+            </div>
           </Label>
         ))}
       </>
     ) : mode === 'sideBySide' ? (
       <>
-        {items.map((it, i) => (
+        {ordered.map((it, i) => (
           <Label key={it.id} position={view === 'top' ? [-22, 0, i * spacing] : [-22, -i * spacing, 0]}>
-            <div className="dim-label">{it.alias}</div>
+            <div className="dim-label">{shownAlias(it)}</div>
           </Label>
         ))}
       </>
@@ -286,10 +369,24 @@ export function ComparePage() {
               <div className="field">
                 <span className="field-label">{tc.arrangement}</span>
                 {scene === 'models' ? (
-                  <select className="select input" aria-label={tc.arrangementAria} data-testid="arrangement" value={modelArr} onChange={(e) => sel.setView({ modelArrangement: e.target.value as ModelArrangement })}>
+                  <select
+                    className="select input"
+                    aria-label={tc.arrangementAria}
+                    data-testid="arrangement"
+                    value={modelArr}
+                    onChange={(e) => {
+                      const v = e.target.value as ModelArrangement;
+                      sel.setView({ modelArrangement: v });
+                      if (v === 'upright' || v === 'tipToTip' || v === 'blend') setView('side');
+                      if (v === 'sections') setView('front');
+                    }}
+                  >
+                    <option value="upright">{tc.upright}</option>
                     <option value="sideBySide">{tc.stacked}</option>
                     <option value="overlay">{tc.overlay}</option>
                     <option value="tipToTip">{tc.tipToTip}</option>
+                    <option value="blend">{tc.blend}</option>
+                    <option value="sections">{tc.sections}</option>
                   </select>
                 ) : (
                   <select
@@ -308,6 +405,20 @@ export function ComparePage() {
                     <option value="facing">{tc.facing}</option>
                   </select>
                 )}
+              </div>
+              <div className="field">
+                <span className="field-label">{tc.state}</span>
+                <Segmented<StateView>
+                  label={tc.stateAria}
+                  full
+                  value={sel.stateView}
+                  onChange={(v) => sel.setView({ stateView: v })}
+                  options={[
+                    { value: 'stored', label: tc.stateStored },
+                    { value: 'erect', label: tc.stateErect },
+                    { value: 'flaccid', label: tc.stateFlaccid },
+                  ]}
+                />
               </div>
               <Switch label={tc.uniformPose} checked={uniformPose} onChange={setUniformPose} />
               <div className="field">
@@ -337,6 +448,65 @@ export function ComparePage() {
                       ))}
                   </select>
                   <span className="small muted">{tc.pairHint}</span>
+                </div>
+              )}
+              {scene === 'models' && modelArr === 'blend' && blendInfo && (
+                <div className="field" data-testid="blend-control">
+                  <label className="field-label" htmlFor="blend-t">
+                    {tc.blendSlider}
+                  </label>
+                  <input id="blend-t" type="range" min={0} max={100} step={1} value={Math.round(blendT * 100)} onChange={(e) => setBlendT(Number(e.target.value) / 100)} />
+                  <div className="row small muted" style={{ justifyContent: 'space-between' }}>
+                    <span>{blendInfo.a.alias}</span>
+                    <span>{blendInfo.b.alias}</span>
+                  </div>
+                </div>
+              )}
+              {scene === 'models' && modelArr === 'sections' && (
+                <div className="field">
+                  <span className="field-label">{tc.sectionPos}</span>
+                  <Segmented
+                    label={tc.sectionPos}
+                    full
+                    value={sectionPos}
+                    onChange={setSectionPos}
+                    options={[
+                      { value: 'base', label: tc.sectionPosLabels.base },
+                      { value: 'mid', label: tc.sectionPosLabels.mid },
+                      { value: 'distal', label: tc.sectionPosLabels.distal },
+                    ]}
+                  />
+                </div>
+              )}
+              {scene === 'models' && modelArr !== 'blend' && modelArr !== 'sections' && (
+                <div className="field" data-testid="blind-control">
+                  <Switch
+                    label={tc.blind}
+                    checked={blind}
+                    onChange={(v) => {
+                      setBlind(v);
+                      setRevealed(false);
+                      setBlindSeed((x) => x + 1 + Math.floor(Math.random() * 1000));
+                    }}
+                  />
+                  {blind && (
+                    <div className="row" style={{ gap: 6 }}>
+                      <button type="button" className="btn btn-sm" data-testid="blind-reveal" disabled={revealed} onClick={() => setRevealed(true)}>
+                        {tc.blindReveal}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        onClick={() => {
+                          setRevealed(false);
+                          setBlindSeed((x) => x + 1 + Math.floor(Math.random() * 1000));
+                        }}
+                      >
+                        {tc.blindNewRound}
+                      </button>
+                    </div>
+                  )}
+                  {blind && <span className="small muted">{tc.blindHint}</span>}
                 </div>
               )}
               {scene === 'models' && (
@@ -423,12 +593,56 @@ export function ComparePage() {
               onViewChange={setView}
               ariaLabel={tc.viewerAria(items.length)}
               extra={nameLabels}
-              {...(scene === 'people' && people.bounds ? { extraBounds: people.bounds } : {})}
+              {...(scene === 'people' && people.bounds ? { extraBounds: people.bounds } : scene === 'models' && modelArr === 'sections' ? { extraBounds: sectionBounds(sectionItems) } : {})}
               height="min(64dvh, 640px)"
               fallback={<p className="muted">{tc.fallback}</p>}
             />
             {peopleLoading && <p className="small muted">{tc.loadingBodies}</p>}
+            {blendInfo && blendInfo.data.metrics && (
+              <p className="small" data-testid="blend-info">
+                {tc.blendInfo(
+                  Math.round((1 - blendT) * 100),
+                  Math.round(blendT * 100),
+                  formatLength(blendInfo.data.metrics.visibleArcLengthMm, unit),
+                  formatLength(blendInfo.data.metrics.crossSections[1]!.circumferenceMm, unit),
+                )}
+              </p>
+            )}
+            {scene === 'models' && modelArr === 'sections' && (
+              <div className="card" data-testid="sections-card">
+                <div className="card-head">
+                  <h2>{tc.sections}</h2>
+                  <span className="spacer" />
+                  <span className="small muted">{tc.sectionPosLabels[sectionPos]}</span>
+                </div>
+                <div className="card-body">
+                  <ul className="reach-list">
+                    {items.map((it) => {
+                      const cs = it.metrics.crossSections.find((c) => c.position === sectionPos) ?? it.metrics.crossSections[1]!;
+                      return (
+                        <li key={it.id}>
+                          <span className="legend-swatch" style={{ background: it.color }} aria-hidden />
+                          <strong>{it.alias}</strong>
+                          <span>{tc.sectionRow(formatLength(cs.circumferenceMm, unit), formatLength(cs.widthMm, unit), formatLength(cs.heightMm, unit))}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="small muted">{tc.sectionsHint}</p>
+                </div>
+              </div>
+            )}
+            {masked && (
+              <div className="callout info" data-testid="blind-note">
+                <span className="small">{tc.blindActive}</span>
+              </div>
+            )}
             {template && mode === 'overlay' && <p className="small muted">{tc.templateOverlayNote}</p>}
+            {sel.stateView !== 'stored' && items.some((i) => i.stateMissing) && (
+              <p className="small muted" data-testid="state-missing-note">
+                {tc.stateMissing(items.filter((i) => i.stateMissing).map((i) => i.alias).join(', '))}
+              </p>
+            )}
             {notTemplated.length > 0 && (
               <p className="small muted" data-testid="template-variant-note">
                 {tc.templateVariantNote(notTemplated.join(', '))}
@@ -445,7 +659,7 @@ export function ComparePage() {
                 </div>
               </div>
             )}
-            {scene === 'models' && hand && (
+            {scene === 'models' && hand && !masked && modelArr !== 'sections' && (
               <div className="card" data-testid="hands-card">
                 <div className="card-head">
                   <h2>{tc.hands}</h2>
@@ -467,6 +681,7 @@ export function ComparePage() {
                 <span className="small">{tc.overlayTooMany(OVERLAY_SAFE_COUNT)}</span>
               </div>
             )}
+            {!masked && (
             <div className="card">
               <div className="card-head">
                 <h2>{tc.differences}</h2>
@@ -540,6 +755,7 @@ export function ComparePage() {
                 <p className="small faint">{tc.footnote(unit)}</p>
               </div>
             </div>
+            )}
           </div>
         </div>
       </div>

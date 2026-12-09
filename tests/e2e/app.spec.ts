@@ -194,6 +194,51 @@ test.describe('Module', () => {
     await expect(page.getByTestId('hand-band-label').first()).toBeVisible();
   });
 
+  test('Vergleich: aufrecht am Boden, schlaff/erigiert, Überblenden, Querschnitt, Ratemodus', async ({ page }) => {
+    test.slow();
+    await page.goto('/library/');
+    await page.getByTestId('examples-card').getByRole('button', { name: /Gleiche Größe \(180 cm\)/ }).click();
+    await expect(page).toHaveURL(/compare/);
+    await page.getByRole('radio', { name: 'Nur Modelle' }).click();
+    await page.getByTestId('arrangement').selectOption('upright');
+    const table = page.getByTestId('diff-table');
+    await expect(table).toContainText('10,6 cm');
+    await expect(table).toContainText('15,6 cm');
+    // Schlaff: Maße aus dem zweiten Zustand (Veale 2015 schlaff ± 1,5 SD), nicht abgeleitet
+    await page.getByRole('radio', { name: 'Schlaff' }).click();
+    await expect(table).toContainText('6,8 cm');
+    await expect(table).toContainText('11,5 cm');
+    await page.getByRole('radio', { name: 'Wie gespeichert' }).click();
+    await expect(table).toContainText('15,6 cm');
+    // Überblenden
+    await page.getByTestId('arrangement').selectOption('blend');
+    await expect(page.getByTestId('blend-info')).toContainText('Zwischenform 50 % A / 50 % B');
+    // Querschnitt-Scheiben
+    await page.getByTestId('arrangement').selectOption('sections');
+    await expect(page.getByTestId('sections-card')).toContainText('10,0 cm');
+    await expect(page.getByTestId('sections-card')).toContainText('13,3 cm');
+    // Ratemodus: Namen, Maße und Tabelle verborgen bis zum Aufdecken
+    await page.getByTestId('arrangement').selectOption('upright');
+    await page.getByLabel('Ratemodus (anonym)').check();
+    await expect(page.getByTestId('blind-note')).toBeVisible();
+    await expect(table).toHaveCount(0);
+    await page.getByTestId('blind-reveal').click();
+    await expect(table).toContainText('15,6 cm');
+  });
+
+  test('Studio: zweiter Zustand (schlaff) eingeben und verlustfrei umschalten', async ({ page }) => {
+    await page.getByTestId('add-other-state').click();
+    const other = page.locator('[data-testid=field-other-length] input.input');
+    await other.click();
+    await other.fill('9');
+    await other.blur();
+    const before = await lengthInput(page).inputValue();
+    await page.getByTestId('swap-state').click();
+    await expect(lengthInput(page)).toHaveValue('9');
+    await page.getByTestId('swap-state').click();
+    await expect(lengthInput(page)).toHaveValue(before);
+  });
+
   test('Statistik: Einordnung nur bei passendem Protokoll, Quellen sichtbar', async ({ page }) => {
     await page.getByTestId('preset-select').selectOption('ref-veale-erect');
     await page.goto('/statistics/');

@@ -98,3 +98,67 @@ describe('Beispielpersonen', () => {
     expect(isExampleId('abc')).toBe(false);
   });
 });
+
+describe('Zustände umschalten (erigiert ⇄ schlaff)', () => {
+  it('Nur mit eingegebenen Maßen, verlustfrei hin und zurück', async () => {
+    const { withState, availableStates, FLACCID_ELEVATION_DEG } = await import('@/domain/measurement/states');
+    const { defaultContent } = await import('@/domain/measurement/defaults');
+    const c = defaultContent();
+    c.measurements.circumferenceBaseMm = 120;
+    c.shape.elevationDeg = 12;
+    expect(withState(c, 'flaccid')).toBeNull();
+    expect(withState(c, 'erect')).toBe(c);
+    expect(availableStates(c)).toEqual(['erect']);
+    c.measurements.otherState = { state: 'flaccid', lengthMm: 90, circumferenceMidMm: 92 };
+    expect(availableStates(c)).toEqual(['erect', 'flaccid']);
+    const f = withState(c, 'flaccid')!;
+    expect(f.measurementProtocol.state).toBe('flaccid');
+    expect(f.measurements.lengthMm).toBe(90);
+    expect(f.measurements.circumferenceMidMm).toBe(92);
+    expect(f.measurements.circumferenceBaseMm).toBeUndefined();
+    expect(f.shape.elevationDeg).toBe(FLACCID_ELEVATION_DEG);
+    const back = withState(f, 'erect')!;
+    expect(back.measurements.lengthMm).toBe(c.measurements.lengthMm);
+    expect(back.measurements.circumferenceBaseMm).toBe(120);
+    expect(back.shape.elevationDeg).toBe(12);
+    expect(back.measurements.otherState?.lengthMm).toBe(90);
+    // Validierung akzeptiert beide Zustände
+    expect(validateProfile(f).issues.filter((i) => i.severity === 'error')).toEqual([]);
+  });
+  it('Beispielpersonen haben Schlaff-Maße (Veale 2015, ± 1,5 SD)', async () => {
+    const { withState } = await import('@/domain/measurement/states');
+    for (const e of EXAMPLE_PEOPLE) {
+      const f = withState(exampleContent(e), 'flaccid')!;
+      expect(Math.abs(f.measurements.lengthMm - (91.6 + (e.size === "small" ? -1 : 1) * 1.5 * 15.7))).toBeLessThanOrEqual(0.051);
+      expect(f.measurements.circumferenceMidMm).toBeCloseTo(93.1 + (e.size === 'small' ? -1 : 1) * 1.5 * 9.0, 1);
+    }
+  });
+});
+
+describe('Überblenden A → B', () => {
+  it('t = 0 entspricht A, t = 1 entspricht B, dazwischen linear; Winkel über den kürzeren Weg', async () => {
+    const { blendContent } = await import('@/domain/comparison/blend');
+    const a = exampleContent(EXAMPLE_PEOPLE[0]!);
+    const b = exampleContent(EXAMPLE_PEOPLE[9]!);
+    a.shape.curvatureDirectionDeg = 350;
+    b.shape.curvatureDirectionDeg = 10;
+    a.shape.curvatureDeg = 0;
+    b.shape.curvatureDeg = 20;
+    const b0 = blendContent(a, b, 0);
+    const b1 = blendContent(a, b, 1);
+    const bm = blendContent(a, b, 0.5);
+    expect(b0.measurements.lengthMm).toBe(a.measurements.lengthMm);
+    expect(b1.measurements.lengthMm).toBe(b.measurements.lengthMm);
+    expect(bm.measurements.lengthMm).toBeCloseTo((a.measurements.lengthMm + b.measurements.lengthMm) / 2, 9);
+    expect(bm.measurements.circumferenceMidMm).toBeCloseTo((a.measurements.circumferenceMidMm! + b.measurements.circumferenceMidMm!) / 2, 9);
+    expect(bm.shape.curvatureDeg).toBeCloseTo(10, 9);
+    expect(bm.shape.curvatureDirectionDeg).toBeCloseTo(0, 9);
+    expect(blendContent(a, b, 0.25).bodyParameters.heightMm).toBeCloseTo(1600 + 0.25 * 400, 9);
+    expect(bm.provenance).toBe('synthetic');
+    expect(bm.measurements.otherState).toBeUndefined();
+    expect(blendContent(a, b, 0.4).appearance.skinTone).toBe(a.appearance.skinTone);
+    expect(blendContent(a, b, 0.6).appearance.skinTone).toBe(b.appearance.skinTone);
+    expect(blendContent(a, b, 7).measurements.lengthMm).toBe(b.measurements.lengthMm);
+    expect(validateProfile(bm).issues.filter((i) => i.severity === 'error')).toEqual([]);
+  });
+});

@@ -1,8 +1,8 @@
 'use client';
 /**
- * Veranschaulichung „Wie viele Handbreiten?“: durchscheinende Bänder entlang der Mittellinie, je eine
- * Handbreite (ANSUR II, siehe domain/comparison/hands.ts), beginnend an der Basis. Das letzte Band zeigt den Rest.
- * Reine Darstellung – keine Geometrie oder Maße des Modells werden verändert.
+ * Veranschaulichung „Wie viele Handbreiten?“: dünne Ringe an den Grenzen je einer Handbreite entlang der Mittellinie
+ * (ANSUR II, siehe domain/comparison/hands.ts), beginnend an der Basis, mit Nummer bzw. Rest. Keine Füllung – die Haut
+ * bleibt vollständig sichtbar. Reine Darstellung – Geometrie und Maße des Modells bleiben unverändert.
  */
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
@@ -11,9 +11,6 @@ import { centerlineFrame } from '@/domain/model/centerline';
 import type { ModelProfile } from '@/domain/model/profile';
 import { handCount, handsForDisplay } from '@/domain/comparison/hands';
 import { Label } from './Label';
-
-/** Lücke zwischen zwei Händen (mm), nur optisch. */
-const GAP = 3;
 
 function maxRadius(profile: ModelProfile, s0: number, s1: number): number {
   let r = 0;
@@ -27,68 +24,48 @@ function maxRadius(profile: ModelProfile, s0: number, s1: number): number {
   return r;
 }
 
+/** Dünner Ring um die Mittellinie an Stelle s. */
+function ring(profile: ModelProfile, s: number, r: number): THREE.TubeGeometry {
+  const f = centerlineFrame(profile.spec, s);
+  const pts: THREE.Vector3[] = [];
+  for (let k = 0; k < 64; k++) {
+    const a = (k / 64) * Math.PI * 2;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    pts.push(new THREE.Vector3(f.p[0] + r * (c * f.u[0] + sn * f.w[0]), f.p[1] + r * (c * f.u[1] + sn * f.w[1]), f.p[2] + r * (c * f.u[2] + sn * f.w[2])));
+  }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, 1.1, 8, true);
+}
+
 const defaultFormat = (n: number) => handsForDisplay(n).toFixed(2);
 
 export function HandBands({ profile, breadthMm, color, format = defaultFormat }: { profile: ModelProfile; breadthMm: number; color: string; format?: (n: number) => string }) {
   const L = profile.spec.length;
   const count = handCount(L, breadthMm);
   const bands = useMemo(() => {
-    const out: { geometry: THREE.TubeGeometry; edges: THREE.TubeGeometry[]; mid: [number, number, number]; label: string; partial: boolean }[] = [];
-    // Randring an Stelle s: dünner Kreis um die Mittellinie (zeigt Anfang/Ende einer Hand, ohne die Haut zu verdecken)
-    const ring = (s: number, r: number) => {
-      const f = centerlineFrame(profile.spec, s);
-      const pts: THREE.Vector3[] = [];
-      for (let k = 0; k < 64; k++) {
-        const a = (k / 64) * Math.PI * 2;
-        pts.push(new THREE.Vector3(f.p[0] + r * (Math.cos(a) * f.u[0] + Math.sin(a) * f.w[0]), f.p[1] + r * (Math.cos(a) * f.u[1] + Math.sin(a) * f.w[1]), f.p[2] + r * (Math.cos(a) * f.u[2] + Math.sin(a) * f.w[2])));
-      }
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, 1.1, 8, true);
-    };
+    const out: { rings: THREE.TubeGeometry[]; label: [number, number, number]; text: string }[] = [];
     const n = Math.ceil(count.hands - 1e-9);
     for (let i = 0; i < n; i++) {
-      const s0 = i * breadthMm + GAP / 2;
-      const s1 = Math.min(L, (i + 1) * breadthMm - GAP / 2);
+      const s0 = i * breadthMm;
+      const s1 = Math.min(L, (i + 1) * breadthMm);
       if (s1 - s0 < 2) continue;
-      const pts: THREE.Vector3[] = [];
-      for (let k = 0; k <= 12; k++) {
-        const f = centerlineFrame(profile.spec, s0 + ((s1 - s0) * k) / 12);
-        pts.push(new THREE.Vector3(...f.p));
-      }
-      const r = maxRadius(profile, s0, s1) + 6;
-      const geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, r, 48, false);
-      const fm = centerlineFrame(profile.spec, (s0 + s1) / 2);
-      const top: [number, number, number] = [fm.p[0] + fm.u[0] * (r + 14), fm.p[1] + fm.u[1] * (r + 14), fm.p[2] + fm.u[2] * (r + 14)];
+      const r = maxRadius(profile, s0, s1) + 3;
       const partial = i >= count.full;
-      out.push({ geometry, edges: [ring(s0, r), ...(partial ? [] : [ring(s1, r)])], mid: top, label: partial ? `+${format(count.hands - count.full)}` : String(i + 1), partial });
+      const fm = centerlineFrame(profile.spec, (s0 + s1) / 2);
+      const d = r + 14;
+      out.push({
+        // Ring am Anfang jeder Hand; zusätzlich am Ende der letzten vollen Hand (der Rest endet an der Spitze)
+        rings: [ring(profile, Math.max(0.5, s0), r), ...(!partial && i === count.full - 1 ? [ring(profile, s1, r)] : [])],
+        label: [fm.p[0] + fm.u[0] * d, fm.p[1] + fm.u[1] * d, fm.p[2] + fm.u[2] * d],
+        text: partial ? `+${format(count.hands - count.full)}` : String(i + 1),
+      });
     }
     return out;
   }, [profile, breadthMm, L, count.hands, count.full, format]);
-  useEffect(
-    () => () =>
-      bands.forEach((b) => {
-        b.geometry.dispose();
-        b.edges.forEach((e) => e.dispose());
-      }),
-    [bands],
-  );
+  useEffect(() => () => bands.forEach((b) => b.rings.forEach((g) => g.dispose())), [bands]);
 
-  const material = useMemo(
-    () => new THREE.MeshStandardMaterial({ color, roughness: 0.6, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }),
-    [color],
-  );
-  const partialMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color, roughness: 0.6, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }),
-    [color],
-  );
-  const edgeMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.5 }), [color]);
-  useEffect(
-    () => () => {
-      material.dispose();
-      partialMaterial.dispose();
-      edgeMaterial.dispose();
-    },
-    [material, partialMaterial, edgeMaterial],
-  );
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.5 }), [color]);
+  useEffect(() => () => material.dispose(), [material]);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => invalidate(), [bands, invalidate]);
 
@@ -96,13 +73,12 @@ export function HandBands({ profile, breadthMm, color, format = defaultFormat }:
     <group>
       {bands.map((b, i) => (
         <group key={i}>
-          <mesh geometry={b.geometry} material={b.partial ? partialMaterial : material} renderOrder={2} />
-          {b.edges.map((e, k) => (
-            <mesh key={k} geometry={e} material={edgeMaterial} />
+          {b.rings.map((g, k) => (
+            <mesh key={k} geometry={g} material={material} />
           ))}
-          <Label position={b.mid} testId="hand-band-label">
+          <Label position={b.label} testId="hand-band-label">
             <div className="dim-label hand" style={{ borderColor: color }}>
-              {b.label}
+              {b.text}
             </div>
           </Label>
         </group>

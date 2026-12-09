@@ -7,6 +7,8 @@
  * - Penisgröße (erigiert, Knochen-gedrückt): Mittelwert ± 1,5 Standardabweichungen nach Veale et al. 2015
  *   (Länge 131,2 ± 16,6 mm, Umfang 116,6 ± 11,0 mm; siehe domain/statistics/datasets.ts). „klein“ und „groß“
  *   sind damit gleich weit vom Mittelwert entfernt; es sind konstruierte Werte, keine realen Personen.
+ * - Schlaff ebenso: Mittelwert ± 1,5 SD (Länge 91,6 ± 15,7 mm, Umfang 93,1 ± 9,0 mm). Dass „klein erigiert“ mit „klein
+ *   schlaff“ kombiniert wird, ist eine Konstruktion für Beispiele, keine Aussage über einen Zusammenhang.
  * Körpermaße und Genitalmaße sind unabhängig gewählt (keine Ableitung des einen aus dem anderen).
  */
 import type { Locale } from '../i18n/locale';
@@ -20,6 +22,8 @@ export type ExampleSize = 'small' | 'large';
 
 /** Veale et al. 2015, erigiert: Mittelwert und SD (mm). */
 export const VEALE_ERECT = { length: { mean: 131.2, sd: 16.6 }, girth: { mean: 116.6, sd: 11.0 } } as const;
+/** Veale et al. 2015, schlaff: Mittelwert und SD (mm). */
+export const VEALE_FLACCID = { length: { mean: 91.6, sd: 15.7 }, girth: { mean: 93.1, sd: 9.0 } } as const;
 export const EXAMPLE_SD_FACTOR = 1.5;
 
 const HEIGHTS: Record<ExampleHeight, number> = { xs: 1600, s: 1700, m: 1800, l: 1900, xl: 2000 };
@@ -39,6 +43,9 @@ export interface ExamplePerson {
   heightMm: number;
   lengthMm: number;
   girthMm: number;
+  /** Schlaff (konstruiert wie erigiert: Mittelwert ± 1,5 SD, Veale 2015). */
+  flaccidLengthMm: number;
+  flaccidGirthMm: number;
 }
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
@@ -53,6 +60,8 @@ export const EXAMPLE_PEOPLE: ExamplePerson[] = (Object.keys(HEIGHTS) as ExampleH
       heightMm: HEIGHTS[height],
       lengthMm: round1(VEALE_ERECT.length.mean + k * VEALE_ERECT.length.sd),
       girthMm: round1(VEALE_ERECT.girth.mean + k * VEALE_ERECT.girth.sd),
+      flaccidLengthMm: round1(VEALE_FLACCID.length.mean + k * VEALE_FLACCID.length.sd),
+      flaccidGirthMm: round1(VEALE_FLACCID.girth.mean + k * VEALE_FLACCID.girth.sd),
     };
   }),
 );
@@ -100,7 +109,11 @@ export function exampleAlias(e: ExamplePerson, locale: Locale = 'de'): string {
 export function exampleContent(e: ExamplePerson): ProfileContent {
   const c = defaultContent();
   const look = LOOKS[e.height];
-  c.measurements = { lengthMm: e.lengthMm, circumferenceMidMm: e.girthMm };
+  c.measurements = {
+    lengthMm: e.lengthMm,
+    circumferenceMidMm: e.girthMm,
+    otherState: { state: 'flaccid', lengthMm: e.flaccidLengthMm, circumferenceMidMm: e.flaccidGirthMm },
+  };
   c.bodyParameters = {
     heightMm: e.heightMm,
     weightKg: Math.round(23.5 * (e.heightMm / 1000) ** 2 * 10) / 10,

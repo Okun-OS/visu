@@ -6,7 +6,9 @@ import type { PersonArrangement } from '@/domain/comparison/arrangement';
 import type { HandId } from '@/domain/comparison/hands';
 
 export type CompareScene = 'models' | 'people';
-export type ModelArrangement = 'sideBySide' | 'overlay' | 'tipToTip';
+export type ModelArrangement = 'sideBySide' | 'overlay' | 'tipToTip' | 'upright' | 'blend' | 'sections';
+/** Angezeigter Zustand: wie gespeichert oder umgeschaltet (nur mit eingegebenen Maßen des anderen Zustands). */
+export type StateView = 'stored' | 'erect' | 'flaccid';
 
 export interface CompareSelectionState {
   ids: string[];
@@ -18,10 +20,11 @@ export interface CompareSelectionState {
   /** Zweite Person für Paarvergleiche (sonst die erste nach der Basis). */
   partnerId: string | null;
   hands: HandId | 'off';
+  stateView: StateView;
   set: (ids: string[]) => void;
   toggle: (id: string) => void;
   setIncludeDraft: (v: boolean) => void;
-  setView: (v: Partial<Pick<CompareSelectionState, 'scene' | 'modelArrangement' | 'peopleArrangement' | 'partnerId' | 'hands'>>) => void;
+  setView: (v: Partial<Pick<CompareSelectionState, 'scene' | 'modelArrangement' | 'peopleArrangement' | 'partnerId' | 'hands' | 'stateView'>>) => void;
 }
 
 export const useCompareSelection = create<CompareSelectionState>()(
@@ -34,6 +37,7 @@ export const useCompareSelection = create<CompareSelectionState>()(
       peopleArrangement: 'sideBySide',
       partnerId: null,
       hands: 'off',
+      stateView: 'stored',
       set: (ids) => set({ ids: ids.slice(0, 8) }),
       toggle: (id) => {
         const ids = get().ids;

@@ -55,8 +55,26 @@ export const MeasurementsSchema = z.object({
   glansLengthMm: positive().optional(),
   /** Maximaler Eichelumfang an der Korona. */
   glansCircumferenceMm: positive().optional(),
+  /**
+   * Optional: Maße desselben Penis in einem anderen Zustand (z. B. schlaff zusätzlich zu erigiert), übrige Protokollangaben
+   * wie oben. Wird nie aus dem Hauptzustand abgeleitet – nur angezeigt, wenn eingegeben (abwärtskompatibel, optional).
+   */
+  otherState: z
+    .object({
+      state: PenileStateSchema,
+      lengthMm: positive(),
+      circumferenceBaseMm: positive().optional(),
+      circumferenceMidMm: positive().optional(),
+      circumferenceDistalMm: positive().optional(),
+      glansLengthMm: positive().optional(),
+      glansCircumferenceMm: positive().optional(),
+      /** Pose dieses Zustands (Darstellung), damit das Umschalten verlustfrei ist. */
+      pose: z.object({ elevationDeg: finite(), curvatureDeg: finite(), foreskinCoverage: finite() }).optional(),
+    })
+    .optional(),
 });
 export type Measurements = z.infer<typeof MeasurementsSchema>;
+export type OtherStateMeasurements = NonNullable<Measurements['otherState']>;
 
 export const GlansShapeSchema = z.enum(['rounded', 'conical', 'bulbous']);
 export type GlansShape = z.infer<typeof GlansShapeSchema>;
