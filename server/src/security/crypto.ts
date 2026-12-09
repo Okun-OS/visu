@@ -70,7 +70,7 @@ export function dummyHash(params: ScryptParams): string {
 
 /** Deterministische Schein-Salze für unbekannte Pseudonyme (16 Byte wie echte App-Salze). */
 export function fakeSalt(secret: string, purpose: 'auth' | 'enc', pseudonymKey: string): string {
-  return createHmac('sha256', secret).update(`${purpose}\u0000${pseudonymKey}`, 'utf8').digest().subarray(0, 16).toString('base64');
+  return createHmac('sha256', secret).update(`${purpose}\u0000${pseudonymKey}`, 'utf8').digest().subarray(0, 16).toString('base64url');
 }
 
 export function randomSecret(): string {

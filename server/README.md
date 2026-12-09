@@ -34,7 +34,7 @@ npm run test:server                                    # Server-Tests (Vitest, f
 
 **Diese Zugangsdaten sind öffentlich und ausschließlich für lokale Tests.** Dazu: eine synthetische Modellkarte von
 `demo.alex` und ein angeheftetes Begrüßungsthema. Die Forenkategorien legt bereits die Migration an. Die Konten
-verwenden dieselbe Schlüsselableitung wie die App (`domain/online/crypto.ts`), Anmeldung in der App ist also möglich.
+verwenden dieselbe Schlüsselableitung wie die App (`online/crypto.ts`), Anmeldung in der App ist also möglich.
 
 ## Umgebungsvariablen
 
@@ -85,9 +85,9 @@ server/src/
 - **Domäne wird wiederverwendet:** `validateProfile`/`resolveModel`/`computeModelMetrics`/`valueFromProfile` für
   Modellkarten und Ranglisten-Kennzahlen, `rankItems`/`metricResolution` für Ränge, `validateCompetition`,
   `submitEntry`, `competitionRanking`, `computeBracket` für Online-Wettbewerbe. `domain/` importiert keinen Server-Code.
-- **Client-Kryptografie (Referenz):** `domain/online/crypto.ts` (WebCrypto): `authSecret` = Base64(PBKDF2-SHA-256(Passwort,
+- **Client-Kryptografie:** `online/crypto.ts` (WebCrypto, auch vom Seed genutzt): `authSecret` = base64url(PBKDF2-SHA-256(Passwort,
   authSalt, 310 000, 256 Bit)); Versiegelungsschlüssel aus PBKDF2(Passwort, encSalt) für den privaten ECDH-P-256-Schlüssel;
-  Direktnachrichten ECDH → HKDF-SHA-256 (Info „visu-dm-v1“) → AES-GCM. Salze: 16 Zufallsbytes Base64 (Schein-Salze
+  Direktnachrichten ECDH → HKDF-SHA-256 (Salz: sortierte Konto-IDs, Info „visu-dm-v1“) → AES-GCM mit Richtung als AAD. Salze: 16 Zufallsbytes base64url (Schein-Salze
   haben dasselbe Format).
 
 ## Datenmodell (SQLite, `db/migrations.ts`)

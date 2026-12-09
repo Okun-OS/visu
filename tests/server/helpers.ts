@@ -42,7 +42,7 @@ export async function makeApp(overrides: Partial<ServerConfig> = {}, deps: AppDe
 }
 
 export function b64(bytes: number): string {
-  return randomBytes(bytes).toString('base64');
+  return randomBytes(bytes).toString('base64url');
 }
 
 export function registerBody(pseudonym: string, authSecret = b64(32)) {

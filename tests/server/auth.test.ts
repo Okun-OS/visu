@@ -319,3 +319,14 @@ describe('Konfiguration: Ratenlimits für Tests', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', VISU_RATE_LIMIT_SCALE: '10', VISU_ALLOW_SELF_AGE: '1' })).toThrow(/Produktionsbetrieb/);
   });
 });
+
+describe('Kontoaufzählung über Salze', () => {
+  it('Schein-Salze haben exakt das Format echter App-Salze (base64url, 16 Byte, ohne Auffüllung)', async () => {
+    const { randomSalt } = await import('@/online/crypto');
+    const { fakeSalt } = await import('../../server/src/security/crypto');
+    const real = randomSalt();
+    const fake = fakeSalt('x'.repeat(32), 'auth', 'niemand');
+    expect(fake).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(real).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  });
+});

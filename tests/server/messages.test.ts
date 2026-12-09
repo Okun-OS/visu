@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { API_PREFIX, ConversationListSchema, DirectMessageSchema, MessagePageSchema, PeerKeySchema, SESSION_COOKIE, ServerEventSchema } from '@/domain/online/contract';
-import { decryptDm, deriveAuthSecret, deriveDmKey, deriveSealingKey, encryptDm, generateIdentity, openPrivateKey, randomSalt, sealPrivateKey } from '@/domain/online/crypto';
+import { decryptMessage, deriveAuthSecret, deriveConversationKey, deriveKeyEncryptionKey, encryptMessage, generateKeyPair, randomSalt, sealPrivateKey, unsealPrivateKey } from '@/online/crypto';
 import type { ServerEvent } from '@/server/src/events/bus';
 import { Client, makeApp, registerBody, user, type TestEnv } from './helpers';
 
@@ -19,21 +19,21 @@ afterEach(async () => {
 const sealed = { iv: 'AAAAAAAAAAAAAAAA', ct: 'Q2hpZmZyZXRleHQ=' };
 
 describe('Direktnachrichten (Ende-zu-Ende)', () => {
-  it('Ende-zu-Ende mit der Referenz-Kryptografie: Server speichert nur IV und Chiffretext', async () => {
+  it('Ende-zu-Ende mit der Kryptografie der App: Server speichert nur IV und Chiffretext', async () => {
     // Registrierung wie in der App: Schlüsselpaar, versiegelter privater Schlüssel, authSecret aus dem Passwort.
     const it = 1000;
     async function register(pseudonym: string, password: string) {
       const authSalt = randomSalt();
       const encSalt = randomSalt();
-      const id = await generateIdentity();
+      const id = await generateKeyPair();
       const c = new Client(env.app);
       const authSecret = await deriveAuthSecret(password, authSalt, it);
       const r = await c.post('/auth/register', {
         ...registerBody(pseudonym, authSecret),
         authSalt,
         encSalt,
-        publicKey: id.publicKey,
-        encryptedPrivateKey: await sealPrivateKey(id.privateJwk, await deriveSealingKey(password, encSalt, it)),
+        publicKey: id.publicJwk,
+        encryptedPrivateKey: await sealPrivateKey(await deriveKeyEncryptionKey(password, encSalt, it), id.privateJwk),
       });
       expect(r.status).toBe(201);
       c.me = r.body;
@@ -46,12 +46,13 @@ describe('Direktnachrichten (Ende-zu-Ende)', () => {
     const pre = (await device.post('/auth/prelogin', { pseudonym: 'Dora' })).body;
     const login = await device.post('/auth/login', { pseudonym: 'Dora', authSecret: await deriveAuthSecret(dora.password, pre.authSalt, it) });
     expect(login.status).toBe(200);
-    const doraKey = await openPrivateKey(login.body.keys.encryptedPrivateKey, await deriveSealingKey(dora.password, login.body.keys.encSalt, it));
+    const doraKey = await unsealPrivateKey(await deriveKeyEncryptionKey(dora.password, login.body.keys.encSalt, it), login.body.keys.encryptedPrivateKey);
 
     const caraMe = (await cara.c.get('/me')).body;
-    const caraKey = await openPrivateKey(caraMe.keys.encryptedPrivateKey, await deriveSealingKey(cara.password, caraMe.keys.encSalt, it));
+    const caraKey = await unsealPrivateKey(await deriveKeyEncryptionKey(cara.password, caraMe.keys.encSalt, it), caraMe.keys.encryptedPrivateKey);
     const doraPub = PeerKeySchema.parse((await cara.c.get(`/users/${dora.c.id}/key`)).body);
-    const msg = await encryptDm(await deriveDmKey(caraKey, doraPub.publicKey), 'Hallo Dora, 14,2 cm');
+    const ctx = { from: cara.c.id, to: dora.c.id };
+    const msg = await encryptMessage(await deriveConversationKey(caraKey, doraPub.publicKey, cara.c.id, dora.c.id), 'Hallo Dora, 14,2 cm', ctx);
     const sent = await cara.c.post('/messages', { to: dora.c.id, ...msg });
     expect(sent.status).toBe(201);
     DirectMessageSchema.parse(sent.body);
@@ -63,7 +64,7 @@ describe('Direktnachrichten (Ende-zu-Ende)', () => {
 
     const inbox = MessagePageSchema.parse((await device.get(`/conversations/${cara.c.id}/messages`)).body);
     const caraPub = (await device.get(`/users/${cara.c.id}/key`)).body.publicKey;
-    expect(await decryptDm(await deriveDmKey(doraKey, caraPub), inbox.items[0]!)).toBe('Hallo Dora, 14,2 cm');
+    expect(await decryptMessage(await deriveConversationKey(doraKey, caraPub, dora.c.id, cara.c.id), inbox.items[0]!, ctx)).toBe('Hallo Dora, 14,2 cm');
   });
 
   it('Gespräche mit ungelesenen Nachrichten, als gelesen markieren, SSE-Ereignis an Empfänger', async () => {

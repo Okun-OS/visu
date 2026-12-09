@@ -2,11 +2,12 @@
  * Demodaten für lokale Tests: `VISU_SEED_DEMO=1 VISU_DB=./visu-demo.sqlite npm run server:seed`.
  *
  * Legt (idempotent) an: Forenkategorien (per Migration), ein Admin-Konto und zwei Testkonten mit derselben
- * Schlüsselableitung wie die App (`domain/online/crypto.ts`), eine synthetische Modellkarte und ein Begrüßungsthema.
+ * Schlüsselableitung der App (`online/crypto.ts`), eine synthetische Modellkarte und ein Begrüßungsthema.
  * Die Zugangsdaten sind öffentlich dokumentiert und NUR für lokale Tests gedacht – im Produktionsbetrieb verweigert.
  */
 import { defaultContent } from '@/domain/measurement/defaults';
-import { deriveAuthSecret, deriveSealingKey, generateIdentity, randomSalt, sealPrivateKey } from '@/domain/online/crypto';
+// Dieselbe Kryptografie wie die App (base64url, PBKDF2, versiegelter Schlüssel) – sonst passt die Anmeldung nicht
+import { deriveAuthSecret, deriveKeyEncryptionKey, generateKeyPair, randomSalt, sealPrivateKey } from '@/online/crypto';
 import type { Role } from '@/domain/online/contract';
 import { SelfDeclarationVerifier } from './age/verifier';
 import { loadConfig, packageVersion } from './config';
@@ -59,14 +60,14 @@ async function seed(): Promise<void> {
     }
     const authSalt = randomSalt();
     const encSalt = randomSalt();
-    const identity = await generateIdentity();
-    const sealed = await sealPrivateKey(identity.privateJwk, await deriveSealingKey(a.password, encSalt));
+    const identity = await generateKeyPair();
+    const sealed = await sealPrivateKey(await deriveKeyEncryptionKey(a.password, encSalt), identity.privateJwk);
     const user = await createAccount(app, {
       pseudonym: a.pseudonym,
       authSecret: await deriveAuthSecret(a.password, authSalt),
       authSalt,
       encSalt,
-      publicKey: identity.publicKey,
+      publicKey: identity.publicJwk,
       encryptedPrivateKey: sealed,
       ageVerification: 'self',
       ageVerificationRef: 'demo-seed',
