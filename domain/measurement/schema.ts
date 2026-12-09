@@ -105,6 +105,10 @@ export const ShapeSchema = z.object({
 export type Shape = z.infer<typeof ShapeSchema>;
 
 export const BuildSchema = z.enum(['slim', 'average', 'athletic', 'broad']);
+
+/** Größensystem einer Schuhgröße (Herrengrößen). */
+export const ShoeSizeSystemSchema = z.enum(['eu', 'uk', 'us']);
+export type ShoeSizeSystem = z.infer<typeof ShoeSizeSystemSchema>;
 export type Build = z.infer<typeof BuildSchema>;
 
 export const BodyParametersSchema = z.object({
@@ -115,7 +119,14 @@ export const BodyParametersSchema = z.object({
   muscleMassKg: finite().optional(),
   shoulderWidthMm: positive().optional(),
   hipWidthMm: positive().optional(),
+  /** Innenbeinlänge (Schritthöhe): Boden bis Schritt, stehend, ohne Schuhe. */
   legLengthMm: positive().optional(),
+  /** Hüfthöhe: Boden bis zur seitlichen Hüfte (großer Rollhügel, Trochanter major), stehend. Optional. */
+  hipHeightMm: positive().optional(),
+  /** Fußlänge: Ferse bis Spitze der längsten Zehe, stehend, ohne Schuhe. */
+  footLengthMm: positive().optional(),
+  /** Schuhgröße (Herrengröße) als Alternative zur Fußlänge – wird nur näherungsweise in eine Fußlänge umgerechnet. */
+  shoeSize: z.object({ system: ShoeSizeSystemSchema, size: positive() }).optional(),
   /** Dicke des suprapubischen Fettpolsters (für Knochen-gedrückte Messung). */
   pubicFatPadMm: finite().optional(),
   /** Altersbild des Körpermodells in Jahren (nur Darstellung; Modell ab 25 Jahren). */

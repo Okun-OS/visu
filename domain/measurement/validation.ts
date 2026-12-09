@@ -223,6 +223,8 @@ export function validateProfile(content: ProfileContent, opts: ValidationOptions
   check('bodyParameters.shoulderWidthMm', body.shoulderWidthMm, BODY_RANGES.shoulderWidthMm.hard, BODY_RANGES.shoulderWidthMm.soft, fmtMm);
   check('bodyParameters.hipWidthMm', body.hipWidthMm, BODY_RANGES.hipWidthMm.hard, BODY_RANGES.hipWidthMm.soft, fmtMm);
   check('bodyParameters.legLengthMm', body.legLengthMm, BODY_RANGES.legLengthMm.hard, BODY_RANGES.legLengthMm.soft, fmtMm);
+  check('bodyParameters.hipHeightMm', body.hipHeightMm, BODY_RANGES.hipHeightMm.hard, BODY_RANGES.hipHeightMm.soft, fmtMm);
+  check('bodyParameters.footLengthMm', body.footLengthMm, BODY_RANGES.footLengthMm.hard, BODY_RANGES.footLengthMm.soft, fmtMm);
   check('bodyParameters.pubicFatPadMm', body.pubicFatPadMm, BODY_RANGES.pubicFatPadMm.hard, BODY_RANGES.pubicFatPadMm.soft, fmtMm);
   check('bodyParameters.ageYears', body.ageYears, BODY_RANGES.ageYears.hard, BODY_RANGES.ageYears.soft, (v) => msg.years(fmt(v)));
   const ap = content.appearance;
@@ -236,6 +238,8 @@ export function validateProfile(content: ProfileContent, opts: ValidationOptions
   if (body.heightMm !== undefined) {
     for (const [path, v] of [
       ['bodyParameters.legLengthMm', body.legLengthMm],
+      ['bodyParameters.hipHeightMm', body.hipHeightMm],
+      ['bodyParameters.footLengthMm', body.footLengthMm],
       ['bodyParameters.shoulderWidthMm', body.shoulderWidthMm],
       ['bodyParameters.hipWidthMm', body.hipWidthMm],
     ] as const) {
@@ -248,6 +252,9 @@ export function validateProfile(content: ProfileContent, opts: ValidationOptions
         });
       }
     }
+  }
+  if (body.hipHeightMm !== undefined && body.legLengthMm !== undefined && body.hipHeightMm <= body.legLengthMm) {
+    issues.push({ path: 'bodyParameters.hipHeightMm', severity: 'warning', code: 'hip-below-inseam', message: msg.hipBelowInseam });
   }
   if (body.muscleMassKg !== undefined && body.weightKg !== undefined && body.muscleMassKg >= body.weightKg) {
     issues.push({

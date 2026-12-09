@@ -19,7 +19,9 @@ const de = {
     'bodyParameters.muscleMassKg': 'Muskelmasse',
     'bodyParameters.shoulderWidthMm': 'Schulterbreite',
     'bodyParameters.hipWidthMm': 'Hüftbreite',
-    'bodyParameters.legLengthMm': 'Beinlänge',
+    'bodyParameters.legLengthMm': 'Innenbeinlänge',
+    'bodyParameters.hipHeightMm': 'Hüfthöhe',
+    'bodyParameters.footLengthMm': 'Fußlänge',
     'bodyParameters.pubicFatPadMm': 'Fettpolster',
     'bodyParameters.ageYears': 'Altersbild',
     'shape.curvatureDeg': 'Krümmung',
@@ -54,6 +56,7 @@ const de = {
   bodyProportion: (label: string, v: string, h: string) =>
     `${label} (${v}) ist im Verhältnis zur Körpergröße (${h}) widersprüchlich.`,
   muscleExceedsWeight: 'Die Muskelmasse muss kleiner als das Körpergewicht sein.',
+  hipBelowInseam: 'Die Hüfthöhe liegt normalerweise über der Innenbeinlänge (Schritt). Bitte beide Messpunkte prüfen.',
   curvatureInfeasible:
     'Die Krümmung ist für diese Länge und diesen Umfang geometrisch nicht darstellbar (Biegeradius kleiner als Querschnitt).',
   // --- Modellauflösung ---
@@ -89,7 +92,9 @@ const en: MeasurementMessages = {
     'bodyParameters.muscleMassKg': 'Muscle mass',
     'bodyParameters.shoulderWidthMm': 'Shoulder width',
     'bodyParameters.hipWidthMm': 'Hip width',
-    'bodyParameters.legLengthMm': 'Leg length',
+    'bodyParameters.legLengthMm': 'Inside leg length',
+    'bodyParameters.hipHeightMm': 'Hip height',
+    'bodyParameters.footLengthMm': 'Foot length',
     'bodyParameters.pubicFatPadMm': 'Fat pad',
     'bodyParameters.ageYears': 'Age appearance',
     'shape.curvatureDeg': 'Curvature',
@@ -121,6 +126,7 @@ const en: MeasurementMessages = {
   foreskinIgnored: 'With “circumcised”, foreskin coverage is not shown.',
   bodyProportion: (label, v, h) => `${label} (${v}) is inconsistent with the body height (${h}).`,
   muscleExceedsWeight: 'Muscle mass must be less than body weight.',
+  hipBelowInseam: 'Hip height is normally above the inside leg length (crotch). Please check both measuring points.',
   curvatureInfeasible:
     'This curvature cannot be represented geometrically for this length and girth (bend radius smaller than the cross-section).',
   midFromBaseDistal: 'not given – mean of base and distal girth',
@@ -152,7 +158,9 @@ const fr: MeasurementMessages = {
     'bodyParameters.muscleMassKg': 'Masse musculaire',
     'bodyParameters.shoulderWidthMm': 'Largeur des épaules',
     'bodyParameters.hipWidthMm': 'Largeur des hanches',
-    'bodyParameters.legLengthMm': 'Longueur des jambes',
+    'bodyParameters.legLengthMm': 'Longueur d’entrejambe',
+    'bodyParameters.hipHeightMm': 'Hauteur de hanche',
+    'bodyParameters.footLengthMm': 'Longueur du pied',
     'bodyParameters.pubicFatPadMm': 'Coussinet adipeux',
     'bodyParameters.ageYears': 'Apparence d’âge',
     'shape.curvatureDeg': 'Courbure',
@@ -184,6 +192,7 @@ const fr: MeasurementMessages = {
   foreskinIgnored: 'Avec « circoncis », le recouvrement par le prépuce n’est pas affiché.',
   bodyProportion: (label, v, h) => `${label} (${v}) est incohérent(e) par rapport à la taille (${h}).`,
   muscleExceedsWeight: 'La masse musculaire doit être inférieure au poids corporel.',
+  hipBelowInseam: 'La hauteur de hanche se situe normalement au-dessus de l’entrejambe. Veuillez vérifier les deux points de mesure.',
   curvatureInfeasible:
     'Cette courbure n’est pas représentable géométriquement pour cette longueur et cette circonférence (rayon de courbure inférieur à la section).',
   midFromBaseDistal: 'non indiquée – moyenne des circonférences de base et distale',

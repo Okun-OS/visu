@@ -116,7 +116,7 @@ const fields: Messages['fields'] = {
   muscleMass: 'Muscle mass',
   shoulderWidth: 'Shoulder width',
   hipWidth: 'Hip width',
-  legLength: 'Leg length (inseam)',
+  legLength: 'Inside leg length (inseam)',
   fatPad: 'Fat pad (suprapubic)',
   age: 'Age appearance',
   state: 'State',

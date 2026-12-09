@@ -118,7 +118,7 @@ const fields = {
   muscleMass: 'Muskelmasse',
   shoulderWidth: 'Schulterbreite',
   hipWidth: 'Hüftbreite',
-  legLength: 'Beinlänge (Schritt)',
+  legLength: 'Innenbeinlänge (Schritthöhe)',
   fatPad: 'Fettpolster (suprapubisch)',
   age: 'Altersbild',
   state: 'Zustand',

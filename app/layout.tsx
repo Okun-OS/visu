@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/shell/AppShell';
 import './globals.css';
+import './styles/studio-person.css';
+import './styles/compare-extra.css';
+import './styles/commentary.css';
+import './styles/statistics-dashboard.css';
 
 export const metadata: Metadata = {
   title: { default: 'Visu', template: '%s · Visu' },

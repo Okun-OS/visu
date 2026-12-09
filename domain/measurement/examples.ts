@@ -9,6 +9,8 @@
  *   sind damit gleich weit vom Mittelwert entfernt; es sind konstruierte Werte, keine realen Personen.
  * - Schlaff ebenso: Mittelwert ± 1,5 SD (Länge 91,6 ± 15,7 mm, Umfang 93,1 ± 9,0 mm). Dass „klein erigiert“ mit „klein
  *   schlaff“ kombiniert wird, ist eine Konstruktion für Beispiele, keine Aussage über einen Zusammenhang.
+ * - Fußlänge: Körpergröße × 0,154 (mittleres Verhältnis Fußlänge/Körpergröße der Männer in ANSUR II, selbst aus
+ *   den Rohdaten berechnet) – eine Konstruktion für den Fußvergleich, keine Messung.
  * Körpermaße und Genitalmaße sind unabhängig gewählt (keine Ableitung des einen aus dem anderen).
  */
 import type { Locale } from '../i18n/locale';
@@ -25,6 +27,8 @@ export const VEALE_ERECT = { length: { mean: 131.2, sd: 16.6 }, girth: { mean: 1
 /** Veale et al. 2015, schlaff: Mittelwert und SD (mm). */
 export const VEALE_FLACCID = { length: { mean: 91.6, sd: 15.7 }, girth: { mean: 93.1, sd: 9.0 } } as const;
 export const EXAMPLE_SD_FACTOR = 1.5;
+/** Mittleres Verhältnis Fußlänge/Körpergröße, ANSUR II Männer (n = 4 082). */
+export const FOOT_TO_HEIGHT_RATIO = 0.154;
 
 const HEIGHTS: Record<ExampleHeight, number> = { xs: 1600, s: 1700, m: 1800, l: 1900, xl: 2000 };
 const LOOKS: Record<ExampleHeight, { build: Build; skin: [SkinToneId, SkinToneId]; hair: BodyHair; age: number }> = {
@@ -117,6 +121,7 @@ export function exampleContent(e: ExamplePerson): ProfileContent {
   c.bodyParameters = {
     heightMm: e.heightMm,
     weightKg: Math.round(23.5 * (e.heightMm / 1000) ** 2 * 10) / 10,
+    footLengthMm: Math.round(e.heightMm * FOOT_TO_HEIGHT_RATIO),
     build: look.build,
     ageYears: look.age,
   };

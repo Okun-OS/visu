@@ -11,7 +11,7 @@ import type { ProfileContent } from '@/domain/measurement/schema';
 import { tipPosition } from '@/domain/model/centerline';
 import type { Bounds } from '@/rendering/parts/Scenery';
 import { bodyLevels, type BodyLevel } from '@/rendering/human/bodyLevels';
-import { fitHuman, macroFromBody, penisAnchor, type FittedHuman } from '@/rendering/human/humanModel';
+import { fitHuman, humanSpecFromBody, penisAnchor, type FittedHuman } from '@/rendering/human/humanModel';
 import { useHumanAsset } from '@/components/model/useHumanAsset';
 import type { ModelData } from '@/components/model/useModelData';
 
@@ -69,13 +69,7 @@ export function usePeopleScene(items: SceneItem[], enabled: boolean, arrangement
     return items.map((it) => {
       const b = it.content.bodyParameters;
       const heightMm = b.heightMm ?? DEFAULT_HEIGHT_MM;
-      const human = fitHuman(asset, {
-        heightMm,
-        ...(b.legLengthMm !== undefined ? { legLengthMm: b.legLengthMm } : {}),
-        ...(b.shoulderWidthMm !== undefined ? { shoulderWidthMm: b.shoulderWidthMm } : {}),
-        ...(b.hipWidthMm !== undefined ? { hipWidthMm: b.hipWidthMm } : {}),
-        macro: macroFromBody(b),
-      });
+      const human = fitHuman(asset, humanSpecFromBody(b, heightMm));
       const baseR = it.data.metrics ? it.data.metrics.crossSections[0]!.heightMm / 2 : 18;
       const anchor = penisAnchor(human, baseR);
       const bb = localBounds(human);

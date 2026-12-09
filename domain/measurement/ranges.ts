@@ -86,6 +86,10 @@ export const BODY_RANGES = {
   shoulderWidthMm: { hard: { min: 150, max: 900 }, soft: { min: 300, max: 550 } },
   hipWidthMm: { hard: { min: 150, max: 900 }, soft: { min: 250, max: 500 } },
   legLengthMm: { hard: { min: 200, max: 1600 }, soft: { min: 600, max: 1050 } },
+  /** Weich: ANSUR II Männer Trochanterhöhe Minimum/Maximum (731–1 095 mm), gerundet und leicht erweitert. */
+  hipHeightMm: { hard: { min: 250, max: 1700 }, soft: { min: 700, max: 1150 } },
+  /** Weich: ANSUR II Männer Fußlänge Minimum/Maximum (216–323 mm), gerundet und leicht erweitert. */
+  footLengthMm: { hard: { min: 100, max: 450 }, soft: { min: 200, max: 340 } },
   pubicFatPadMm: { hard: { min: 0, max: 150 }, soft: { min: 0, max: 60 } },
   ageYears: { hard: { min: 18, max: 120 }, soft: { min: 18, max: 90 } },
 } as const;

@@ -152,3 +152,31 @@ describe('Entspannte Armhaltung', () => {
     expect(maxY).toBeCloseTo(1800, 3);
   });
 });
+
+describe('Hüfthöhe und Fußlänge', () => {
+  it('Hüfthöhe passt ohne Innenbeinlänge die Beine an (≤ 1 mm)', () => {
+    const f = fitHuman(asset, { heightMm: 1800, hipHeightMm: 960, macro: avg });
+    expect(Math.abs(f.achieved.hipHeightMm - 960)).toBeLessThan(1);
+    expect(f.notes.filter((n) => n.field === 'hipHeightMm')).toHaveLength(0);
+    const g = fitHuman(asset, { heightMm: 1800, hipHeightMm: 880, macro: avg });
+    expect(g.achieved.legLengthMm).toBeLessThan(f.achieved.legLengthMm);
+  });
+  it('Innenbeinlänge hat Vorrang; widersprüchliche Hüfthöhe wird gemeldet, nicht still übernommen', () => {
+    const f = fitHuman(asset, { heightMm: 1800, legLengthMm: 860, hipHeightMm: 1100, macro: avg });
+    expect(Math.abs(f.achieved.legLengthMm - 860)).toBeLessThan(1);
+    expect(f.notes.some((n) => n.field === 'hipHeightMm' && n.requestedMm === 1100)).toBe(true);
+  });
+  it('Fußlänge wird exakt erreicht, Körpergröße und Innenbeinlänge bleiben', () => {
+    for (const foot of [240, 300]) {
+      const f = fitHuman(asset, { heightMm: 1780, legLengthMm: 840, footLengthMm: foot, macro: avg });
+      expect(Math.abs(f.achieved.footLengthMm - foot)).toBeLessThan(0.5);
+      expect(Math.abs(f.landmarks.feet.L.lengthMm - foot)).toBeLessThan(0.5);
+      expect(Math.abs(f.landmarks.feet.R.lengthMm - foot)).toBeLessThan(0.5);
+      expect(f.achieved.heightMm).toBeCloseTo(1780, 3);
+      expect(Math.abs(f.achieved.legLengthMm - 840)).toBeLessThan(1);
+      expect(f.landmarks.feet.L.heel[2]).toBeLessThan(0);
+      expect(f.landmarks.feet.R.heel[2]).toBeGreaterThan(0);
+      expect(f.landmarks.feet.L.toe[0]).toBeGreaterThan(f.landmarks.feet.L.heel[0]);
+    }
+  });
+});

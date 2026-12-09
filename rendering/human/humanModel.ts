@@ -8,6 +8,7 @@
  * Schulter- und Hüftbreite werden über Mess-Targets per Bisektion angepasst. Ist ein Wert mit dem
  * Modell nicht erreichbar, wird der erreichte Wert angezeigt und gekennzeichnet (keine stille Korrektur).
  */
+import { effectiveFootLength } from '@/domain/body/feet';
 import type { BodyParameters, Build } from '@/domain/measurement/schema';
 
 export interface SparseTargetMeta {
@@ -174,6 +175,8 @@ export interface RawMeasures {
   maxY: number;
   height: number;
   inseam: number;
+  /** Höhe der Hüftschleife (Trochanter-Niveau) über dem Boden. */
+  hipHeight: number;
   shoulderWidth: number;
   hipWidth: number;
 }
@@ -192,8 +195,12 @@ export function measureRaw(asset: HumanAsset, p: Float32Array): RawMeasures {
   const crotchY = p[L.crotch * 3 + 1]!;
   const shoulderWidth = Math.abs(p[L.acromionA * 3]! - p[L.acromionB * 3]!);
   let hipHalf = 0;
-  for (const i of L.hipsLoop) hipHalf = Math.max(hipHalf, Math.abs(p[i * 3]!));
-  return { minY, maxY, height: maxY - minY, inseam: crotchY - minY, shoulderWidth, hipWidth: 2 * hipHalf };
+  let hipY = 0;
+  for (const i of L.hipsLoop) {
+    hipHalf = Math.max(hipHalf, Math.abs(p[i * 3]!));
+    hipY += p[i * 3 + 1]! / L.hipsLoop.length;
+  }
+  return { minY, maxY, height: maxY - minY, inseam: crotchY - minY, hipHeight: hipY - minY, shoulderWidth, hipWidth: 2 * hipHalf };
 }
 
 // ----------------------------------------------------------------------- Anpassung (Fit) --
@@ -202,7 +209,12 @@ export interface HumanSpec {
   /** Armhaltung: entspannt hängend (Standard) oder A-Pose des Basismeshes. */
   pose?: 'relaxed' | 'apose';
   heightMm: number;
+  /** Innenbeinlänge (Schritthöhe). */
   legLengthMm?: number;
+  /** Hüfthöhe (Trochanter-Niveau); passt die Beine an, wenn keine Innenbeinlänge angegeben ist. */
+  hipHeightMm?: number;
+  /** Fußlänge Ferse–Zehenspitze. */
+  footLengthMm?: number;
   shoulderWidthMm?: number;
   hipWidthMm?: number;
   macro: MacroParams;
@@ -211,12 +223,14 @@ export interface HumanSpec {
 export interface Achieved {
   heightMm: number;
   legLengthMm: number;
+  hipHeightMm: number;
+  footLengthMm: number;
   shoulderWidthMm: number;
   hipWidthMm: number;
 }
 
 export interface FitNote {
-  field: 'legLengthMm' | 'shoulderWidthMm' | 'hipWidthMm';
+  field: 'legLengthMm' | 'hipHeightMm' | 'footLengthMm' | 'shoulderWidthMm' | 'hipWidthMm';
   requestedMm: number;
   achievedMm: number;
 }
@@ -252,7 +266,18 @@ export interface FittedHuman {
     headTopY: number;
     /** Kniegelenk (Mittel links/rechts, Skelettpunkt der Standard-Rig), falls im Asset vorhanden. */
     knee: [number, number, number] | null;
+    /** Füße: Ferse (hinterster Punkt) und Zehenspitze (vorderster Punkt) je Seite, Boden bei y = 0. */
+    feet: Record<'L' | 'R', FootLandmarks>;
   };
+}
+
+export interface FootLandmarks {
+  heel: [number, number, number];
+  toe: [number, number, number];
+  /** Breiteste Stelle quer (Z) – für Beschriftung/Ausschnitt. */
+  minZ: number;
+  maxZ: number;
+  lengthMm: number;
 }
 
 function bisect(f: (x: number) => number, target: number, lo = -1, hi = 1, iters = 26): { x: number; reached: boolean } {
@@ -283,16 +308,21 @@ export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
   const buf = new Float32Array(asset.base.length);
   const ratios = (f: FitWeights) => {
     const m = measureRaw(asset, applyTargets(asset, targetWeights(spec.macro, f), buf));
-    return { leg: m.inseam / m.height, sh: m.shoulderWidth / m.height, hip: m.hipWidth / m.height };
+    return { leg: m.inseam / m.height, hipH: m.hipHeight / m.height, sh: m.shoulderWidth / m.height, hip: m.hipWidth / m.height };
   };
   const H = spec.heightMm;
-  const reachedFlags = { leg: true, sh: true, hip: true };
+  const reachedFlags = { leg: true, hipH: true, sh: true, hip: true };
   // Zwei Durchläufe, da sich die Anpassungen gegenseitig leicht beeinflussen.
   for (let round = 0; round < 2; round++) {
     if (spec.legLengthMm !== undefined) {
       const r = bisect((x) => ratios({ ...fit, legs: x }).leg, spec.legLengthMm / H);
       fit.legs = r.x;
       reachedFlags.leg = r.reached;
+    } else if (spec.hipHeightMm !== undefined) {
+      // Ohne Innenbeinlänge bestimmt die Hüfthöhe die Beinlänge (gleiche Mess-Targets).
+      const r = bisect((x) => ratios({ ...fit, legs: x }).hipH, spec.hipHeightMm / H);
+      fit.legs = r.x;
+      reachedFlags.hipH = r.reached;
     }
     if (spec.shoulderWidthMm !== undefined) {
       const r = bisect((x) => ratios({ ...fit, shoulder: x }).sh, spec.shoulderWidthMm / H);
@@ -319,6 +349,9 @@ export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
     out[i * 3 + 2] = -x * k; // rechts (MakeHuman +X = links)
   }
   if ((spec.pose ?? 'relaxed') === 'relaxed') relaxArms(asset, out, m.hipWidth * k);
+  const feetBefore = measureFeet(out, asset.manifest.renderVertexCount, H);
+  if (spec.footLengthMm !== undefined) scaleFeet(out, feetBefore, H, spec.footLengthMm);
+  const feet = spec.footLengthMm !== undefined ? measureFeet(out, asset.manifest.renderVertexCount, H) : feetBefore;
   const at = (i: number): [number, number, number] => [out[i * 3]!, out[i * 3 + 1]!, out[i * 3 + 2]!];
   const L = asset.manifest.landmarks;
   const eyes = ['helper-l-eye', 'helper-r-eye'].map((g) => {
@@ -336,6 +369,8 @@ export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
   const achieved: Achieved = {
     heightMm: m.height * k,
     legLengthMm: m.inseam * k,
+    hipHeightMm: m.hipHeight * k,
+    footLengthMm: (feet.L.lengthMm + feet.R.lengthMm) / 2,
     shoulderWidthMm: m.shoulderWidth * k,
     hipWidthMm: m.hipWidth * k,
   };
@@ -344,6 +379,12 @@ export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
     if (req !== undefined && (!reached || Math.abs(req - got) > 1)) notes.push({ field, requestedMm: req, achievedMm: got });
   };
   check('legLengthMm', spec.legLengthMm, achieved.legLengthMm, reachedFlags.leg);
+  // Hüfthöhe: bei gleichzeitiger Innenbeinlänge nur prüfen (nicht unabhängig einstellbar); Toleranz 10 mm.
+  if (spec.hipHeightMm !== undefined) {
+    if (spec.legLengthMm === undefined) check('hipHeightMm', spec.hipHeightMm, achieved.hipHeightMm, reachedFlags.hipH);
+    else if (Math.abs(spec.hipHeightMm - achieved.hipHeightMm) > 10) notes.push({ field: 'hipHeightMm', requestedMm: spec.hipHeightMm, achievedMm: achieved.hipHeightMm });
+  }
+  check('footLengthMm', spec.footLengthMm, achieved.footLengthMm, true);
   check('shoulderWidthMm', spec.shoulderWidthMm, achieved.shoulderWidthMm, reachedFlags.sh);
   check('hipWidthMm', spec.hipWidthMm, achieved.hipWidthMm, reachedFlags.hip);
   return {
@@ -365,7 +406,81 @@ export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
       eyes,
       headTopY: H,
       knee: kneeCenter(asset, out),
+      feet,
     },
+  };
+}
+
+// ----------------------------------------------------------------------------------- Füße --
+
+/** Fußbereich: alles unterhalb dieses Anteils der Körpergröße (Knöchel liegt bei ≈ 4 %). */
+const FOOT_FULL = 0.045;
+const FOOT_FADE = 0.08;
+
+/** Ferse/Zehenspitze je Fuß aus den gerenderten Vertices (y < 7 % der Körpergröße, Seite nach Z). */
+export function measureFeet(p: Float32Array, renderCount: number, H: number): Record<'L' | 'R', FootLandmarks> {
+  const yMax = 0.07 * H;
+  const make = () => ({ heel: [Infinity, 0, 0] as [number, number, number], toe: [-Infinity, 0, 0] as [number, number, number], minZ: Infinity, maxZ: -Infinity, lengthMm: 0 });
+  const f = { L: make(), R: make() };
+  for (let i = 0; i < renderCount; i++) {
+    const y = p[i * 3 + 1]!;
+    if (y > yMax) continue;
+    const x = p[i * 3]!;
+    const z = p[i * 3 + 2]!;
+    const s = z < 0 ? f.L : f.R;
+    if (x < s.heel[0]) s.heel = [x, y, z];
+    if (x > s.toe[0]) s.toe = [x, y, z];
+    if (z < s.minZ) s.minZ = z;
+    if (z > s.maxZ) s.maxZ = z;
+  }
+  for (const s of [f.L, f.R]) s.lengthMm = Number.isFinite(s.heel[0]) && Number.isFinite(s.toe[0]) ? s.toe[0] - s.heel[0] : 0;
+  return f;
+}
+
+/**
+ * Skaliert beide Füße längs (X) ab der Ferse auf die gewünschte Länge; quer (Z) gedämpft mit, damit die Form
+ * stimmig bleibt. Übergang zum Unterschenkel weich (4,5 % … 8 % der Körpergröße). Die Zehenspitze liegt im voll
+ * skalierten Bereich – die Länge wird daher exakt erreicht.
+ */
+function scaleFeet(p: Float32Array, feet: Record<'L' | 'R', FootLandmarks>, H: number, targetMm: number): void {
+  const y0 = FOOT_FULL * H;
+  const y1 = FOOT_FADE * H;
+  const n = p.length / 3;
+  for (const side of ['L', 'R'] as const) {
+    const f = feet[side];
+    if (f.lengthMm <= 0) continue;
+    const s = targetMm / f.lengthMm;
+    const sz = 1 + (s - 1) * 0.6;
+    const heelX = f.heel[0];
+    const midZ = (f.minZ + f.maxZ) / 2;
+    for (let i = 0; i < n; i++) {
+      const y = p[i * 3 + 1]!;
+      if (y >= y1) continue;
+      const z = p[i * 3 + 2]!;
+      if ((z < 0) !== (side === 'L')) continue;
+      const t = y <= y0 ? 1 : 1 - smooth((y - y0) / (y1 - y0));
+      p[i * 3] = heelX + (p[i * 3]! - heelX) * (1 + (s - 1) * t);
+      p[i * 3 + 2] = midZ + (z - midZ) * (1 + (sz - 1) * t);
+    }
+  }
+}
+
+const smooth = (x: number) => {
+  const c = Math.min(1, Math.max(0, x));
+  return c * c * (3 - 2 * c);
+};
+
+/** Körpermaße eines Profils → Anpassungsvorgabe (eine Stelle für Studio, Vergleich und Körperkontext). */
+export function humanSpecFromBody(b: BodyParameters, heightFallbackMm = 1780): HumanSpec {
+  const foot = effectiveFootLength(b);
+  return {
+    heightMm: b.heightMm ?? heightFallbackMm,
+    ...(b.legLengthMm !== undefined ? { legLengthMm: b.legLengthMm } : {}),
+    ...(b.hipHeightMm !== undefined ? { hipHeightMm: b.hipHeightMm } : {}),
+    ...(foot ? { footLengthMm: foot.mm } : {}),
+    ...(b.shoulderWidthMm !== undefined ? { shoulderWidthMm: b.shoulderWidthMm } : {}),
+    ...(b.hipWidthMm !== undefined ? { hipWidthMm: b.hipWidthMm } : {}),
+    macro: macroFromBody(b),
   };
 }
 

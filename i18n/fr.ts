@@ -116,7 +116,7 @@ const fields: Messages['fields'] = {
   muscleMass: 'Masse musculaire',
   shoulderWidth: 'Largeur des épaules',
   hipWidth: 'Largeur des hanches',
-  legLength: 'Longueur de jambe (entrejambe)',
+  legLength: 'Longueur d’entrejambe',
   fatPad: 'Coussinet adipeux (sus-pubien)',
   age: 'Apparence d’âge',
   state: 'État',
