@@ -7,7 +7,6 @@
  * kreisäquivalenter Durchmesser (Umfang ÷ π) eingegeben werden; gespeichert wird stets der Umfang.
  * Formregler (Kranz, Unterseitenwulst, Querschnitt) ändern nur die Form – alle Umfänge bleiben exakt.
  */
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import type { Assumption } from '@/domain/measurement/resolve';
@@ -27,21 +26,14 @@ import { useSettings } from '@/state/settings';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
 import { templateFits } from '@/rendering/template/format';
 import { SKIN_TONES } from '@/rendering/skin';
+import type { StudioFilter } from '@/state/settings';
+import { Section } from './Section';
 
 type Update = (mutator: (c: ProfileContent) => void, key?: string) => void;
 
 const opts = <T extends string>(m: Record<T, string>) => (Object.keys(m) as T[]).map((value) => ({ value, label: m[value] }));
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const GIRTH_KEYS = ['circumferenceBaseMm', 'circumferenceMidMm', 'circumferenceDistalMm'] as const;
-
-function Section({ title, children, open = true, testId }: { title: string; children: ReactNode; open?: boolean; testId?: string }) {
-  return (
-    <details className="section" open={open} data-testid={testId}>
-      <summary>{title}</summary>
-      <div className="section-body">{children}</div>
-    </details>
-  );
-}
 
 export function ParameterPanel({
   content,
@@ -50,6 +42,7 @@ export function ParameterPanel({
   assumptions,
   unitSystem,
   objects,
+  bodySections,
 }: {
   content: ProfileContent;
   update: Update;
@@ -58,6 +51,8 @@ export function ParameterPanel({
   unitSystem: UnitSystem;
   /** Auswahl von Alltagsgegenständen (Ansichtszustand, nicht Teil des Profils). */
   objects?: ReactNode;
+  /** Körperabschnitte der Person (Studio: ganze Person in einem Panel). */
+  bodySections?: ReactNode;
 }) {
   const t = useT();
   const tp = t.studio.panel;
@@ -65,6 +60,10 @@ export function ParameterPanel({
   const setGirthInput = useSettings((s) => s.setGirthInput);
   const useTemplateModel = useSettings((s) => s.useTemplateModel);
   const toggleSetting = useSettings((s) => s.toggle);
+  const filter = useSettings((s) => s.studioFilter);
+  const setFilter = useSettings((s) => s.setStudioFilter);
+  const showBody = !!bodySections && filter !== 'penis';
+  const showPenis = !bodySections || filter !== 'body';
   const template = useGenitalTemplate(true);
   const asDiameter = girthInput === 'diameter';
   // Umrechnung Umfang ↔ kreisäquivalenter Durchmesser (nur Anzeige/Eingabe).
@@ -87,6 +86,36 @@ export function ParameterPanel({
 
   return (
     <div className="card params" aria-label={tp.aria}>
+      {bodySections && (
+        <div className="params-filter">
+          <Segmented<StudioFilter>
+            label={tp.filter}
+            full
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: tp.filterAll },
+              { value: 'body', label: tp.sections.groupBody },
+              { value: 'penis', label: tp.sections.groupPenis },
+            ]}
+          />
+        </div>
+      )}
+      {showBody && (
+        <>
+          <h3 className="params-group" data-testid="group-body">
+            {tp.sections.groupBody}
+          </h3>
+          {bodySections}
+        </>
+      )}
+      {showPenis && bodySections && (
+        <h3 className="params-group" data-testid="group-penis">
+          {tp.sections.groupPenis}
+        </h3>
+      )}
+      {showPenis && (
+      <>
       {/* --- Schaft ------------------------------------------------------------------------- */}
       <Section title={tp.sections.shaft} testId="section-shaft">
         <LengthField
@@ -577,50 +606,15 @@ export function ParameterPanel({
         />
       </Section>
 
+      </>
+      )}
+
       {objects && (
         <Section title={tp.sections.objects} open={false} testId="section-objects">
           {objects}
         </Section>
       )}
 
-      {/* --- Körperbezug -------------------------------------------------------------------- */}
-      <Section title={tp.sections.body} open={false} testId="section-body">
-        <LengthField
-          label={tp.height}
-          help={tp.heightHelp}
-          optional
-          valueMm={content.bodyParameters.heightMm}
-          unit={unit}
-          sliderMinMm={1400}
-          sliderMaxMm={2200}
-          issues={iss('bodyParameters.heightMm')}
-          onChange={(v) =>
-            update((c) => {
-              if (v === undefined) delete c.bodyParameters.heightMm;
-              else c.bodyParameters.heightMm = v;
-            }, 'bodyParameters.heightMm')
-          }
-        />
-        <LengthField
-          label={tp.fatPad}
-          help={tp.fatPadHelp}
-          optional
-          valueMm={content.bodyParameters.pubicFatPadMm}
-          unit={unit}
-          sliderMinMm={0}
-          sliderMaxMm={60}
-          issues={iss('bodyParameters.pubicFatPadMm')}
-          onChange={(v) =>
-            update((c) => {
-              if (v === undefined) delete c.bodyParameters.pubicFatPadMm;
-              else c.bodyParameters.pubicFatPadMm = v;
-            }, 'bodyParameters.pubicFatPadMm')
-          }
-        />
-        <p className="small muted">
-          {tp.moreBody} <Link href="/body/">{tp.bodyStudio}</Link>.
-        </p>
-      </Section>
     </div>
   );
 }

@@ -12,6 +12,10 @@ export type ThemePreference = 'system' | 'dark' | 'light';
 export type DisplayMode = 'realistic' | 'medical';
 
 export type GirthInput = 'circumference' | 'diameter';
+/** Ansicht im Studio: ganze Person oder Penis-Detail. */
+export type StudioView = 'body' | 'detail';
+/** Eingabegruppen im Studio-Panel. */
+export type StudioFilter = 'all' | 'body' | 'penis';
 
 export interface SettingsState {
   language: Locale;
@@ -29,7 +33,11 @@ export interface SettingsState {
   highQuality: boolean;
   /** Lizenziertes Vorlagenmodell verwenden, falls lokal vorhanden (ADR-0013). */
   useTemplateModel: boolean;
+  studioView: StudioView;
+  studioFilter: StudioFilter;
   ageConfirmedAt: string | null;
+  setStudioView: (v: StudioView) => void;
+  setStudioFilter: (f: StudioFilter) => void;
   setLanguage: (l: Locale) => void;
   setUnitSystem: (u: UnitSystem) => void;
   setGirthInput: (g: GirthInput) => void;
@@ -53,6 +61,8 @@ const DEFAULTS = {
   showBodyContext: true,
   highQuality: true,
   useTemplateModel: true,
+  studioView: 'detail' as StudioView,
+  studioFilter: 'all' as StudioFilter,
   ageConfirmedAt: null as string | null,
 };
 
@@ -62,6 +72,8 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       ...DEFAULTS,
+      setStudioView: (studioView) => set({ studioView }),
+      setStudioFilter: (studioFilter) => set({ studioFilter }),
       setLanguage: (language) => set({ language }),
       setUnitSystem: (unitSystem) => set({ unitSystem }),
       setGirthInput: (girthInput) => set({ girthInput }),
@@ -76,7 +88,7 @@ export const useSettings = create<SettingsState>()(
       name: SETTINGS_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ language, unitSystem, girthInput, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, useTemplateModel, ageConfirmedAt }) => ({
+      partialize: ({ language, unitSystem, girthInput, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, useTemplateModel, studioView, studioFilter, ageConfirmedAt }) => ({
         language,
         unitSystem,
         girthInput,
@@ -88,6 +100,8 @@ export const useSettings = create<SettingsState>()(
         showBodyContext,
         highQuality,
         useTemplateModel,
+        studioView,
+        studioFilter,
         ageConfirmedAt,
       }),
     },

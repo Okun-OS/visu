@@ -35,7 +35,7 @@ const common: Messages['common'] = {
 };
 
 const nav: Messages['nav'] = {
-  studio: { label: 'Studio', description: 'Parametric model with measurements' },
+  studio: { label: 'Studio', description: 'People: body, feet and penis with measurements' },
   body: { label: 'Body', description: 'Body parameters and proportions' },
   compare: { label: 'Compare', description: 'Compare models at the same scale' },
   statistics: { label: 'Statistics', description: 'Reference data and simulations' },

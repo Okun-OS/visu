@@ -340,16 +340,57 @@ test.describe('Module', () => {
     await expect(p2.getByText(/Kalibrierung ungültig/)).toBeVisible();
   });
 
-  test('Body Studio: realistischer Körper exakt auf eingegebene Größe skaliert', async ({ page }) => {
-    await page.goto('/body/');
+  test('Studio ganze Person: realistischer Körper exakt auf eingegebene Größe skaliert, Füße und Hüfthöhe', async ({ page }) => {
+    await page.getByRole('radio', { name: 'Ganzer Körper' }).click();
     await expect(page.getByTestId('body-height')).toHaveText('178,0 cm');
-    await expect(page.getByRole('img', { name: 'Realistischer synthetischer Körper' })).toBeVisible();
-    const height = page.locator('label:has-text("Körpergröße") + .field-row input.input').first();
+    await expect(page.getByRole('img', { name: 'Realistischer synthetischer Körper mit Modell' })).toBeVisible();
+    const height = page.locator('[data-testid=field-height] input.input');
     await height.click();
     await height.fill('191,5');
     await height.blur();
     await expect(page.getByTestId('body-height')).toHaveText('191,5 cm');
+    const foot = page.locator('[data-testid=field-foot-length] input.input');
+    await foot.click();
+    await foot.fill('27,5');
+    await foot.blur();
+    await expect(page.getByTestId('body-foot')).toContainText('27,5 cm');
+    await expect(page.getByTestId('shoe-from-foot')).toContainText('EU 43,5');
+    const hip = page.locator('[data-testid=field-hip-height] input.input');
+    await hip.click();
+    await hip.fill('101');
+    await hip.blur();
+    await expect(page.getByTestId('body-hip-height')).toHaveText('101,0 cm');
     await expect(page.getByTestId('fit-notes')).toHaveCount(0);
+  });
+
+  test('Studio: Personen anlegen, wechseln, ungespeicherte Änderungen werden nicht still verworfen', async ({ page }) => {
+    // Jeder Wechsel baut Körper und Modell neu auf; mit Software-WebGL dauern die ersten Bilder danach einige Sekunden.
+    test.setTimeout(120_000);
+    await saveDraftAs(page, 'Person A');
+    await page.getByTestId('person-new').click();
+    await page.getByTestId('alias-input').fill('Person B');
+    await setLength(page, '15');
+    await page.getByTestId('btn-save').click();
+    await expect(page.getByText('„Person B“ lokal gespeichert.')).toBeVisible();
+    await expect(page.getByTestId('person-chip')).toHaveCount(2);
+    await page.getByTestId('person-chip').filter({ hasText: 'Person A' }).click();
+    await expect(page.getByTestId('alias-input')).toHaveValue('Person A');
+    await expect(page.getByTestId('sum-length')).toHaveText('13,1 cm');
+    // Änderung ohne Speichern → Nachfrage beim Wechsel
+    await setLength(page, '14');
+    await page.getByTestId('person-chip').filter({ hasText: 'Person B' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByTestId('switch-save').click();
+    await expect(page.getByTestId('alias-input')).toHaveValue('Person B');
+    await page.getByTestId('person-chip').filter({ hasText: 'Person A' }).click({ timeout: 60_000 });
+    await expect(page.getByTestId('sum-length')).toHaveText('14,0 cm');
+  });
+
+  test('Frühere Body-Seite führt ins Studio (Ganzkörperansicht)', async ({ page }) => {
+    await page.goto('/body/');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('radio', { name: 'Ganzer Körper' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('section-legs-feet')).toBeVisible();
   });
 
   test('Studio: Körperkontext und Hodensack sind schaltbar', async ({ page }) => {
@@ -364,12 +405,11 @@ test.describe('Module', () => {
     await expect(page.getByTestId('sum-length')).toHaveText('13,1 cm');
   });
 
-  test('Body Studio: Körperdaten ändern keine Genitalmaße', async ({ page }) => {
+  test('Studio: Körperdaten ändern keine Genitalmaße', async ({ page }) => {
     const before = await summaryText(page, 'sum-length');
-    await page.goto('/body/');
     await page.getByRole('radio', { name: 'kräftig' }).click();
     await expect(page.getByText('Darstellungsannahmen')).toBeVisible();
-    await page.goto('/');
+    await page.reload();
     expect(await summaryText(page, 'sum-length')).toBe(before);
   });
 
@@ -396,10 +436,10 @@ test.describe('Module', () => {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Studio' }).first()).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name: 'Body' }).first()).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Compare' }).first()).toBeFocused();
     await page.keyboard.press('Enter');
     // Unter Last (parallele Tests, Software-WebGL) kann der Seitenwechsel länger dauern
-    await expect(page).toHaveURL(/\/body\/$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/compare\/$/, { timeout: 15_000 });
   });
 });
 

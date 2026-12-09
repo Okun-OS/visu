@@ -1,1 +1,172 @@
-/* studio-person – bereichsspezifische Stile (werden in app/layout.tsx global eingebunden). */
+/* studio-person – Personenleiste, Eingabegruppen und Schuhgröße im Studio (global eingebunden in app/layout.tsx). */
+
+.person-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  min-width: 0;
+}
+.person-bar-title {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  flex: none;
+}
+.person-bar ul {
+  display: flex;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  min-width: 0;
+  flex: 1;
+}
+.person-bar li {
+  flex: none;
+  scroll-snap-align: start;
+}
+.person-bar-link {
+  flex: none;
+  color: var(--text-muted);
+}
+.person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.person-chip:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-1);
+}
+.person-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.person-chip.active {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--surface);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+  cursor: default;
+}
+.person-chip.draft {
+  border-style: dashed;
+}
+.person-chip.add {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+.person-chip.add:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.person-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--surface-3);
+  color: #1a1410;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 2px var(--bg-elevated);
+}
+.person-chip.add .person-avatar,
+.person-chip.draft .person-avatar {
+  color: var(--text-muted);
+}
+.person-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  max-width: 200px;
+}
+.person-text strong {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.person-text small {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Eingabegruppen Körper / Penis im Panel */
+.params-filter {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-3);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.params-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.params-group::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--border-strong), transparent);
+}
+
+.shoe-size {
+  gap: var(--space-2);
+}
+.shoe-size > .field {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .person-bar {
+    flex-wrap: wrap;
+  }
+  .person-bar-link {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .person-chip {
+    transition: none;
+  }
+  .person-chip:hover {
+    transform: none;
+  }
+}
+.shoe-system {
+  gap: var(--space-2);
+  align-items: center;
+}

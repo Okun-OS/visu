@@ -6,18 +6,30 @@
 import { useMemo } from 'react';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { HumanBody } from '@/rendering/HumanBody';
-import { fitHuman, humanSpecFromBody, penisAnchor } from '@/rendering/human/humanModel';
+import { fitHuman, humanSpecFromBody, penisAnchor, type FittedHuman } from '@/rendering/human/humanModel';
 import { skinTone } from '@/rendering/skin';
 import { DEFAULT_HEIGHT_MM } from '@/domain/body/proportions';
 import { useHumanAsset } from './useHumanAsset';
 
-export function BodyContext({ content, baseRadiusMm, enabled }: { content: ProfileContent; baseRadiusMm: number; enabled: boolean }) {
-  const { asset } = useHumanAsset(enabled);
+export function BodyContext({
+  content,
+  baseRadiusMm,
+  enabled,
+  human: given,
+}: {
+  content: ProfileContent;
+  baseRadiusMm: number;
+  enabled: boolean;
+  /** Bereits angepasster Körper (vermeidet eine zweite Anpassung); sonst wird hier angepasst. */
+  human?: FittedHuman | null;
+}) {
+  const { asset } = useHumanAsset(enabled && !given);
   const b = content.bodyParameters;
   const human = useMemo(() => {
+    if (given) return given;
     if (!asset || !enabled) return null;
     return fitHuman(asset, humanSpecFromBody(b, DEFAULT_HEIGHT_MM));
-  }, [asset, enabled, b]);
+  }, [given, asset, enabled, b]);
   const anchor = useMemo(() => (human ? penisAnchor(human, baseRadiusMm) : null), [human, baseRadiusMm]);
   const crop = useMemo(
     () =>

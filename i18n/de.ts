@@ -37,7 +37,7 @@ const common = {
 };
 
 const nav = {
-  studio: { label: 'Studio', description: 'Parametrisches Modell mit Maßen' },
+  studio: { label: 'Studio', description: 'Personen anlegen: Körper, Füße und Penis mit Maßen' },
   body: { label: 'Body', description: 'Körperparameter und Proportionen' },
   compare: { label: 'Compare', description: 'Modelle maßstabsgleich vergleichen' },
   statistics: { label: 'Statistics', description: 'Referenzdaten und Simulationen' },

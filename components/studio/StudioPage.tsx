@@ -25,6 +25,16 @@ import { defaultReferenceLayout, referenceObjects } from '@/domain/comparison/re
 import type { PlacedReference } from '@/rendering/ModelViewer';
 import { PrintDialog } from './PrintDialog';
 import { DRAFT_SOURCE, PublishCardDialog, useCanPublish } from '@/components/community/PublishCardDialog';
+import { HumanBody } from '@/rendering/HumanBody';
+import { BodyDimensions } from '@/rendering/Avatar';
+import { skinTone } from '@/rendering/skin';
+import type { StudioView } from '@/state/settings';
+import { BodySections } from './BodySections';
+import { BodySummary } from './BodySummary';
+import { PersonBar } from './PersonBar';
+import { useStudioBody } from './useStudioBody';
+
+const HAIR = { none: 0, light: 0.35, medium: 0.65, dense: 1 } as const;
 
 export function StudioPage() {
   const editor = useEditor();
@@ -35,8 +45,12 @@ export function StudioPage() {
   const showBodyContext = useSettings((s) => s.showBodyContext);
   const realisticMode = useSettings((s) => s.displayMode === 'realistic');
   const toggleSetting = useSettings((s) => s.toggle);
-  const bodyContextActive = showBodyContext && realisticMode;
-  const [view, setView] = useState<CameraMode>('side');
+  const studioView = useSettings((s) => s.studioView);
+  const setStudioView = useSettings((s) => s.setStudioView);
+  const showDimensions = useSettings((s) => s.showDimensions);
+  const bodyView = studioView === 'body';
+  const bodyContextActive = showBodyContext && realisticMode && !bodyView;
+  const [view, setView] = useState<CameraMode>(() => (useSettings.getState().studioView === 'body' ? 'front' : 'side'));
   const [printOpen, setPrintOpen] = useState(false);
   // Optional: aktuellen Entwurf als Modellkarte veröffentlichen (nur online und angemeldet)
   const canPublish = useCanPublish();
@@ -50,6 +64,9 @@ export function StudioPage() {
   const numFmt = useMemo(() => new Intl.NumberFormat(LOCALE_TAG[locale], { minimumFractionDigits: 2, maximumFractionDigits: 2 }), [locale]);
   const handFormat = useMemo(() => (n: number) => numFmt.format(handsForDisplay(n)), [numFmt]);
   const data = useModelData(editor.content);
+  // Ganze Person: ein angepasster Körper für Ganzkörperansicht, Körperkontext und Annahmen im Panel
+  const baseRadius = data.metrics ? data.metrics.crossSections[0]!.heightMm / 2 : 18;
+  const body = useStudioBody(editor.content, baseRadius, true);
   const savedProfile = useLiveQuery(() => (editor.profileId ? getProfile(editor.profileId) : undefined), [editor.profileId]);
   const dirty = isDirty(editor);
 
@@ -74,7 +91,7 @@ export function StudioPage() {
 
   const models = useMemo(
     () =>
-      data.meshes && data.metrics && data.model
+      data.meshes && data.metrics && data.model && (!bodyView || body.anchor)
         ? [
             {
               key: 'current',
@@ -83,12 +100,13 @@ export function StudioPage() {
               skin: editor.content.appearance.skinTone,
               elevationRad: data.model.elevationRad,
               appearance: editor.content.appearance,
-              ...(hands !== 'off' ? { handBands: { breadthMm: HANDS[hands].breadthMm.mean, color: hands === 'female' ? '#d9467a' : '#2f6fd6', format: handFormat } } : {}),
+              ...(bodyView && body.anchor ? { offset: body.anchor, showDimensions: false } : {}),
+              ...(hands !== 'off' && !bodyView ? { handBands: { breadthMm: HANDS[hands].breadthMm.mean, color: hands === 'female' ? '#d9467a' : '#2f6fd6', format: handFormat } } : {}),
               ...(tape ? { tape: { label: formatLength(data.metrics.visibleArcLengthMm, lengthUnitFor(unitSystem)) } } : {}),
             },
           ]
         : [],
-    [data.meshes, data.metrics, data.model, editor.content.appearance, hands, handFormat, tape, unitSystem],
+    [data.meshes, data.metrics, data.model, editor.content.appearance, hands, handFormat, tape, unitSystem, bodyView, body.anchor],
   );
 
   const referenceList = referenceObjects(locale);
@@ -104,16 +122,54 @@ export function StudioPage() {
     }));
   }, [refs, refPos, referenceList, baseHeight]);
 
-  const onSave = async () => {
-    if (data.validation.hasErrors) return;
+  const onSave = async (): Promise<boolean> => {
+    if (data.validation.hasErrors) {
+      toast.error(tp.saveBlocked);
+      return false;
+    }
     try {
       const p = await saveProfile({ id: editor.profileId, alias: editor.alias.trim() || t.common.newModel, content: editor.content });
       editor.markSaved(p);
       toast.success(tp.saved(p.alias));
+      return true;
     } catch {
       toast.error(tp.saveFailed);
+      return false;
     }
   };
+  const switchView = (v: StudioView) => {
+    setStudioView(v);
+    setView(v === 'body' ? 'front' : 'side');
+  };
+  const tone = skinTone(editor.content.appearance.skinTone);
+  const medical = !realisticMode;
+  const bodyExtra =
+    bodyView && body.human ? (
+      <>
+        <HumanBody
+          human={body.human}
+          skinColor={medical ? '#b9c4d2' : tone.body}
+          areolaColor={tone.glans}
+          hairDensity={HAIR[editor.content.appearance.bodyHair]}
+          headHair={(editor.content.appearance.headHair ?? 'buzz') === 'buzz'}
+          medical={medical}
+        />
+        {showDimensions && body.anchor && (
+          <BodyDimensions
+            d={{
+              heightMm: body.human.achieved.heightMm,
+              legLengthMm: body.human.achieved.legLengthMm,
+              shoulderWidthMm: body.human.achieved.shoulderWidthMm,
+              hipWidthMm: body.human.achieved.hipWidthMm,
+              shoulderHeightMm: (body.human.landmarks.acromionA[1] + body.human.landmarks.acromionB[1]) / 2,
+              pubicHeightMm: body.anchor[1],
+            }}
+            unit={lengthUnitFor(unitSystem)}
+            view={view}
+          />
+        )}
+      </>
+    ) : undefined;
 
   const onDuplicate = async () => {
     if (!editor.profileId) return;
@@ -167,6 +223,7 @@ export function StudioPage() {
         </div>
       </PageHeader>
       <div className="page">
+        <PersonBar onSave={onSave} />
         <div className="row studio-actions">
           <select
             className="select input"
@@ -269,6 +326,7 @@ export function StudioPage() {
             validation={data.validation}
             assumptions={data.model?.assumptions ?? []}
             unitSystem={unitSystem}
+            bodySections={<BodySections content={editor.content} update={editor.update} validation={data.validation} unitSystem={unitSystem} achieved={body.human?.achieved ?? null} />}
             objects={
               <>
                 <Switch label={t.compare.tape} checked={tape} onChange={setTape} />
@@ -302,18 +360,33 @@ export function StudioPage() {
           />
           <ViewerPanel
             models={models}
-            references={placedRefs}
+            references={bodyView ? [] : placedRefs}
             view={view}
             onViewChange={setView}
-            ariaLabel={tp.viewerAria(tp.viewNames[view])}
+            ariaLabel={bodyView ? tp.bodyAria : tp.viewerAria(tp.viewNames[view])}
             fallback={summary}
-            showBasePlane={!bodyContextActive}
+            showBasePlane={!bodyContextActive && !bodyView}
+            refitKey={studioView}
+            {...(bodyView && body.bounds ? { extraBounds: body.bounds } : {})}
             extra={
-              bodyContextActive && data.metrics ? (
-                <BodyContext content={editor.content} baseRadiusMm={data.metrics.crossSections[0]!.heightMm / 2} enabled />
+              bodyView ? (
+                bodyExtra
+              ) : bodyContextActive && data.metrics ? (
+                <BodyContext content={editor.content} baseRadiusMm={data.metrics.crossSections[0]!.heightMm / 2} enabled human={body.human} />
               ) : undefined
             }
             toolbarExtra={
+              <>
+              <Segmented<StudioView>
+                label={tp.viewMode}
+                value={studioView}
+                onChange={switchView}
+                options={[
+                  { value: 'body', label: tp.viewBody },
+                  { value: 'detail', label: tp.viewDetail },
+                ]}
+              />
+              {!bodyView && (
               <button
                 type="button"
                 className="btn btn-ghost btn-icon btn-sm"
@@ -325,6 +398,8 @@ export function StudioPage() {
               >
                 <PersonStanding size={16} />
               </button>
+              )}
+              </>
             }
             overlay={
               data.metrics ? (
@@ -346,7 +421,11 @@ export function StudioPage() {
               ) : null
             }
           />
-          {summary}
+          <div className="summary stack">
+            {bodyView && <BodySummary content={editor.content} human={body.human} unit={lengthUnitFor(unitSystem)} />}
+            {summary}
+            {!bodyView && <BodySummary content={editor.content} human={body.human} unit={lengthUnitFor(unitSystem)} />}
+          </div>
         </div>
       </div>
       {data.meshes && data.metrics && (
