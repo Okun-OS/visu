@@ -66,6 +66,14 @@ Legende: ✅ erledigt und getestet · 🟡 teilweise · ⏳ offen · ⛔ bewusst
 - ✅ Vorhautwulst mit Falten (zurückgezogen), Hodensack-Form
 - ⏳ Optional: Hauttextur aus eigenem Foto einer Hautprobe (Variante C1, lokal), heller Studio-Hintergrund unabhängig vom Farbschema
 
+## Hauttexturen und neue Vergleichsarten (0.6.0–0.7.0) ✅
+- ✅ Körper mit Hauttexturen der MakeHuman-Community (CC0), Texturkoordinaten ohne Nähte, Hautton frei wählbar (ADR-0015)
+- ✅ Vergleich „Ganzer Körper“: nebeneinander, Rücken an Rücken, gegenüber; „reicht bis“ aus den Proportionen (ADR-0016)
+- ✅ Spitze an Spitze; Handbreiten (ANSUR II) im Studio und im Vergleich
+- ✅ 10 synthetische Beispielpersonen mit Schnellvergleichen; Arme hängen seitlich, Hände verdecken nichts
+- ✅ Fotorealistische Vorlage auch im Vergleich und am ganzen Körper (Hinweis bei abweichender Variante)
+- ⏳ Vorlage ThineCrawler: Lizenz (CC BY-SA 4.0) und „kein Scan“ beim Künstler bestätigen, erst dann einchecken
+
 ## Phasen 6/7 ⛔
 - ⛔ Online-Wettbewerbe, Konten, Community, Premium – erst nach Freigabe und Prüfung (siehe `server/README.md`)
 
@@ -77,16 +85,17 @@ Legende: ✅ erledigt und getestet · 🟡 teilweise · ⏳ offen · ⛔ bewusst
 |---|---|
 | `npm run typecheck` | ✅ ohne Fehler |
 | `npm run lint` | ✅ ohne Fehler/Warnungen |
-| `npm run test` (Vitest) | ✅ 16 Dateien, **189 Tests** bestanden |
+| `npm run test` (Vitest) | ✅ 20 Dateien, **216 Tests** bestanden |
 | `npm run test:coverage` | Anweisungen 89,9 % · Zweige 77,4 % · Funktionen 78,3 % · Zeilen 91,8 % (domain, storage, rendering/geometry, rendering/human) |
-| `npm run build` | ✅ statischer Export, 9 Routen, Service Worker mit 55 Dateien |
-| `npm run e2e` (Playwright, Chromium) | ✅ **42 Tests** bestanden: 23 Abläufe Desktop, 4 Abläufe Mobil, 15 axe-Prüfungen |
+| `npm run build` | ✅ statischer Export, 9 Routen, Service Worker mit 64 Dateien |
+| `npm run e2e` (Playwright, Chromium) | ✅ **44 Tests** bestanden: 25 Abläufe Desktop, 4 Abläufe Mobil, 15 axe-Prüfungen |
 
 Die E2E-Tests umfassen: Altersabfrage, 3D-Rendering, cm↔inch-Roundtrip, ungültige Eingaben, Kamerawechsel ohne
 Datenänderung, Undo/Redo, Persistenz nach Reload, WebGL-Ausfall, Vergleich mit Protokollwarnung, Statistik-Einordnung,
 Wettbewerb mit Rückzug, verschlüsselter Export → Löschen → Import, Kalibrierung inkl. Invalidierung, Body ohne
 Einfluss auf Genitalmaße, realistischer Körper, Körperkontext/Hodensack, Sprachwechsel DE/EN/FR, Durchmesser-Eingabe,
-maßerhaltende Formregler, Tastaturnavigation und Offline-Betrieb.
+maßerhaltende Formregler, Größenvergleich mit Alltagsgegenständen, Vorlagenmodus, Beispielpersonen → Rücken an Rücken
+mit „reicht bis“ → Spitze an Spitze mit Handbreiten, Tastaturnavigation und Offline-Betrieb.
 
 Bundle: statischer Export 5,0 MB (inkl. Körpermodell 1,8 MB). Der größte JS-Chunk (Three.js) ist 140 KB gzip. Der Viewer wird erst bei Bedarf geladen.
 

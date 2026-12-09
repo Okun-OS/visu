@@ -1,15 +1,27 @@
 'use client';
-/** Auswahl für den Vergleich (nur Profil-IDs, keine Messwerte). */
+/** Auswahl und Darstellung für den Vergleich (nur Profil-/Beispiel-IDs und Ansichtsoptionen, keine Messwerte). */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { PersonArrangement } from '@/domain/comparison/arrangement';
+import type { HandId } from '@/domain/comparison/hands';
+
+export type CompareScene = 'models' | 'people';
+export type ModelArrangement = 'sideBySide' | 'overlay' | 'tipToTip';
 
 export interface CompareSelectionState {
   ids: string[];
   /** Aktuellen Studio-Entwurf in den Vergleich aufnehmen. */
   includeDraft: boolean;
+  scene: CompareScene;
+  modelArrangement: ModelArrangement;
+  peopleArrangement: PersonArrangement;
+  /** Zweite Person für Paarvergleiche (sonst die erste nach der Basis). */
+  partnerId: string | null;
+  hands: HandId | 'off';
   set: (ids: string[]) => void;
   toggle: (id: string) => void;
   setIncludeDraft: (v: boolean) => void;
+  setView: (v: Partial<Pick<CompareSelectionState, 'scene' | 'modelArrangement' | 'peopleArrangement' | 'partnerId' | 'hands'>>) => void;
 }
 
 export const useCompareSelection = create<CompareSelectionState>()(
@@ -17,12 +29,18 @@ export const useCompareSelection = create<CompareSelectionState>()(
     (set, get) => ({
       ids: [],
       includeDraft: true,
+      scene: 'models',
+      modelArrangement: 'sideBySide',
+      peopleArrangement: 'sideBySide',
+      partnerId: null,
+      hands: 'off',
       set: (ids) => set({ ids: ids.slice(0, 8) }),
       toggle: (id) => {
         const ids = get().ids;
         set({ ids: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].slice(0, 8) });
       },
       setIncludeDraft: (includeDraft) => set({ includeDraft }),
+      setView: (v) => set(v),
     }),
     { name: 'visu-compare-selection', version: 1, storage: createJSONStorage(() => localStorage) },
   ),

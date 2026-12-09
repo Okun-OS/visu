@@ -133,6 +133,18 @@ describe('Entspannte Armhaltung', () => {
     expect(a1).toBeGreaterThan((6 * Math.PI) / 180);
     // Symmetrie
     expect(armAbduction(asset, relaxed.positions, 'R')).toBeCloseTo(a1, 3);
+    // Seitlich hängend: kaum Vor-/Rückneigung, Hände hinter dem Penisansatz (verdecken ihn in der Seitenansicht nicht)
+    const { armForwardTilt, penisAnchor } = await import('@/rendering/human/humanModel');
+    const tilt = armForwardTilt(asset, relaxed.positions, 'L')!;
+    expect(Math.abs(tilt)).toBeLessThan((11 * Math.PI) / 180);
+    expect(armForwardTilt(asset, apose.positions, 'L')!).toBeGreaterThan((20 * Math.PI) / 180);
+    const anchor = penisAnchor(relaxed, 17);
+    for (const side of ['L', 'R'] as const) {
+      const w = asset.arms[side]!;
+      let front = -Infinity;
+      for (let k = 0; k < w.idx.length; k++) if (w.w[k]! > 200 && relaxed.positions[w.idx[k]! * 3 + 1]! < anchor[1] + 150) front = Math.max(front, relaxed.positions[w.idx[k]! * 3]!);
+      expect(front).toBeLessThan(anchor[0] - 20);
+    }
     // Maße der Anpassung sind von der Armhaltung unabhängig
     expect(relaxed.achieved).toEqual(apose.achieved);
     let maxY = 0;

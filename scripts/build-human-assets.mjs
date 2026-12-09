@@ -110,8 +110,8 @@ for (const g of extraGroups) {
   extras[g] = { start: keep.length, count: vs.length };
   keep.push(...vs);
 }
-// Gelenkpunkte (Skelett-Joints = Mittel bestimmter Vertices) für die Armpose
-const JOINTS = ['upperarm01.L____head', 'upperarm01.R____head', 'wrist.L____head', 'wrist.R____head'];
+// Gelenkpunkte (Skelett-Joints = Mittel bestimmter Vertices) für die Armpose und die Kniehöhe (Größenvergleich)
+const JOINTS = ['upperarm01.L____head', 'upperarm01.R____head', 'wrist.L____head', 'wrist.R____head', 'lowerleg01.L____head', 'lowerleg01.R____head'];
 for (const j of JOINTS) {
   const vs = skel.joints[j];
   if (!vs) throw new Error(`Joint fehlt: ${j}`);
@@ -324,7 +324,7 @@ Namensnennung ist nicht erforderlich; sie erfolgt hier freiwillig.
 Copyright-Inhaber zum Zeitpunkt der Freigabe: Data Collection AB, Joel Palmius, Jonas Hauquier.
 
 Zusätzlich: Standard-Skelett \`default.mhskel\` und Gewichte \`default_weights.mhw\` (beide „license“: „CC0“) –
-nur Arm-Gewichte und Schulter-/Handgelenkspunkte für eine entspannte Armhaltung.
+nur Arm-Gewichte, Schulter-/Handgelenkspunkte für eine entspannte Armhaltung und Kniegelenkpunkte (Größenvergleich).
 
 Bearbeitung: Körpergruppe gefiltert, männliche Ausgangsform (Ethnien je 1/3, jung) eingebacken,
 Targets auf Körper-Vertices reduziert und int16-quantisiert (scripts/build-human-assets.mjs).
@@ -332,6 +332,11 @@ Targets auf Körper-Vertices reduziert und int16-quantisiert (scripts/build-huma
 ## Verwendete Quelldateien (SHA-256)
 
 ${sources.map((s) => `- \`${s.file}\` ${s.sha256}`).join('\n')}
+
+## Hauttexturen
+
+Siehe \`skins/LICENSE.md\`: Texturen der MakeHuman-Community (Asset-Paket „skins02“), je Asset als CC0 ausgewiesen.
+Erzeugt mit \`scripts/build-human-skins.py\`; Geometrie zusätzlich mit Texturkoordinaten aus \`3dobjs/base.obj\` (CC0).
 `,
 );
 process.stdout.write(`Körper-Assets: ${N} Vertices, ${tris.length / 3} Dreiecke, ${packed.length} Targets, ${(bin.length / 1024).toFixed(0)} KB\n`);

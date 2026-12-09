@@ -44,6 +44,33 @@ Sekundärquellen bestätigt (u. a. einen Blogbeitrag der Erstautorin). Die Stand
 einem Volltext-Auszug und sind **vor einer Veröffentlichung am Original zu verifizieren**. Das genaue Längen- und
 Umfangsprotokoll wurde nicht geprüft und ist daher als „unbekannt“ hinterlegt.
 
+### ANSUR II – Handmaße (Prüfstatus: Rohdaten selbst ausgewertet)
+
+Gordon CC, Blackwell CL, Bradtmiller B, et al. *2012 Anthropometric Survey of U.S. Army Personnel: Methods and
+Summary Statistics.* NATICK/TR-15/007. U.S. Army Natick Soldier RD&E Center; 2014.
+Öffentliche Datensätze (Penn State OPEN Lab, https://www.openlab.psu.edu/ansur2/), abgerufen am 2026-12-09:
+
+- `ANSUR_II_FEMALE_Public.csv`, SHA-256 `ed7e800aa97a4d42f8286b988be2fe1883a2e789588169db959864b707d1757a`
+- `ANSUR_II_MALE_Public.csv`, SHA-256 `0547aea0170e5293de519389981135e75803f02e6d40c77ace740decc0caac64`
+
+| Messgröße (mm) | Frauen (n = 1 986) | Männer (n = 4 082) |
+|---|---|---|
+| Handbreite (Metacarpale II – V, über den Fingergrundgelenken) | 78,2 (SD 3,8) | 88,3 (SD 4,4) |
+| Handlänge (Stylion bis Mittelfingerspitze) | 181,1 (SD 10,1) | 193,3 (SD 9,9) |
+
+Mittelwert und SD wurden aus den Rohdaten berechnet (Spalten `handbreadth`, `handlength`) und mit den
+Zusammenfassungstabellen des Methodenberichts abgeglichen (Handbreite 7,82 / 8,83 cm, SD 0,38 / 0,44; Definitionen
+ebenda, rechte Hand, Messschieber). Verwendung: Veranschaulichung
+„Wie viele Handbreiten?“ im Studio und im Vergleich – eine greifende Hand bedeckt näherungsweise eine Handbreite.
+Limitationen: Militärpersonal der USA (gesund, jung, ausgewählt), nicht repräsentativ für die Allgemeinbevölkerung.
+
+### Beispielpersonen (synthetisch)
+
+Zehn konstruierte Personen in der Bibliothek (`domain/measurement/examples.ts`): Körpergrößen 160/170/180/190/200 cm
+(runde Beispielwerte, keine Perzentile), Gewicht über BMI 23,5 (Darstellungsannahme), Penismaße erigiert als
+Mittelwert ± 1,5 SD nach Veale et al. 2015 (Länge 10,6 bzw. 15,6 cm, Umfang 10,0 bzw. 13,3 cm). Keine realen Personen;
+Körper- und Genitalmaße sind unabhängig voneinander gewählt.
+
 ## Genormte Maße der Referenzobjekte
 
 | Objekt | Maß | Quelle |

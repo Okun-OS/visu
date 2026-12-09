@@ -1,10 +1,11 @@
 'use client';
-import { Columns2, Copy, FolderOpen, History, Pencil, Search, Star, Trash2 } from 'lucide-react';
+import { Columns2, Copy, FolderOpen, History, Pencil, Search, Star, Trash2, Users } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { PRESETS, defaultContent, presetText } from '@/domain/measurement/defaults';
+import { EXAMPLE_PEOPLE, exampleAlias, exampleContent, type ExamplePerson } from '@/domain/measurement/examples';
 import type { Profile, Provenance, PenileState } from '@/domain/measurement/schema';
 import { formatLength, lengthUnitFor } from '@/domain/units';
 import { PageHeader } from '@/components/shell/PageHeader';
@@ -74,6 +75,24 @@ export function LibraryPage() {
   };
 
   const toggleSel = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+  const openExample = (e: ExamplePerson) => {
+    useEditor.getState().startDraft(exampleContent(e), exampleAlias(e, locale));
+    router.push('/');
+  };
+  type QuickSet = { label: string; ids: string[]; scene: 'models' | 'people'; arrangement: 'sideBySide' | 'backToBack' | 'facing' };
+  const quickSets: QuickSet[] = [
+    { label: m.pairTallSmallVsShortLarge, ids: ['example:200-small', 'example:160-large'], scene: 'people', arrangement: 'backToBack' },
+    { label: m.pairSameHeight, ids: ['example:180-small', 'example:180-large'], scene: 'people', arrangement: 'facing' },
+    { label: m.pairExtremes, ids: ['example:160-small', 'example:160-large', 'example:200-small', 'example:200-large'], scene: 'people', arrangement: 'sideBySide' },
+    { label: m.pairAllSmall, ids: EXAMPLE_PEOPLE.filter((e) => e.size === 'small').map((e) => e.id), scene: 'people', arrangement: 'sideBySide' },
+  ];
+  const runQuickSet = (q: QuickSet) => {
+    compareSel.set(q.ids);
+    compareSel.setIncludeDraft(false);
+    compareSel.setView({ scene: q.scene, peopleArrangement: q.arrangement, partnerId: q.ids[1] ?? null });
+    router.push('/compare/');
+  };
 
   return (
     <>
@@ -233,6 +252,39 @@ export function LibraryPage() {
           </section>
 
           <div className="stack">
+            <section className="card" aria-labelledby="ex-title" data-testid="examples-card">
+              <div className="card-head">
+                <Users size={14} />
+                <h2 id="ex-title">{m.examplesTitle}</h2>
+              </div>
+              <div className="card-body">
+                <p className="small muted">{m.examplesHint}</p>
+                <ul className="example-list">
+                  {EXAMPLE_PEOPLE.map((e) => {
+                    const alias = exampleAlias(e, locale);
+                    return (
+                      <li key={e.id}>
+                        <input type="checkbox" aria-label={m.exampleCompare(alias)} checked={compareSel.ids.includes(e.id)} onChange={() => compareSel.toggle(e.id)} />
+                        <button type="button" className="link-btn" aria-label={m.exampleOpen(alias)} title={m.openInStudio} onClick={() => openExample(e)}>
+                          {alias}
+                        </button>
+                        <span className="small muted">{m.exampleSizes(formatLength(e.lengthMm, unit), formatLength(e.girthMm, unit))}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="field-label" style={{ marginTop: 10 }}>
+                  {m.examplePairs}
+                </div>
+                <div className="stack" style={{ gap: 6 }}>
+                  {quickSets.map((q) => (
+                    <button key={q.label} type="button" className="btn btn-sm" onClick={() => runQuickSet(q)}>
+                      <Columns2 size={14} /> {q.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
             <section className="card" aria-labelledby="ref-title">
               <div className="card-head">
                 <h2 id="ref-title">{m.referenceTitle}</h2>

@@ -17,6 +17,9 @@ import { MeasurementSummary } from './MeasurementSummary';
 import { BodyContext } from '@/components/model/BodyContext';
 import { ParameterPanel } from './ParameterPanel';
 import { ReferencePicker } from '@/components/model/ReferencePicker';
+import { Segmented } from '@/components/ui/Segmented';
+import { HANDS, handCount, handLabel, handsForDisplay, type HandId } from '@/domain/comparison/hands';
+import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { defaultReferenceLayout, referenceObjects } from '@/domain/comparison/references';
 import type { PlacedReference } from '@/rendering/ModelViewer';
 import { PrintDialog } from './PrintDialog';
@@ -36,6 +39,10 @@ export function StudioPage() {
   // Alltagsgegenstände zum Größenvergleich (Ansichtszustand)
   const [refs, setRefs] = useState<string[]>([]);
   const [refPos, setRefPos] = useState<Record<string, [number, number, number]>>({});
+  // Handbreiten (ANSUR II) als Veranschaulichung entlang des Modells
+  const [hands, setHands] = useState<HandId | 'off'>('off');
+  const numFmt = useMemo(() => new Intl.NumberFormat(LOCALE_TAG[locale], { minimumFractionDigits: 2, maximumFractionDigits: 2 }), [locale]);
+  const handFormat = useMemo(() => (n: number) => numFmt.format(handsForDisplay(n)), [numFmt]);
   const data = useModelData(editor.content);
   const savedProfile = useLiveQuery(() => (editor.profileId ? getProfile(editor.profileId) : undefined), [editor.profileId]);
   const dirty = isDirty(editor);
@@ -70,10 +77,11 @@ export function StudioPage() {
               skin: editor.content.appearance.skinTone,
               elevationRad: data.model.elevationRad,
               appearance: editor.content.appearance,
+              ...(hands !== 'off' ? { handBands: { breadthMm: HANDS[hands].breadthMm.mean, color: hands === 'female' ? '#d9467a' : '#2f6fd6', format: handFormat } } : {}),
             },
           ]
         : [],
-    [data.meshes, data.metrics, data.model, editor.content.appearance],
+    [data.meshes, data.metrics, data.model, editor.content.appearance, hands, handFormat],
   );
 
   const referenceList = referenceObjects(locale);
@@ -249,7 +257,35 @@ export function StudioPage() {
             validation={data.validation}
             assumptions={data.model?.assumptions ?? []}
             unitSystem={unitSystem}
-            objects={<ReferencePicker selected={refs} onChange={setRefs} onReset={() => setRefPos({})} testId="studio-reference-picker" />}
+            objects={
+              <>
+                <div className="field" data-testid="studio-hands">
+                  <span className="field-label">{t.compare.hands}</span>
+                  <Segmented
+                    label={t.compare.handsAria}
+                    full
+                    value={hands}
+                    onChange={setHands}
+                    options={[
+                      { value: 'off', label: t.compare.handsOff },
+                      { value: 'female', label: t.compare.handsFemale },
+                      { value: 'male', label: t.compare.handsMale },
+                    ]}
+                  />
+                  {hands !== 'off' && data.metrics && (
+                    <span className="small muted" data-testid="studio-hands-count">
+                      {(() => {
+                        const h = HANDS[hands];
+                        const c = handCount(data.metrics.visibleArcLengthMm, h.breadthMm.mean);
+                        const unit = lengthUnitFor(unitSystem);
+                        return `${t.compare.handsCount(editor.alias, handFormat(c.hands), c.full, formatLength(c.remainderMm, unit))} ${t.compare.handsSource(handLabel(hands, locale), formatLength(h.breadthMm.mean, unit), h.sampleSize.toLocaleString(LOCALE_TAG[locale]))}`;
+                      })()}
+                    </span>
+                  )}
+                </div>
+                <ReferencePicker selected={refs} onChange={setRefs} onReset={() => setRefPos({})} testId="studio-reference-picker" />
+              </>
+            }
           />
           <ViewerPanel
             models={models}

@@ -27,6 +27,7 @@ import { Scrotum } from './parts/Scrotum';
 import { scrotumDimensions } from './geometry/scrotum';
 import { LabelLayerContext } from './parts/Label';
 import { BasePlane, Lighting, MeasureGrid, ReferenceObject3D, type Bounds } from './parts/Scenery';
+import { HandBands } from './parts/HandBands';
 import { skinTone } from './skin';
 
 export interface ViewerModel {
@@ -43,6 +44,10 @@ export interface ViewerModel {
   compactLabels?: boolean;
   /** Erscheinung (Hodensack etc.); ohne Angabe Standardwerte. */
   appearance?: Appearance;
+  /** Drehung um die Hochachse (rad), z. B. π für „gegenüber“ oder „Rücken an Rücken“. */
+  yaw?: number;
+  /** Handbreiten entlang der Mittellinie anzeigen (Veranschaulichung, ANSUR II). */
+  handBands?: { breadthMm: number; color: string; format?: (n: number) => string };
 }
 
 /**
@@ -169,23 +174,28 @@ function transformedBounds(models: ViewerModel[], refs: PlacedReference[], extra
   };
   for (const m of models) {
     const bb = boundingBox(m.meshes.body.positions);
-    const rot = new THREE.Matrix4().makeRotationZ(m.elevationRad);
+    const yaw = new THREE.Matrix4().makeRotationY(m.yaw ?? 0);
+    const rot = new THREE.Matrix4().makeRotationZ(m.elevationRad).premultiply(yaw);
     const off = m.offset ?? [0, 0, 0];
+    const addLocal = (x: number, y: number, z: number) => {
+      v.set(x, y, z).applyMatrix4(yaw);
+      add(v.x + off[0], v.y + off[1], v.z + off[2]);
+    };
     for (const x of [bb.min[0], bb.max[0]])
       for (const y of [bb.min[1], bb.max[1]])
         for (const z of [bb.min[2], bb.max[2]]) {
           v.set(x, y, z).applyMatrix4(rot);
           add(v.x + off[0], v.y + off[1], v.z + off[2]);
         }
-    add(off[0] - m.metrics.hiddenLengthMm, off[1], off[2]);
+    addLocal(-m.metrics.hiddenLengthMm, 0, 0);
     if (!!m.appearance && m.appearance.showScrotum !== false && !m.tint) {
       const d = scrotumDimensions({
         baseCircumferenceMm: m.metrics.crossSections[0]!.circumferenceMm,
         scale: m.appearance?.scrotumScale ?? 1,
         hang: m.appearance?.scrotumHang ?? 0.4,
       });
-      add(off[0] + d.center[0] - d.depth / 2, off[1] + d.center[1] - d.height * 0.65, off[2] - d.width / 2);
-      add(off[0] + d.center[0] + d.depth / 2, off[1] + d.center[1] + d.height / 2, off[2] + d.width / 2);
+      addLocal(d.center[0] - d.depth / 2, d.center[1] - d.height * 0.65, -d.width / 2);
+      addLocal(d.center[0] + d.depth / 2, d.center[1] + d.height / 2, d.width / 2);
     }
   }
   for (const r of refs) {
@@ -248,9 +258,10 @@ function fitCamera(
   const center = new THREE.Vector3((bounds.min[0] + bounds.max[0]) / 2, (bounds.min[1] + bounds.max[1]) / 2, (bounds.min[2] + bounds.max[2]) / 2);
   const dir = VIEW_DIR[view];
   cam.up.copy(dir.up);
-  cam.position.copy(center).addScaledVector(dir.pos, 2000);
+  // Orthografisch: Abstand beeinflusst den Maßstab nicht; groß genug für ganze Personen nebeneinander.
+  cam.position.copy(center).addScaledVector(dir.pos, 8000);
   cam.near = 1;
-  cam.far = 6000;
+  cam.far = 20000;
   cam.lookAt(center);
   // Exakte Einpassung: Ecken der Hüllbox auf die Bildschirmachsen projizieren.
   const right = new THREE.Vector3().crossVectors(dir.up, dir.pos).normalize();
@@ -314,7 +325,7 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
         frameloop="demand"
         dpr={[1, 2]}
         gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
-        camera={{ position: [0, 0, 2000], zoom: 2, near: 1, far: 6000 }}
+        camera={{ position: [0, 0, 8000], zoom: 2, near: 1, far: 20000 }}
         aria-label={ariaLabel}
         role="img"
         style={{ position: 'absolute', inset: 0 }}
@@ -327,7 +338,7 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
         <Lighting medical={medical} />
         {showGrid && <MeasureGrid view={view} bounds={bounds} unit={unit} />}
         {models.map((m) => (
-          <group key={m.key} position={m.offset ?? [0, 0, 0]}>
+          <group key={m.key} position={m.offset ?? [0, 0, 0]} rotation={[0, m.yaw ?? 0, 0]}>
             {props.showBasePlane !== false && (
               <group rotation={[0, 0, m.elevationRad]}>
                 <BasePlane radius={baseRadius} medical={medical || !!m.tint} skinColor={skinTone(m.skin).body} />
@@ -364,6 +375,7 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
               {showDimensions && m.showDimensions !== false && (
                 <Dimensions meshes={m.meshes} metrics={m.metrics} unit={unit} view={view} showCenterline={showCenterline} compact={!!m.compactLabels} />
               )}
+              {m.handBands && <HandBands profile={m.meshes.profile} breadthMm={m.handBands.breadthMm} color={m.handBands.color} {...(m.handBands.format ? { format: m.handBands.format } : {})} />}
             </group>
           </group>
         ))}

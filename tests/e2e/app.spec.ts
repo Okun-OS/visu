@@ -166,6 +166,34 @@ test.describe('Module', () => {
     await expect(page.getByTestId('protocol-warnings')).toContainText('Längenbezug');
   });
 
+  test('Beispielpersonen: Rücken an Rücken mit „reicht bis“, Spitze an Spitze mit Handbreiten', async ({ page }) => {
+    test.slow();
+    await page.goto('/library/');
+    const card = page.getByTestId('examples-card');
+    await expect(card.locator('li')).toHaveCount(10);
+    await card.getByRole('button', { name: /Sehr groß \+ klein vs\. sehr klein \+ groß/ }).click();
+    await expect(page).toHaveURL(/compare/);
+    // Ganzer Körper, Rücken an Rücken: Auswertung aus den angepassten Körpern
+    const reach = page.getByTestId('reach-list');
+    await expect(reach).toContainText('40,0 cm kleiner', { timeout: 60_000 });
+    await expect(reach).toContainText('Scheitel von Beispiel: sehr klein (160 cm)');
+    await expect(reach).toContainText('der Körpergröße');
+    await expect(page.getByTestId('person-label')).toHaveCount(2);
+    // Messwerte der Modelle unverändert (Tabelle)
+    const table = page.getByTestId('diff-table');
+    await expect(table).toContainText('10,6 cm');
+    await expect(table).toContainText('15,6 cm');
+    // Nur Modelle, Spitze an Spitze, Frauenhand
+    await page.getByRole('radio', { name: 'Nur Modelle' }).click();
+    await page.getByTestId('arrangement').selectOption('tipToTip');
+    await page.getByRole('radio', { name: 'Frau Ø' }).click();
+    const hands = page.getByTestId('hands-card');
+    await expect(hands).toContainText('1,36 Handbreiten (1 volle + 2,8 cm)');
+    await expect(hands).toContainText('1,99 Handbreiten (1 volle + 7,8 cm)');
+    await expect(hands).toContainText('ANSUR II');
+    await expect(page.getByTestId('hand-band-label').first()).toBeVisible();
+  });
+
   test('Statistik: Einordnung nur bei passendem Protokoll, Quellen sichtbar', async ({ page }) => {
     await page.getByTestId('preset-select').selectOption('ref-veale-erect');
     await page.goto('/statistics/');
@@ -237,6 +265,8 @@ test.describe('Module', () => {
     await expect(page.getByTestId('btn-one-to-one')).toBeDisabled();
     await page.goto('/settings/');
     await page.getByTestId('calib-save').click();
+    // Erst nach dem Speichern (IndexedDB) die Seite wechseln – sonst bricht die Navigation das Schreiben ab
+    await expect(page.getByText('Kalibrierung gespeichert.', { exact: false })).toBeVisible();
     await page.goto('/');
     await expect(page.getByTestId('btn-one-to-one')).toBeEnabled();
     await page.getByTestId('btn-one-to-one').click();

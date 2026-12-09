@@ -250,6 +250,8 @@ export interface FittedHuman {
     acromionB: [number, number, number];
     eyes: { center: [number, number, number]; radius: number }[];
     headTopY: number;
+    /** Kniegelenk (Mittel links/rechts, Skelettpunkt der Standard-Rig), falls im Asset vorhanden. */
+    knee: [number, number, number] | null;
   };
 }
 
@@ -362,8 +364,16 @@ export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
       acromionB: at(L.acromionB),
       eyes,
       headTopY: H,
+      knee: kneeCenter(asset, out),
     },
   };
+}
+
+function kneeCenter(asset: HumanAsset, p: Float32Array): [number, number, number] | null {
+  const l = extraCenter(asset, p, 'joint:lowerleg01.L____head');
+  const r = extraCenter(asset, p, 'joint:lowerleg01.R____head');
+  if (!l || !r) return null;
+  return [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2, (l[2] + r[2]) / 2];
 }
 
 // ----------------------------------------------------------- Abbildung der Körperparameter --
@@ -421,10 +431,23 @@ export function armAbduction(asset: HumanAsset, p: Float32Array, side: 'L' | 'R'
   return Math.atan2(Math.abs(w[2] - j[2]), j[1] - w[1]);
 }
 
+/** Vorneigung des Arms (rad) in der Sagittalebene (X-Y): > 0 = Handgelenk vor dem Schultergelenk. */
+export function armForwardTilt(asset: HumanAsset, p: Float32Array, side: 'L' | 'R'): number | null {
+  const j = extraCenter(asset, p, `joint:upperarm01.${side}____head`);
+  const w = extraCenter(asset, p, `joint:wrist.${side}____head`);
+  if (!j || !w) return null;
+  return Math.atan2(w[0] - j[0], j[1] - w[1]);
+}
+
+/** Natürliche, leichte Vorneigung hängender Arme (Darstellungsannahme). */
+export const ARM_FORWARD_TILT_RAD = (3 * Math.PI) / 180;
+
 /**
  * Senkt die Arme aus der A-Pose in eine entspannte Haltung ab (Rotation um das Schultergelenk
  * um die Längsachse X, gewichtet mit den Skinning-Gewichten der Standard-Rig).
  * Zielwinkel: so steil wie möglich, aber das Handgelenk bleibt ≥ 40 mm seitlich der Hüftbreite.
+ * Danach hängen die Arme seitlich am Körper (Rotation um die Querachse Z): Das Handgelenk liegt fast senkrecht
+ * unter der Schulter statt vor dem Becken – die Hände verdecken in der Seitenansicht nichts.
  * Ändert keine Körpermaße (Größe, Beinlänge, Hüfte); Arme sind nicht Teil der Messungen.
  */
 export function relaxArms(asset: HumanAsset, p: Float32Array, hipWidthMm: number): void {
@@ -458,6 +481,74 @@ export function relaxArms(asset: HumanAsset, p: Float32Array, hipWidthMm: number
     // Gelenk-Hilfspunkte des Arms vollständig mitbewegen
     const we = asset.manifest.extras[`joint:wrist.${side}____head`];
     if (we) for (let i = we.start; i < we.start + we.count; i++) rot(i, 1);
+  }
+  // Sagittal: Arme seitlich hängen lassen (Handgelenk unter die Schulter)
+  for (const side of ['L', 'R'] as const) {
+    const wts = asset.arms[side];
+    const j = extraCenter(asset, p, `joint:upperarm01.${side}____head`);
+    const tilt = armForwardTilt(asset, p, side);
+    if (!wts || !j || tilt === null) continue;
+    const theta = ARM_FORWARD_TILT_RAD - tilt;
+    if (Math.abs(theta) < 1e-4) continue;
+    const c = Math.cos(theta);
+    const sn = Math.sin(theta);
+    const rot = (i: number, wt: number) => {
+      const x = p[i * 3]! - j[0];
+      const y = p[i * 3 + 1]! - j[1];
+      // Drehung in der X-Y-Ebene: Ein nach unten zeigender Vektor wird um theta nach vorne geneigt
+      const nx = x * c - y * sn;
+      const ny = x * sn + y * c;
+      p[i * 3] = p[i * 3]! + wt * (j[0] + nx - p[i * 3]!);
+      p[i * 3 + 1] = p[i * 3 + 1]! + wt * (j[1] + ny - p[i * 3 + 1]!);
+    };
+    for (let k = 0; k < wts.idx.length; k++) rot(wts.idx[k]!, wts.w[k]! / 255);
+    const we = asset.manifest.extras[`joint:wrist.${side}____head`];
+    if (we) for (let i = we.start; i < we.start + we.count; i++) rot(i, 1);
+  }
+  keepHandsBehindPubis(asset, p);
+}
+
+/**
+ * Hände liegen neben dem Oberschenkel, nicht vor dem Schambereich: Ragt die Hand in der Seitenansicht über die
+ * Körpervorderseite am Schambein (minus 25 mm), wird der Arm etwas nach hinten geneigt (höchstens 10°).
+ * So verdecken die Hände den Penisansatz in Profilansichten nicht.
+ */
+function keepHandsBehindPubis(asset: HumanAsset, p: Float32Array): void {
+  const pubisX = p[asset.manifest.landmarks.pubicLow * 3]!;
+  for (const side of ['L', 'R'] as const) {
+    const wts = asset.arms[side];
+    const j = extraCenter(asset, p, `joint:upperarm01.${side}____head`);
+    if (!wts || !j) continue;
+    let total = 0;
+    for (let iter = 0; iter < 3; iter++) {
+      // vorderster Punkt von Hand/Unterarm (stark gewichtete Arm-Vertices unterhalb der Ellbogenhöhe)
+      let front = -Infinity;
+      let reach = 1;
+      for (let k = 0; k < wts.idx.length; k++) {
+        if (wts.w[k]! < 200) continue;
+        const i = wts.idx[k]!;
+        if (p[i * 3 + 1]! > j[1] - 380) continue;
+        if (p[i * 3]! > front) {
+          front = p[i * 3]!;
+          reach = Math.hypot(p[i * 3]! - j[0], p[i * 3 + 1]! - j[1]);
+        }
+      }
+      const excess = front - (pubisX - 25);
+      if (!(excess > 0.5) || total >= (10 * Math.PI) / 180) break;
+      const theta = -Math.min(Math.asin(Math.min(1, excess / reach)), (10 * Math.PI) / 180 - total);
+      total -= theta;
+      const c = Math.cos(theta);
+      const sn = Math.sin(theta);
+      const rot = (i: number, wt: number) => {
+        const x = p[i * 3]! - j[0];
+        const y = p[i * 3 + 1]! - j[1];
+        p[i * 3] = p[i * 3]! + wt * (j[0] + x * c - y * sn - p[i * 3]!);
+        p[i * 3 + 1] = p[i * 3 + 1]! + wt * (j[1] + x * sn + y * c - p[i * 3 + 1]!);
+      };
+      for (let k = 0; k < wts.idx.length; k++) rot(wts.idx[k]!, wts.w[k]! / 255);
+      const we = asset.manifest.extras[`joint:wrist.${side}____head`];
+      if (we) for (let i = we.start; i < we.start + we.count; i++) rot(i, 1);
+    }
   }
 }
 

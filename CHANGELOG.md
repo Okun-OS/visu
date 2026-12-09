@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.0 – 2026-12-09 (Hauttexturen, neue Vergleichsarten, Beispielpersonen)
+
+### Hinzugefügt
+- Körper mit Hauttexturen der MakeHuman-Community (CC0, je Asset geprüft), helle und dunkle Variante mit Relief;
+  der gewählte Hautton bleibt maßgeblich (Farbfaktor), Texturkoordinaten ohne sichtbare Nähte (ADR-0015)
+- Vergleich „Ganzer Körper“: Personen nebeneinander, Rücken an Rücken oder gegenüber, jede mit eigenem, an ihre
+  Körperdaten angepasstem Körper; Namen und Körpergröße über dem Kopf
+- Größenverhältnis „reicht bis“: Scheitel, Augenhöhe und Penisansatz am Körper der anderen Person (Kinn, Schultern,
+  Brustwarzen, Bauchnabel, Schritt, Knie …) mit Abstand und Anteil der Körpergröße – aus den jeweiligen Proportionen
+- Nur Modelle: neue Anordnung „Spitze an Spitze“
+- Handbreiten einer durchschnittlichen Frauen- bzw. Männerhand (ANSUR II) im Studio und im Vergleich, mit Zählung
+- Bibliothek: 10 synthetische Beispielpersonen (160–200 cm × kleiner/großer Penis, Mittelwert ± 1,5 SD nach Veale 2015)
+  mit Schnellvergleichen; im Vergleich direkt auswählbar
+- Hinweis im Vergleich, welche Modelle ohne fotorealistische Vorlage dargestellt werden (andere Variante, Überlagerung)
+- ADR-0016, Quellen (ANSUR II mit Prüfsummen), Tests für Anordnung, Messpunkte, Handbreiten, Beispielpersonen, Armhaltung
+
+### Geändert
+- Arme hängen natürlich seitlich; die Hände verdecken den Penisansatz in Profilansichten nicht mehr
+- Kamera mit größerer Tiefe (ganze Personen nebeneinander)
+
 ## 0.6.0 – 2026-12-09 (Vorlage aus dem Archiv des Künstlers, Vorschau)
 
 ### Hinzugefügt

@@ -9,7 +9,7 @@ Namensnennung ist nicht erforderlich; sie erfolgt hier freiwillig.
 Copyright-Inhaber zum Zeitpunkt der Freigabe: Data Collection AB, Joel Palmius, Jonas Hauquier.
 
 Zusätzlich: Standard-Skelett `default.mhskel` und Gewichte `default_weights.mhw` (beide „license“: „CC0“) –
-nur Arm-Gewichte und Schulter-/Handgelenkspunkte für eine entspannte Armhaltung.
+nur Arm-Gewichte, Schulter-/Handgelenkspunkte für eine entspannte Armhaltung und Kniegelenkpunkte (Größenvergleich).
 
 Bearbeitung: Körpergruppe gefiltert, männliche Ausgangsform (Ethnien je 1/3, jung) eingebacken,
 Targets auf Körper-Vertices reduziert und int16-quantisiert (scripts/build-human-assets.mjs).
