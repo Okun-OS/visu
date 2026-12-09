@@ -116,6 +116,17 @@ test.describe('Studio', () => {
     await expect(input).toHaveValue('12,57');
   });
 
+  test('Größenvergleich: Alltagsgegenstände neben dem Modell, Messwerte unverändert', async ({ page }) => {
+    await page.getByTestId('section-objects').locator('summary').click();
+    const picker = page.getByTestId('studio-reference-picker');
+    await picker.getByLabel('Tennisball', { exact: true }).check();
+    await picker.getByLabel('Bank-/Ausweiskarte').check();
+    await expect(page.locator('.dim-label.ref', { hasText: 'Tennisball' })).toBeVisible();
+    await expect(page.locator('.dim-label.ref', { hasText: 'Bank-/Ausweiskarte' })).toBeVisible();
+    await expect(picker.getByRole('button', { name: 'Anordnung zurücksetzen' })).toBeVisible();
+    await expect(page.getByTestId('sum-length')).toHaveText('13,1 cm');
+  });
+
   test('Formregler (Kranz, Unterseite, Venen) ändern keine Messwerte', async ({ page }) => {
     const before = await summaryText(page, 'sum-circ-mid');
     for (const label of ['Ausprägung des Eichelkranzes', 'Wulst der Unterseite', 'Venenzeichnung']) {

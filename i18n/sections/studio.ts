@@ -48,6 +48,7 @@ const de = {
       curvature: 'Krümmung & Pose',
       protocol: 'Messprotokoll',
       body: 'Körperbezug',
+      objects: 'Größenvergleich',
     },
     girthMode: 'Breite eingeben als',
     girthModeHelp:
@@ -257,6 +258,7 @@ const en: Section = {
       curvature: 'Curvature & pose',
       protocol: 'Measurement protocol',
       body: 'Body reference',
+      objects: 'Size comparison',
     },
     girthMode: 'Enter width as',
     girthModeHelp:
@@ -461,6 +463,7 @@ const fr: Section = {
       curvature: 'Courbure et pose',
       protocol: 'Protocole de mesure',
       body: 'Référence corporelle',
+      objects: 'Comparaison de taille',
     },
     girthMode: 'Saisir la largeur comme',
     girthModeHelp:

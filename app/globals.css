@@ -1523,6 +1523,22 @@ fieldset.refs {
   margin: 0;
   gap: 6px;
 }
+.ref-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.ref-group-title {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+}
+.ref-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 4px 10px;
+}
 .legend {
   display: flex;
   flex-wrap: wrap;

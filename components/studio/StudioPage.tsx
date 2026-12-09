@@ -16,6 +16,9 @@ import { duplicateProfile, getProfile, saveProfile, toggleFavorite } from '@/sto
 import { MeasurementSummary } from './MeasurementSummary';
 import { BodyContext } from '@/components/model/BodyContext';
 import { ParameterPanel } from './ParameterPanel';
+import { ReferencePicker } from '@/components/model/ReferencePicker';
+import { defaultReferenceLayout, referenceObjects } from '@/domain/comparison/references';
+import type { PlacedReference } from '@/rendering/ModelViewer';
 import { PrintDialog } from './PrintDialog';
 
 export function StudioPage() {
@@ -30,6 +33,9 @@ export function StudioPage() {
   const bodyContextActive = showBodyContext && realisticMode;
   const [view, setView] = useState<CameraMode>('side');
   const [printOpen, setPrintOpen] = useState(false);
+  // Alltagsgegenstände zum Größenvergleich (Ansichtszustand)
+  const [refs, setRefs] = useState<string[]>([]);
+  const [refPos, setRefPos] = useState<Record<string, [number, number, number]>>({});
   const data = useModelData(editor.content);
   const savedProfile = useLiveQuery(() => (editor.profileId ? getProfile(editor.profileId) : undefined), [editor.profileId]);
   const dirty = isDirty(editor);
@@ -69,6 +75,19 @@ export function StudioPage() {
         : [],
     [data.meshes, data.metrics, data.model, editor.content.appearance],
   );
+
+  const referenceList = referenceObjects(locale);
+  const baseHeight = data.metrics?.crossSections[0]?.heightMm ?? 37;
+  const placedRefs: PlacedReference[] = useMemo(() => {
+    const objs = refs.map((id) => referenceList.find((r) => r.id === id)).filter((o) => o !== undefined);
+    // Standardreihe unterhalb von Modell und Hodensack
+    const layout = defaultReferenceLayout(objs, -(baseHeight / 2 + 95));
+    return objs.map((obj, i) => ({
+      obj,
+      position: refPos[obj.id] ?? layout[i]!,
+      onMove: (p: [number, number, number]) => setRefPos((x) => ({ ...x, [obj.id]: p })),
+    }));
+  }, [refs, refPos, referenceList, baseHeight]);
 
   const onSave = async () => {
     if (data.validation.hasErrors) return;
@@ -230,9 +249,11 @@ export function StudioPage() {
             validation={data.validation}
             assumptions={data.model?.assumptions ?? []}
             unitSystem={unitSystem}
+            objects={<ReferencePicker selected={refs} onChange={setRefs} onReset={() => setRefPos({})} testId="studio-reference-picker" />}
           />
           <ViewerPanel
             models={models}
+            references={placedRefs}
             view={view}
             onViewChange={setView}
             ariaLabel={tp.viewerAria(tp.viewNames[view])}

@@ -6,7 +6,10 @@
 - Vorlagen-Pipeline: Vorschaumodus für noch unbestätigte Lizenz/Herkunft (deutlicher Hinweis in der App),
   Hodensack als starres Zusatzteil, Eichelmaske, Blender-Export ohne eingebettete Skripte (`scripts/blender/export-template.py`)
 - Studio: Knopf „Auf ‚unbeschnitten‘ umstellen“, wenn die Vorlage nur diese Variante hat
-- Tests: Vorschaumodus, Zusatzteil, Eichelmaske, starre Platzierung
+- Größenvergleich mit Alltagsgegenständen: 27 Gegenstände von microSD-Karte bis Basketball mit festgelegten Maßen
+  (Normen, Regelwerke, Ausgabestellen), gruppiert nach klein/mittel/groß, im Viewer per Maus oder Finger verschiebbar,
+  im Vergleich und neu auch im Studio („Größenvergleich“); die Kamera passt sich beim Verschieben nicht neu an
+- Tests: Vorschaumodus, Zusatzteil, Eichelmaske, starre Platzierung; Katalog der Gegenstände; E2E Größenvergleich
 
 ### Behoben
 - Körperkontext: ausgeblendete Körperteile (z. B. die Hand in der freien Ansicht) verdecken nichts mehr

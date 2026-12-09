@@ -3,7 +3,8 @@ import { AlertTriangle, Download, FileDown, Save, Trash2 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { computeDifferences, protocolWarnings, type CameraMode, type ComparisonItem, type DiffRow } from '@/domain/comparison/comparison';
-import { referenceObjects } from '@/domain/comparison/references';
+import { defaultReferenceLayout, referenceObjects } from '@/domain/comparison/references';
+import { ReferencePicker } from '@/components/model/ReferencePicker';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { formatLength, formatPercent, formatVolume, lengthUnitFor, type UnitSystem } from '@/domain/units';
 import { PageHeader } from '@/components/shell/PageHeader';
@@ -65,6 +66,8 @@ export function ComparePage() {
   const [mode, setMode] = useState<'sideBySide' | 'overlay'>('sideBySide');
   const [uniformPose, setUniformPose] = useState(true);
   const [refs, setRefs] = useState<string[]>([]);
+  // Vom Nutzer verschobene Positionen (mm); ohne Eintrag gilt die Standardreihe
+  const [refPos, setRefPos] = useState<Record<string, [number, number, number]>>({});
   const [baseline, setBaseline] = useState<string>(DRAFT_ID);
   const [name, setName] = useState('');
   const [printOpen, setPrintOpen] = useState(false);
@@ -104,9 +107,13 @@ export function ComparePage() {
   const refBaseY = mode === 'overlay' ? -spacing : -items.length * spacing;
   const placedRefs: PlacedReference[] = useMemo(() => {
     const objs = refs.map((id) => referenceList.find((r) => r.id === id)).filter((o) => o !== undefined);
-    const xs = objs.map((_, i) => objs.slice(0, i).reduce((sum, o) => sum + o.dimensionsMm[0]! + 20, 0));
-    return objs.map((obj, i) => ({ obj, position: [xs[i]!, refBaseY - 10, 0] as [number, number, number] }));
-  }, [refs, refBaseY, referenceList]);
+    const layout = defaultReferenceLayout(objs, refBaseY - 10);
+    return objs.map((obj, i) => ({
+      obj,
+      position: refPos[obj.id] ?? layout[i]!,
+      onMove: (p: [number, number, number]) => setRefPos((x) => ({ ...x, [obj.id]: p })),
+    }));
+  }, [refs, refBaseY, referenceList, refPos]);
 
   const nameLabels =
     mode === 'sideBySide' ? (
@@ -190,15 +197,7 @@ export function ComparePage() {
                   ))}
                 </select>
               </div>
-              <fieldset className="field refs">
-                <legend className="field-label">{tc.references}</legend>
-                {referenceList.map((r) => (
-                  <label key={r.id} className="check-row" title={r.source}>
-                    <input type="checkbox" checked={refs.includes(r.id)} onChange={() => setRefs((x) => (x.includes(r.id) ? x.filter((y) => y !== r.id) : [...x, r.id]))} />
-                    <span>{r.label}</span>
-                  </label>
-                ))}
-              </fieldset>
+              <ReferencePicker selected={refs} onChange={setRefs} onReset={() => setRefPos({})} />
               <hr className="divider" />
               <div className="field">
                 <label className="field-label" htmlFor="cmp-name">

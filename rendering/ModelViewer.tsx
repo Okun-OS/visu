@@ -60,6 +60,68 @@ export function usesTemplate(template: LoadedTemplate | null | undefined, m: Vie
 export interface PlacedReference {
   obj: ReferenceObject;
   position: [number, number, number];
+  /** Verschieben per Maus/Finger: neue Position (mm, Weltkoordinaten). Ohne Angabe nicht verschiebbar. */
+  onMove?: (position: [number, number, number]) => void;
+}
+
+/** Referenzobjekt, das sich in der Bildebene verschieben lässt (Kamerasteuerung ist währenddessen pausiert). */
+function DraggableReference({ placed, unit }: { placed: PlacedReference; unit: LengthUnit }) {
+  const get = useThree((s) => s.get);
+  const drag = useRef<{ plane: THREE.Plane; offset: THREE.Vector3 } | null>(null);
+  const hit = useMemo(() => new THREE.Vector3(), []);
+  const movable = !!placed.onMove;
+  const setControls = (enabled: boolean) => {
+    const c = get().controls as unknown as { enabled: boolean } | null;
+    if (c) c.enabled = enabled;
+  };
+  return (
+    <group
+      position={placed.position}
+      onPointerOver={movable ? () => (document.body.style.cursor = 'grab') : undefined}
+      onPointerOut={movable ? () => (document.body.style.cursor = '') : undefined}
+      onPointerDown={
+        movable
+          ? (e) => {
+              e.stopPropagation();
+              (e.target as unknown as { setPointerCapture?: (id: number) => void }).setPointerCapture?.(e.pointerId);
+              const cam = get().camera;
+              const normal = cam.getWorldDirection(new THREE.Vector3());
+              const origin = new THREE.Vector3(...placed.position);
+              const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origin);
+              if (!e.ray.intersectPlane(plane, hit)) return;
+              drag.current = { plane, offset: origin.clone().sub(hit) };
+              setControls(false);
+              document.body.style.cursor = 'grabbing';
+            }
+          : undefined
+      }
+      onPointerMove={
+        movable
+          ? (e) => {
+              if (!drag.current) return;
+              e.stopPropagation();
+              if (!e.ray.intersectPlane(drag.current.plane, hit)) return;
+              const p = hit.clone().add(drag.current.offset);
+              placed.onMove!([p.x, p.y, p.z]);
+            }
+          : undefined
+      }
+      onPointerUp={
+        movable
+          ? (e) => {
+              if (!drag.current) return;
+              e.stopPropagation();
+              (e.target as unknown as { releasePointerCapture?: (id: number) => void }).releasePointerCapture?.(e.pointerId);
+              drag.current = null;
+              setControls(true);
+              document.body.style.cursor = 'grab';
+            }
+          : undefined
+      }
+    >
+      <ReferenceObject3D obj={placed.obj} unit={unit} />
+    </group>
+  );
 }
 
 export interface ModelViewerProps {
@@ -140,7 +202,7 @@ function transformedBounds(models: ViewerModel[], refs: PlacedReference[], extra
   return { min, max };
 }
 
-function CameraRig({ view, bounds, oneToOne, fitToken }: { view: CameraMode; bounds: Bounds; oneToOne: number | null; fitToken: number }) {
+function CameraRig({ view, bounds, oneToOne, fitToken, fitKey }: { view: CameraMode; bounds: Bounds; oneToOne: number | null; fitToken: number; fitKey: string }) {
   // Kamera und Controls werden innerhalb der Effekte über `get()` gelesen und dort verändert
   // (Three.js-Objekte sind veränderlich; React-State bleibt unberührt).
   const get = useThree((s) => s.get);
@@ -149,7 +211,6 @@ function CameraRig({ view, bounds, oneToOne, fitToken }: { view: CameraMode; bou
   const controls = useThree((s) => s.controls);
   const userMoved = useRef(false);
   const prevView = useRef<CameraMode | null>(null);
-  const boundsKey = bounds.min.map((x) => Math.round(x)).join(',') + '|' + bounds.max.map((x) => Math.round(x)).join(',');
 
   useEffect(() => {
     const c = get().controls as unknown as OrbitControlsImpl | null;
@@ -170,7 +231,7 @@ function CameraRig({ view, bounds, oneToOne, fitToken }: { view: CameraMode; bou
     fitCamera(state.camera as THREE.OrthographicCamera, state.controls as unknown as OrbitControlsImpl | null, view, bounds, width, height, oneToOne);
     state.invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, boundsKey, width, height, oneToOne, fitToken, controls, get]);
+  }, [view, fitKey, width, height, oneToOne, fitToken, controls, get]);
   return null;
 }
 
@@ -233,6 +294,10 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
   const oneToOne = props.oneToOnePxPerMm ?? null;
   const extraBounds = props.extraBounds;
   const bounds = useMemo(() => transformedBounds(models, references, extraBounds), [models, references, extraBounds]);
+  // Neu einpassen nur, wenn sich Modelle oder die Auswahl der Gegenstände ändern – nicht beim Verschieben.
+  const modelBounds = useMemo(() => transformedBounds(models, [], extraBounds), [models, extraBounds]);
+  const fitKey =
+    modelBounds.min.map((x) => Math.round(x)).join(',') + '|' + modelBounds.max.map((x) => Math.round(x)).join(',') + '|' + references.map((r) => r.obj.id).join(',');
   const baseRadius = useMemo(
     () => Math.max(30, ...models.map((m) => Math.max(...m.metrics.crossSections.map((c) => Math.max(c.widthMm, c.heightMm))) * 1.2)),
     [models],
@@ -303,9 +368,7 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
           </group>
         ))}
         {references.map((r) => (
-          <group key={r.obj.id} position={r.position}>
-            <ReferenceObject3D obj={r.obj} unit={unit} />
-          </group>
+          <DraggableReference key={r.obj.id} placed={r} unit={unit} />
         ))}
         {extra}
         <OrbitControls
@@ -317,7 +380,7 @@ export function ModelViewer(props: ModelViewerProps & { fallback: ReactNode }) {
           zoomToCursor
           mouseButtons={{ LEFT: view === 'free' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
         />
-        <CameraRig view={view} bounds={bounds} oneToOne={oneToOne} fitToken={fitToken} />
+        <CameraRig view={view} bounds={bounds} oneToOne={oneToOne} fitToken={fitToken} fitKey={fitKey} />
         {props.highQuality && !medical && (
           <EffectComposer multisampling={4}>
             {/* Kontaktschatten in Furchen und Übergängen; Radius in mm (Weltmaßstab) */}

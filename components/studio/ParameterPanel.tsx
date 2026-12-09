@@ -47,12 +47,15 @@ export function ParameterPanel({
   validation,
   assumptions,
   unitSystem,
+  objects,
 }: {
   content: ProfileContent;
   update: Update;
   validation: ValidationResult;
   assumptions: Assumption[];
   unitSystem: UnitSystem;
+  /** Auswahl von Alltagsgegenständen (Ansichtszustand, nicht Teil des Profils). */
+  objects?: ReactNode;
 }) {
   const t = useT();
   const tp = t.studio.panel;
@@ -497,6 +500,12 @@ export function ParameterPanel({
           onChange={(v) => update((c) => void (c.provenance = v), 'provenance')}
         />
       </Section>
+
+      {objects && (
+        <Section title={tp.sections.objects} open={false} testId="section-objects">
+          {objects}
+        </Section>
+      )}
 
       {/* --- Körperbezug -------------------------------------------------------------------- */}
       <Section title={tp.sections.body} open={false} testId="section-body">
