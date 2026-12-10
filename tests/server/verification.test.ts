@@ -309,11 +309,16 @@ describe('Kennzeichnung „verifiziert“', () => {
 describe('Verdacht auf Minderjährige', () => {
   it('sperrt das Konto dauerhaft, beendet Sitzungen, löscht Inhalte und protokolliert ohne Inhalte', async () => {
     await anna.client.post('/cards', cardInput());
+    // Verschlüsselter Datentresor (ADR-0020) wird ebenfalls gelöscht
+    const slot = { v: 1, kid: 'kennung-123', epk: anna.client.me!.keys.publicKey, iv: 'AAAAAAAAAAAAAAAA', wrapped: 'A'.repeat(64) };
+    const vault = await anna.client.req('PUT', '/vault', { keys: { account: slot }, blob: { v: 1, iv: 'AAAAAAAAAAAAAAAA', ct: 'A'.repeat(5500) } }, { 'if-match': '"0"' });
+    expect(vault.status).toBe(200);
     const first = (await submit(anna.client, measurement('bodyHeight', 1700), fakeJpeg(), null)).body;
     await mod.client.post(`/mod/verification/${first.id}`, { decision: 'approve' });
     const sub = (await submit(anna.client)).body;
     const r = await mod.client.post(`/mod/verification/${sub.id}`, { decision: 'minor', reason: 'wirkt sehr jung' });
     expect(r.status).toBe(200);
+    expect(count('SELECT COUNT(*) AS n FROM vaults WHERE user_id = ?', anna.client.id)).toBe(0);
     expect(count('SELECT COUNT(*) AS n FROM verification_submissions WHERE owner_id = ?', anna.client.id)).toBe(0);
     expect(count('SELECT COUNT(*) AS n FROM verification_keys')).toBe(0);
     expect(count('SELECT COUNT(*) AS n FROM value_verifications WHERE user_id = ?', anna.client.id)).toBe(0);

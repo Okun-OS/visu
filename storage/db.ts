@@ -9,6 +9,7 @@ import type { Calibration } from '@/domain/calibration/calibration';
 import type { Comparison } from '@/domain/comparison/comparison';
 import type { Competition, Entry } from '@/domain/competition/competition';
 import type { Profile } from '@/domain/measurement/schema';
+import { syncTrackingMiddleware, type SyncLogEntry } from './syncTracking';
 
 export interface HistoryEvent {
   id: string;
@@ -33,6 +34,8 @@ export class VisuDatabase extends Dexie {
   entries!: Table<Entry, string>;
   history!: Table<HistoryEvent, string>;
   meta!: Table<MetaRecord, string>;
+  /** Änderungsprotokoll der Synchronisation (ADR-0020, `storage/syncTracking.ts`). */
+  syncLog!: Table<SyncLogEntry, string>;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -46,6 +49,10 @@ export class VisuDatabase extends Dexie {
       history: 'id, at, kind, refId',
       meta: 'key',
     });
+    // Schema-Version 2 (ADR-0020): Änderungsprotokoll für die verschlüsselte Synchronisation (rein additiv).
+    this.version(2).stores({ syncLog: 'key' });
+    // Protokolliert Änderungen an profiles/comparisons/competitions/entries atomar in `syncLog`.
+    this.use(syncTrackingMiddleware);
   }
 }
 

@@ -27,7 +27,8 @@ function corsHeaders(origin: string): Record<string, string> {
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-credentials': 'true',
-    'access-control-expose-headers': 'retry-after',
+    // ETag: Version des Datentresors (ADR-0020)
+    'access-control-expose-headers': 'retry-after, etag',
   };
 }
 
@@ -47,8 +48,9 @@ export function httpGuard(config: ServerConfig) {
       // Früh antworten: bei async-Hooks `reply` zurückgeben, damit der Lebenszyklus endet.
       return reply
         .code(204)
-        .header('access-control-allow-methods', 'GET, POST, PATCH, DELETE')
-        .header('access-control-allow-headers', `content-type, ${CLIENT_HEADER}`)
+        .header('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE')
+        // If-Match/If-None-Match: optimistische Nebenläufigkeit des Datentresors (ADR-0020)
+        .header('access-control-allow-headers', `content-type, ${CLIENT_HEADER}, if-match, if-none-match`)
         .header('access-control-max-age', '600')
         .send();
     }

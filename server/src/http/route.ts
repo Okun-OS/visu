@@ -27,7 +27,7 @@ export interface Ctx<P, Q, B> {
 }
 
 export interface RouteDef<P, Q, B> {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Pfad relativ zu `API_PREFIX`. */
   path: string;
   auth: AuthLevel;

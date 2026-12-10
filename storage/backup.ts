@@ -218,8 +218,11 @@ export async function importBundle(bundle: z.infer<typeof ExportHeaderSchema>, l
   return report;
 }
 
-/** Löscht **alle** lokalen Daten: Datenbank, Einstellungen, Entwürfe. */
-export async function deleteAllLocalData(): Promise<void> {
+/**
+ * Löscht **alle** lokalen Daten: Datenbank, Einstellungen, Entwürfe. `keepLocalStorage` nennt localStorage-Schlüssel,
+ * die erhalten bleiben (z. B. beim Abmelden mit Löschen: Server-Adresse und nicht personenbezogene Einstellungen).
+ */
+export async function deleteAllLocalData(opts: { keepLocalStorage?: readonly string[] } = {}): Promise<void> {
   const db = getDb();
   db.close();
   await db.delete();
@@ -228,7 +231,7 @@ export async function deleteAllLocalData(): Promise<void> {
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key?.startsWith('visu-')) keys.push(key);
+      if (key?.startsWith('visu-') && !opts.keepLocalStorage?.includes(key)) keys.push(key);
     }
     for (const key of keys) localStorage.removeItem(key);
   }

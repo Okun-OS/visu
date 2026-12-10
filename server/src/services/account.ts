@@ -12,6 +12,7 @@ import { groupFromRow, handOverOrDelete, type GroupRole, type GroupRow } from '.
 import { CHAT_SELECT, chatFromRow, dmFromRow, type ChatRow, type DmRow } from './messages';
 import { REPORT_SELECT, reportFromRow, type ReportRow } from './reports';
 import { summary, summaryFrom, userById, userCols, type UserRow } from './users';
+import { exportVault } from './vault';
 import { exportVerification } from './verification';
 
 export interface NewAccount {
@@ -76,7 +77,8 @@ export async function createAccount(app: AppContext, a: NewAccount): Promise<Use
 
 /**
  * Konto löschen: Karten, Wettbewerbseinträge und eigene Wettbewerbe, Mitgliedschaften, gesendete und empfangene
- * Direktnachrichten, Sitzungen, Blockaden und Benachrichtigungen werden gelöscht (Fremdschlüssel mit ON DELETE CASCADE).
+ * Direktnachrichten, Sitzungen, Blockaden, Benachrichtigungen und der verschlüsselte Datentresor (ADR-0020) werden gelöscht
+ * (Fremdschlüssel mit ON DELETE CASCADE).
  * Forenbeiträge, Themen und Chatnachrichten bleiben lesbar, erscheinen aber als „[gelöscht]“ (ON DELETE SET NULL).
  * Eigene Gruppen gehen an das älteste Mitglied über bzw. werden gelöscht, wenn niemand sonst Mitglied ist.
  */
@@ -138,5 +140,7 @@ export function exportAccount(app: AppContext, userId: string): AccountExport {
       )
       .map((n) => ({ id: n.id, kind: n.kind, ref: n.ref, createdAt: n.created_at, readAt: n.read_at })),
     verification: exportVerification(app, userId),
+    // ADR-0020: nur Chiffretext und Metadaten – entschlüsseln kann nur das Konto selbst
+    vault: exportVault(app, userId),
   };
 }

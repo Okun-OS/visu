@@ -23,3 +23,4 @@ Format: Kontext → Entscheidung → Konsequenzen. Status: *akzeptiert*, *ersetz
 | [0017](0017-wettbewerbsformate.md) | Wettbewerbsformate (K.-o.-Duelle, Schätz-Duell mit Verpflichtung), Ziele, Größenklassen, Teams, Aufstellung | akzeptiert |
 | [0018](0018-online-community.md) | Optionale Online-Funktionen: Community, Konten, E2E-Nachrichten, Online-Wettbewerbe | akzeptiert |
 | [0019](0019-verifizierung.md) | Echte Altersbestätigung (Anbieter-Ablauf, OIDC) und Verifizierung von Messwerten durch die Moderation | akzeptiert |
+| [0020](0020-verschluesselte-synchronisation.md) | Ende-zu-Ende-verschlüsselte Synchronisation der lokalen Daten (Datentresor) | akzeptiert |

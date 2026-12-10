@@ -3,6 +3,7 @@
  * Zeitstempel sind ISO-8601-Texte in UTC (`toISOString`), lexikografisch sortierbar. Wahrheitswerte als 0/1.
  * Messwerte stehen ausschließlich in `cards.content`/Kennzahlspalten, `competition_entries.value` sowie
  * `verification_submissions`/`value_verifications` (ADR-0019) – nie in Protokollen, URLs oder dem Audit-Log.
+ * `vaults` (ADR-0020) enthält Messwerte nur Ende-zu-Ende-verschlüsselt (der Server kann sie nicht lesen).
  */
 export const MIGRATIONS: string[] = [
   `
@@ -309,6 +310,23 @@ export const MIGRATIONS: string[] = [
     verified_by_pseudonym TEXT NOT NULL,
     verified_at TEXT NOT NULL,
     PRIMARY KEY (user_id, kind)
+  );
+  `,
+  // 3 – Verschlüsselter Datentresor je Konto (ADR-0020). Nur Chiffretext und Metadaten (Größe, Version, Zeitstempel);
+  // Schlüsselfächer sind verpackt (für den öffentlichen Kontoschlüssel bzw. mit dem Wiederherstellungsschlüssel).
+  // `IF NOT EXISTS`: unabhängig von der Reihenfolge paralleler Migrationen.
+  `
+  CREATE TABLE IF NOT EXISTS vaults (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL CHECK (version >= 1),
+    key_account TEXT NOT NULL,
+    key_recovery TEXT,
+    iv TEXT NOT NULL,
+    ct BLOB NOT NULL,
+    size INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    keys_updated_at TEXT NOT NULL
   );
   `,
 ];

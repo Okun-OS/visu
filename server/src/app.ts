@@ -24,6 +24,7 @@ import { groupRoutes } from './routes/groups';
 import { messageRoutes } from './routes/messages';
 import { moderationRoutes } from './routes/moderation';
 import { userRoutes } from './routes/users';
+import { vaultRoutes } from './routes/vault';
 import { verificationRoutes } from './routes/verification';
 import { randomSecret } from './security/crypto';
 import { httpGuard, pathOnly } from './security/http';
@@ -175,6 +176,7 @@ export async function buildApp(config: ServerConfig, deps: AppDeps = {}): Promis
   messageRoutes(route, ctx);
   moderationRoutes(route, ctx);
   competitionRoutes(route, ctx);
+  vaultRoutes(route, ctx);
 
   // Aufbewahrung: abgelaufene Sitzungen und Einladungen sowie gelesene Benachrichtigungen (> 90 Tage) entfernen.
   sweep(ctx);
