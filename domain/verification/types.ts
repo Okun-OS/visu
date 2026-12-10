@@ -9,6 +9,9 @@
  *    für die Moderatoren eingereicht (der Server sieht nur Chiffretext), ein Moderator prüft Foto, Skala und
  *    Messpunkte und bestätigt oder lehnt ab. Danach wird das Foto gelöscht; es bleibt nur das Ergebnis
  *    („verifiziert am …“). Freigeschaltet nur mit echter Altersprüfung (nicht Selbstauskunft) – siehe ADR.
+ * 3. **Umriss-Prüfung** (Ergänzung 0.17.0, nur Penislänge): Statt des Fotos wird nur ein auf dem Gerät erzeugtes
+ *    Umrissbild verschlüsselt eingereicht (`silhouette.ts`, `png.ts`); das Foto verlässt das Gerät nie. Geht mit der
+ *    Selbstauskunft; prüfen dürfen alle Moderationskonten.
  */
 
 /** Was gemessen wurde. Penismaße folgen dem Messprotokoll des Profils (z. B. Knochen-gedrückt, gerade). */
@@ -22,6 +25,25 @@ export const INTIMATE_KINDS: readonly MeasurementKind[] = ['penisLength', 'penis
 
 export function isIntimateKind(kind: MeasurementKind): boolean {
   return INTIMATE_KINDS.includes(kind);
+}
+
+/**
+ * Was die Moderation zu sehen bekommt (Ergänzung 0.17.0): das Foto oder nur ein auf dem Gerät erzeugtes Umrissbild
+ * (`domain/verification/silhouette.ts` – einfarbiger Umriss + binarisierter Zollstock, kein Foto eines Körpers).
+ */
+export type VerificationEvidence = 'photo' | 'silhouette';
+
+/** Arten mit Umriss-Prüfung (der Umfang ist eine Ablesung am Maßband – dafür gibt es keinen Umriss). */
+export function supportsSilhouette(kind: MeasurementKind): boolean {
+  return kind === 'penisLength';
+}
+
+/**
+ * Echte Altersbestätigung nötig (Einreichende **und** Prüfende)? Nur bei Fotos intimer Maße – ein Umrissbild zeigt
+ * keinen Körper, es geht mit der Selbstauskunft und alle Moderationskonten dürfen es prüfen.
+ */
+export function needsRealAgeVerification(kind: MeasurementKind, evidence: VerificationEvidence = 'photo'): boolean {
+  return isIntimateKind(kind) && evidence !== 'silhouette';
 }
 
 /** Punkt auf dem Foto in Bildpixeln (Originalauflösung des Fotos). */

@@ -188,6 +188,12 @@ export function CardView({ id }: { id: string }) {
                   {card.verifiedValues.map((v) => (
                     <li key={v.kind}>
                       <strong>{tc.verification.kinds[v.kind]}</strong>: {tc.verification.verify.verifiedBy(fmt(v.at, false), v.by ?? '')}
+                      {v.basis === 'silhouette' && (
+                        <>
+                          {' · '}
+                          <span data-testid={`card-verified-basis-${v.kind}`}>{tc.verification.basisSilhouette}</span>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>

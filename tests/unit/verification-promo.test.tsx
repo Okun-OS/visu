@@ -77,6 +77,7 @@ function submission(kind: VerificationSubmission['kind'], status: VerificationSu
     createdAt,
     expiresAt: '2026-12-24T09:05:00.000Z',
     decidedAt: null,
+    evidence: 'photo',
   };
 }
 

@@ -81,6 +81,27 @@ export async function reencodeImageFile(file: Blob, maxSide = MAX_PHOTO_SIDE): P
   }
 }
 
+/**
+ * Foto (JPEG aus der Foto-Messung) → Pixel im Arbeitsspeicher, für die Umriss-Erzeugung auf dem Gerät. Die
+ * Zeichenfläche wird danach sofort freigegeben; die Pixel verlassen das Gerät nie.
+ */
+export async function decodeToImageData(blob: Blob): Promise<ImageData> {
+  const d = await decode(blob);
+  const canvas = document.createElement('canvas');
+  try {
+    canvas.width = d.width;
+    canvas.height = d.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('canvas');
+    ctx.drawImage(d.source, 0, 0, d.width, d.height);
+    return ctx.getImageData(0, 0, d.width, d.height);
+  } finally {
+    d.release();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 /** Aktuelles Bild der Live-Vorschau → JPEG ohne Metadaten. */
 export function captureVideoFrame(video: HTMLVideoElement, maxSide = MAX_PHOTO_SIDE): Promise<ProcessedPhoto> {
   if (!video.videoWidth || !video.videoHeight) return Promise.reject(new Error('video'));

@@ -18,7 +18,9 @@
 - Verifizierung (falls der Server sie anbietet): Nach einer echten Altersbestätigung darf ein Foto der eigenen Messung
   (mit Zollstock/Maßband) **ausschließlich zur Prüfung durch die Moderation** eingereicht werden. Es wird im Browser
   Ende-zu-Ende verschlüsselt, ist für niemanden sonst sichtbar und wird nach der Entscheidung, spätestens nach
-  14 Tagen, gelöscht. Nur eigene Fotos; keine anderen Personen im Bild.
+  14 Tagen, gelöscht. Nur eigene Fotos; keine anderen Personen im Bild. Ohne echte Altersbestätigung lässt sich die
+  Penislänge **als Umriss** einreichen: Gesendet werden nur ein einfarbiger Umriss und ein schwarz-weißer Streifen des
+  Zollstocks, das Foto bleibt auf dem Gerät. Nur eigene Messungen – keine Gegenstände oder fremden Bilder als Vorlage.
 
 ## Was verboten ist
 

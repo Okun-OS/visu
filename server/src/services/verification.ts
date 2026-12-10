@@ -1,6 +1,9 @@
 /**
  * Verifizierung von Messwerten durch die Moderation (ADR-0019): Einreichungen (nur Chiffretext), Fristen, bestätigte
  * Werte und deren Abgleich mit Modellkarten („verifiziert“-Kennzeichnung, Ranglistenfilter).
+ *
+ * Ergänzung 0.17.0: Nachweis `photo` oder `silhouette` (nur Umrissbild der Penislänge). Echte Altersbestätigung ist
+ * nur für Fotos intimer Maße nötig – bei Einreichenden und Prüfenden (`needsRealAgeVerification`).
  */
 import type { z } from 'zod';
 import {
@@ -11,6 +14,7 @@ import {
   type RankingMetricSchema,
   type ValueVerificationDto,
   type VerificationProtocol,
+  type VerificationEvidence,
   type VerificationSubmission,
 } from '@/domain/online/contract';
 import type { AppContext, Viewer } from '../context';
@@ -18,7 +22,7 @@ import { placeholders, type Db } from '../db/database';
 import { ApiError } from '../http/errors';
 import { isSuspended } from '../http/route';
 import type { CardContent } from './cards';
-import { isIntimateKind } from '@/domain/verification/types';
+import { INTIMATE_KINDS, needsRealAgeVerification } from '@/domain/verification/types';
 
 export type MeasurementKind = z.infer<typeof MeasurementKindSchema>;
 export type RankingMetric = z.infer<typeof RankingMetricSchema>;
@@ -42,6 +46,7 @@ export interface SubmissionRow {
   decided_at: string | null;
   created_at: string;
   expires_at: string;
+  evidence: VerificationEvidence;
 }
 
 interface ValueRow {
@@ -51,6 +56,7 @@ interface ValueRow {
   protocol: string | null;
   verified_by_pseudonym: string;
   verified_at: string;
+  evidence: VerificationEvidence;
 }
 
 export function submissionFromRow(r: SubmissionRow): VerificationSubmission {
@@ -64,6 +70,7 @@ export function submissionFromRow(r: SubmissionRow): VerificationSubmission {
     createdAt: r.created_at,
     expiresAt: r.expires_at,
     decidedAt: r.decided_at,
+    evidence: r.evidence ?? 'photo',
   };
 }
 
@@ -75,6 +82,7 @@ function valueFromRow(r: ValueRow): ValueVerificationDto {
     at: r.verified_at,
     by: r.verified_by_pseudonym,
     ...(r.protocol ? { protocol: JSON.parse(r.protocol) as VerificationProtocol } : {}),
+    basis: r.evidence ?? 'photo',
   };
 }
 
@@ -129,18 +137,22 @@ export function requireAgeVerified(viewer: Viewer): void {
 }
 
 /**
- * Altersanforderung je Art: Penismaße nur mit echter Altersbestätigung; Körpergröße (Foto in Kleidung) genügt die
- * Selbstauskunft, die jedes Konto bei der Registrierung abgegeben hat.
+ * Altersanforderung je Art und Nachweis: Fotos intimer Maße nur mit echter Altersbestätigung; Körpergröße (Foto in
+ * Kleidung) und Umrissbilder (kein Foto eines Körpers) genügt die Selbstauskunft, die jedes Konto bei der
+ * Registrierung abgegeben hat.
  */
-export function requireAgeForKind(viewer: Viewer, kind: MeasurementKind): void {
-  if (isIntimateKind(kind)) requireAgeVerified(viewer);
+export function requireAgeForKind(viewer: Viewer, kind: MeasurementKind, evidence: VerificationEvidence = 'photo'): void {
+  if (needsRealAgeVerification(kind, evidence)) requireAgeVerified(viewer);
 }
 
-/** Konten, die Einreichungen dieser Art prüfen dürfen: Moderation/Admin, nicht gesperrt; bei intimen Maßen Alter bestätigt. */
-export function eligibleModerators(app: AppContext, exceptId: string | null, kind: MeasurementKind): { id: string; public_key: string }[] {
+/**
+ * Konten, die Einreichungen dieser Art prüfen dürfen: Moderation/Admin, nicht gesperrt; bei Fotos intimer Maße Alter
+ * bestätigt. Umrisse und Körpergröße: alle nicht gesperrten Moderationskonten.
+ */
+export function eligibleModerators(app: AppContext, exceptId: string | null, kind: MeasurementKind, evidence: VerificationEvidence = 'photo'): { id: string; public_key: string }[] {
   return app.db.all<{ id: string; public_key: string }>(
     `SELECT id, public_key FROM users
-     WHERE role IN ('moderator', 'admin') ${isIntimateKind(kind) ? 'AND age_verified_at IS NOT NULL' : ''}
+     WHERE role IN ('moderator', 'admin') ${needsRealAgeVerification(kind, evidence) ? 'AND age_verified_at IS NOT NULL' : ''}
        AND (suspended_until IS NULL OR suspended_until <= ?) AND id <> ?
      ORDER BY created_at, id`,
     app.now().toISOString(),
@@ -153,9 +165,17 @@ export function canModerate(app: AppContext, viewer: Viewer): boolean {
   return (viewer.role === 'moderator' || viewer.role === 'admin') && !isSuspended(viewer, app.now());
 }
 
-/** Darf diese Art prüfen: intime Maße nur mit echter Altersbestätigung. */
-export function canReviewKind(app: AppContext, viewer: Viewer, kind: MeasurementKind): boolean {
-  return canModerate(app, viewer) && (!isIntimateKind(kind) || !!viewer.ageVerified);
+/** Darf diese Einreichung prüfen: Fotos intimer Maße nur mit echter Altersbestätigung. */
+export function canReviewKind(app: AppContext, viewer: Viewer, kind: MeasurementKind, evidence: VerificationEvidence = 'photo'): boolean {
+  return canModerate(app, viewer) && (!needsRealAgeVerification(kind, evidence) || !!viewer.ageVerified);
+}
+
+/**
+ * SQL-Bedingung für die Warteschlange (Alias `s`): Ohne echte Altersbestätigung nur Einreichungen ohne Penisfoto –
+ * Körpergröße und Umrisse.
+ */
+export function reviewableWithoutAgeSql(): string {
+  return `(s.kind NOT IN (${INTIMATE_KINDS.map((k) => `'${k}'`).join(', ')}) OR s.evidence = 'silhouette')`;
 }
 
 /** Bestätigte Werte je Konto (für Karten, Ranglisten, „Meine Verifizierungen“). */

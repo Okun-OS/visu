@@ -2,7 +2,7 @@
  * Verifizierungsfotos (ADR-0019): Verschlüsselung für mehrere Moderationspersonen (Einmal-ECDH + HKDF + AES-GCM),
  * Bindung an Konto/Art/Wert, Abläufe des Clients (Einreichen mit einmaliger Wiederholung, Öffnen) und Voraussetzungen.
  */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { VerificationEnvelopeSchema, type Me } from '@/domain/online/contract';
 import type { PhotoMeasurement } from '@/domain/verification/types';
 import { createApi } from '@/online/api';
@@ -15,7 +15,18 @@ import {
   isJpeg,
   type ModeratorEnvelope,
 } from '@/online/crypto';
-import { kindBlocked, openSubmission, submitForVerification, verificationBlockers } from '@/online/verification';
+import {
+  kindBlocked,
+  openSubmission,
+  prepareSilhouette,
+  submitForVerification,
+  submitSilhouetteForVerification,
+  verificationBlockers,
+  wipeOpened,
+} from '@/online/verification';
+import { encodeIndexedPng } from '@/domain/verification/png';
+import { SILHOUETTE_COLORS } from '@/domain/verification/silhouette';
+import { syntheticPhoto } from '../fixtures/syntheticPenisPhoto';
 import { overlayGeometry } from '@/components/community/verificationOverlay';
 
 async function moderator(id: string) {
@@ -166,7 +177,10 @@ describe('Abläufe des Clients', () => {
       fetch: (async () => new Response(JSON.stringify(detail), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch,
     });
     const opened = await openSubmission(api, a.privateKey, 'm-a', 's1');
+    if (opened.evidence !== 'photo') throw new Error('Foto erwartet');
     expect(Array.from(opened.image)).toEqual(Array.from(data));
+    // Moderation ohne echte Altersbestätigung: Penisfoto wird gar nicht erst entschlüsselt
+    await expect(openSubmission(api, a.privateKey, 'm-a', 's1', { ageVerified: false })).rejects.toMatchObject({ code: 'age_verification_required' });
     // Server vertauscht den Wert → Fehler statt falsch zugeordnetem Foto
     const api2 = createApi({
       serverUrl: 'https://community.example',
@@ -199,5 +213,112 @@ describe('Überlagerung für die Moderation', () => {
     ]);
     expect(g.mmPerPixel).toBeCloseTo(80 / 160, 6);
     expect(g.stroke).toBeGreaterThan(0);
+  });
+});
+
+describe('Umriss-Prüfung: Abläufe des Clients (Ergänzung 0.17.0)', () => {
+  const selfDeclared = { ...me, age: { verified: false, method: null, verifiedAt: null } } as Me;
+  let photo: ReturnType<typeof syntheticPhoto>;
+  let png: Uint8Array<ArrayBuffer>;
+  beforeAll(async () => {
+    photo = syntheticPhoto({ ppm: 3, width: 900, height: 520, skin: 'dark', background: 'white' });
+    const r = await prepareSilhouette(photo.image, photo.measurement);
+    if (!r.ok) throw new Error(`Umriss erwartet, erhalten ${r.reason}`);
+    png = r.silhouette.png;
+  });
+
+  /** Server-Attrappe: Schlüsselliste, Einreichung und Einzelabruf (Detail wird aus der letzten Einreichung gebaut). */
+  function fakeServer(mods: { id: string; publicKey: unknown }[]) {
+    const urls: string[] = [];
+    const bodies: { envelope: ModeratorEnvelope; evidence?: string; measurement: PhotoMeasurement; protocol?: unknown }[] = [];
+    const api = createApi({
+      serverUrl: 'https://community.example',
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        urls.push(url);
+        const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+        if (url.includes('/verification/moderator-keys')) return res(200, { items: mods.map((m) => ({ moderatorId: m.id, publicKey: m.publicKey })) });
+        if (url.endsWith('/verification/submissions')) {
+          const b = JSON.parse(String(init?.body));
+          bodies.push(b);
+          return res(201, { id: 's1', kind: 'penisLength', valueMm: b.measurement.valueMm, protocol: b.protocol, status: 'pending', reason: null, createdAt: '2027-01-15T10:00:00.000Z', expiresAt: '2027-01-29T10:00:00.000Z', decidedAt: null, evidence: 'silhouette' });
+        }
+        if (url.includes('/mod/verification/')) {
+          const b = bodies[bodies.length - 1]!;
+          return res(200, {
+            id: 's1',
+            owner: { id: 'owner-1', pseudonym: 'Anna', role: 'user', premium: false },
+            kind: 'penisLength',
+            valueMm: b.measurement.valueMm,
+            protocol: b.protocol,
+            measurement: b.measurement,
+            createdAt: '2027-01-15T10:00:00.000Z',
+            expiresAt: '2027-01-29T10:00:00.000Z',
+            canDecrypt: true,
+            evidence: 'silhouette',
+            envelope: { v: 1, iv: b.envelope.iv, ct: b.envelope.ct, key: b.envelope.keys[0] },
+          });
+        }
+        return res(404, { error: 'not_found' });
+      }) as typeof fetch,
+    });
+    return { api, urls, bodies };
+  }
+
+  it('Selbstauskunft: Penislänge als Umriss einreichbar, als Foto nicht', () => {
+    expect(kindBlocked('penisLength', selfDeclared)).toBe(true);
+    expect(kindBlocked('penisLength', selfDeclared, 'silhouette')).toBe(false);
+    expect(kindBlocked('penisGirth', selfDeclared, 'photo')).toBe(true);
+  });
+
+  it('Einreichen: Schlüssel für Umrisse, Bindung „silhouette“, nur das PNG; Moderation öffnet und prüft vor der Anzeige', async () => {
+    const a = await moderator('m-a');
+    const srv = fakeServer([a]);
+    const sub = await submitSilhouetteForVerification(srv.api, selfDeclared, { measurement: photo.measurement, png }, { state: 'erect', lengthReference: 'bonePressed' });
+    expect(sub.evidence).toBe('silhouette');
+    expect(srv.urls[0]).toContain('kind=penisLength');
+    expect(srv.urls[0]).toContain('evidence=silhouette');
+    const body = srv.bodies[0]!;
+    expect(body.evidence).toBe('silhouette');
+    expect(body.protocol).toEqual({ state: 'erect', lengthReference: 'bonePressed' });
+    // Entschlüsselt nur mit der Bindung „silhouette“; Inhalt ist genau das PNG
+    const binding = { ownerId: 'owner-1', kind: 'penisLength', valueMm: photo.measurement.valueMm };
+    const plain = await decryptForModerator(a.privateKey, 'm-a', one(body.envelope, 'm-a'), { ...binding, evidence: 'silhouette' });
+    expect(Array.from(plain)).toEqual(Array.from(png));
+    await expect(decryptForModerator(a.privateKey, 'm-a', one(body.envelope, 'm-a'), binding)).rejects.toBeInstanceOf(CryptoFailure);
+    // Moderation (auch ohne Altersbestätigung) öffnet den Umriss
+    const opened = await openSubmission(srv.api, a.privateKey, 'm-a', 's1', { ageVerified: false });
+    if (!('silhouette' in opened)) throw new Error('gültiger Umriss erwartet');
+    expect(opened.silhouette.width).toBe(photo.measurement.image.width);
+    expect(Math.abs(opened.info.endOffsetMm)).toBeLessThan(2);
+    wipeOpened(opened);
+    expect(opened.silhouette.indices.every((v) => v === 0)).toBe(true);
+  });
+
+  it('kein gültiges Umrissbild (z. B. Foto statt Umriss) → wird nicht gesendet bzw. bei der Moderation nicht angezeigt', async () => {
+    const a = await moderator('m-a');
+    const srv = fakeServer([a]);
+    const fakeJpeg = jpeg(4000);
+    await expect(submitSilhouetteForVerification(srv.api, selfDeclared, { measurement: photo.measurement, png: fakeJpeg })).rejects.toBeInstanceOf(CryptoFailure);
+    expect(srv.urls).toHaveLength(0);
+    // Manipulierter Client: verschlüsselt ein „Foto“ (JPEG) bzw. ein Bild mit fremden Pixeln als Umriss
+    const { width: W, height: H } = photo.measurement.image;
+    const noisy = await encodeIndexedPng(
+      Uint8Array.from({ length: W * H }, (_, i) => (i * 2654435761) % 3),
+      W,
+      H,
+      SILHOUETTE_COLORS,
+    );
+    for (const [payload, reason] of [
+      [fakeJpeg, 'not-png'],
+      [noisy, 'shape-outside'],
+    ] as const) {
+      const keys = [{ moderatorId: a.id, publicKey: a.publicKey }];
+      const envelope = await encryptForModerators(payload, keys, { ownerId: 'owner-1', kind: 'penisLength', valueMm: photo.measurement.valueMm, evidence: 'silhouette' });
+      srv.bodies.push({ envelope, evidence: 'silhouette', measurement: photo.measurement, protocol: { state: 'erect', lengthReference: 'bonePressed' } });
+      const opened = await openSubmission(srv.api, a.privateKey, 'm-a', 's1');
+      expect(opened).toMatchObject({ evidence: 'silhouette', invalid: reason });
+      expect('silhouette' in opened).toBe(false);
+    }
   });
 });

@@ -58,6 +58,7 @@ die Moderation – besondere Kategorie nach Art. 9 DSGVO (Sexualleben). Standard
 | Gezielte Zuweisung an eine „befreundete“ Moderationsperson | gering | mittel | Server verlangt Verschlüsselung für **alle** prüfberechtigten Konten; Audit-Log |
 | Altersbestätigung von Dritten durchlaufen lassen (Weitergabe des Links) | mittel | hoch | Bindung des Ablaufs an den startenden Browser (Cookie), einmaliger `state`, 10 Minuten; Restrisiko wie bei jeder Fern-Altersprüfung (eine erwachsene Person hilft aktiv) |
 | Re-Identifizierung über bestätigte Werte | gering | mittel | Kennzeichnung nur auf ohnehin selbst veröffentlichten Karten mit exakt gleichem Wert |
+| Umriss-Prüfung (0.17.0, Penislänge mit Selbstauskunft): manipulierter Client schickt Foto oder Bild statt Umriss | gering | sehr hoch | Moderations-Browser prüft vor jeder Anzeige (eigener strenger PNG-Decoder, exakte Palette, Umriss nur im Korridor und je Querschnitt ein Abschnitt, Schwarz nur im ±8-mm-Zollstock-Band, lochfrei, glatter Rand); sonst „Kein gültiges Umrissbild – nicht angezeigt“. Restrisiko: binarisierter Streifen von höchstens 16 mm Breite (ADR-0019, Ergänzung 0.17.0) |
 | Mehrfachnutzung eines Ausweises für mehrere Konten | mittel | gering | bewusst in Kauf genommen (keine Kennung gespeichert, Datensparsamkeit); Regeln: ein Konto je Person |
 
 ## 3b. Ergänzung ADR-0020: Ende-zu-Ende-verschlüsselte Synchronisation (Datentresor)

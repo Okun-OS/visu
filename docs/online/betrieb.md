@@ -17,7 +17,8 @@
 ## Zusätzlich vor dem Einschalten der Foto-Verifizierung (`VISU_VERIFICATION=1`, ADR-0019)
 
 - [ ] Ergänzung der DSFA (Abschnitt 3a) mit der/dem Datenschutzbeauftragten abgeschlossen; Datenschutzerklärung ergänzt.
-- [ ] Echte Altersbestätigung aktiv (`oidc`/`provider`/`external`) – bei `self` sind Einreichungen technisch unmöglich.
+- [ ] Echte Altersbestätigung aktiv (`oidc`/`provider`/`external`) – bei `self` sind Penisfotos technisch unmöglich;
+      Körpergröße und die Penislänge **per Umriss** (kein Foto, ADR-0019 Ergänzung 0.17.0) gehen mit der Selbstauskunft.
 - [ ] Prüfende Moderationskonten: Vertraulichkeitsverpflichtung unterschrieben, Schulung (Prüfkriterien, keine Kopien,
       kein Weitergeben, Verfahren bei Verdacht auf Minderjährige), eigene Altersbestätigung erledigt, Geräte mit
       Bildschirmsperre. Möglichst wenige, namentlich bekannte Personen.
@@ -26,6 +27,9 @@
 - [ ] Moderationsrichtlinie „Prüfen“: Skala lesbar und im Bild, Messpunkte plausibel gesetzt, Messprotokoll passt,
       Foto zeigt erkennbar eine erwachsene Person und nur die einreichende Person; im Zweifel ablehnen (mit Begründung,
       ohne Messwerte im Text).
+- [ ] Umrisse (Penislänge, 0.17.0): Teilstriche im schwarz-weißen Streifen passen zu den Skalenmarken A/B, der Umriss
+      endet an der markierten Spitze (die App zeigt den Abstand in mm), die Form ist plausibel (Schaft mit Eichel, kein
+      Rechteck oder Gegenstand). Alle drei Punkte abhaken; im Zweifel ablehnen. „Kein gültiges Umrissbild“ → ablehnen.
 
 ## Verfahren bei Verdacht auf Minderjährige (Verifizierungsfoto)
 

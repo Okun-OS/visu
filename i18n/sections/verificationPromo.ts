@@ -21,7 +21,8 @@ const de = {
   steps: { measure: 'Mit Foto und Zollstock messen', submit: 'Einreichen', badge: 'Abzeichen „verifiziert“' },
   stepState: { done: 'erledigt', current: 'nächster Schritt', waiting: 'in Prüfung', todo: 'noch offen' },
   kindsHint: 'Körpergröße und Penismaße verifizieren lassen – was für dein Konto möglich ist, steht unter „Meine Modellkarten“ bei jedem Eintrag.',
-  privacy: 'Das Foto wird in deinem Browser Ende-zu-Ende verschlüsselt, nur die Moderation kann es öffnen, und nach der Prüfung wird es gelöscht.',
+  privacy:
+    'Das Foto wird in deinem Browser Ende-zu-Ende verschlüsselt, nur die Moderation kann es öffnen, und nach der Prüfung wird es gelöscht. Für die Penislänge geht statt des Fotos nur ein Umriss an die Moderation – das Foto bleibt auf deinem Gerät.',
   measured: {
     title: 'Foto-Messung fertig – jetzt zur Verifizierung einreichen',
     text: (n: number) =>
@@ -83,7 +84,8 @@ const en: Section = {
   steps: { measure: 'Measure with a photo and folding ruler', submit: 'Submit', badge: '“Verified” badge' },
   stepState: { done: 'done', current: 'next step', waiting: 'in review', todo: 'to do' },
   kindsHint: 'Verify your body height and penis measurements – what’s possible for your account is shown next to each entry under “My model cards”.',
-  privacy: 'The photo is end-to-end encrypted in your browser, only moderators can open it, and it is deleted after the review.',
+  privacy:
+    'The photo is end-to-end encrypted in your browser, only moderators can open it, and it is deleted after the review. For penis length, only an outline is sent instead of the photo – the photo stays on your device.',
   measured: {
     title: 'Photo measurement done – submit it for verification now',
     text: (n) =>
@@ -143,7 +145,8 @@ const fr: Section = {
   steps: { measure: 'Mesurer avec une photo et un mètre pliant', submit: 'Envoyer', badge: 'Badge « vérifié »' },
   stepState: { done: 'fait', current: 'étape suivante', waiting: 'en cours de contrôle', todo: 'à faire' },
   kindsHint: 'Faites vérifier votre taille et vos mesures du pénis – ce qui est possible pour votre compte est indiqué à chaque entrée sous « Mes fiches de modèle ».',
-  privacy: 'La photo est chiffrée de bout en bout dans votre navigateur, seule la modération peut l’ouvrir, et elle est supprimée après le contrôle.',
+  privacy:
+    'La photo est chiffrée de bout en bout dans votre navigateur, seule la modération peut l’ouvrir, et elle est supprimée après le contrôle. Pour la longueur du pénis, seul un contour est envoyé à la place de la photo – la photo reste sur votre appareil.',
   measured: {
     title: 'Mesure photo terminée – envoyez-la maintenant pour vérification',
     text: (n) =>

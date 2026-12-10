@@ -342,4 +342,10 @@ export const MIGRATIONS: string[] = [
   -- Selbstauskunft mit Geburtsdatum: Kennung der versicherten Textfassung (kein Geburtsdatum)
   ALTER TABLE users ADD COLUMN age_declaration TEXT;
   `,
+  // 6 – Umriss-Prüfung der Penislänge (ADR-0019, Ergänzung 0.17.0): Was die Moderation gesehen hat – das Foto oder nur
+  // ein auf dem Gerät erzeugtes Umrissbild. Bestehende Einträge waren Fotos.
+  `
+  ALTER TABLE verification_submissions ADD COLUMN evidence TEXT NOT NULL DEFAULT 'photo' CHECK (evidence IN ('photo', 'silhouette'));
+  ALTER TABLE value_verifications ADD COLUMN evidence TEXT NOT NULL DEFAULT 'photo' CHECK (evidence IN ('photo', 'silhouette'));
+  `,
 ];

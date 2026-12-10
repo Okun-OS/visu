@@ -4,6 +4,12 @@
  * dem eigenen privaten Schlüssel entschlüsselt; angezeigt auf einem Canvas mit Skalenmarken, Messpunkten und einem
  * Wasserzeichen (Pseudonym, Zeit). Kein Herunterladen-Knopf, kein Speichern. Nach der Entscheidung werden die
  * entschlüsselten Bytes überschrieben; der Server löscht Foto und Schlüssel.
+ *
+ * Umriss-Prüfung (Ergänzung 0.17.0): Ein Umrissbild wird erst nach der Prüfung (`openSubmission` →
+ * `inspectSilhouettePng`: strenges PNG mit fester Palette, Lage, Zusammenhang) angezeigt – und zwar aus den selbst
+ * decodierten Palettenindizes, nie über den Bilddecoder des Browsers. Ist es kein gültiges Umrissbild, wird nichts
+ * angezeigt („Kein gültiges Umrissbild – nicht angezeigt“), nur Ablehnen ist möglich. Bestätigen erst nach drei
+ * ausdrücklichen Prüfpunkten (Maßstab, Ende an der Spitze, Form).
  */
 import {
   AlertTriangle,
@@ -20,7 +26,13 @@ import type { PhotoMeasurement } from "@/domain/verification/types";
 import { useT } from "@/i18n";
 import { useApi, useAsync } from "@/online/hooks";
 import { useOnline } from "@/online/session";
-import { openSubmission, type OpenedSubmission } from "@/online/verification";
+import {
+  openSubmission,
+  wipeOpened,
+  type OpenedSubmission,
+} from "@/online/verification";
+import { SILHOUETTE_COLORS } from "@/domain/verification/silhouette";
+import type { DecodedIndexedPng } from "@/domain/verification/png";
 import { useSettings } from "@/state/settings";
 import {
   ConfirmDialog,
@@ -61,7 +73,7 @@ export function VerificationQueuePanel() {
 
   const close = () => {
     // Entschlüsselte Bytes überschreiben, bevor sie verworfen werden
-    opened?.image.fill(0);
+    if (opened) wipeOpened(opened);
     setOpened(null);
   };
 
@@ -131,7 +143,9 @@ export function VerificationQueuePanel() {
                 if (!api || !privateKey || !me) return;
                 // Fehler (auch Entschlüsselung) meldet useAction
                 const r = await run(() =>
-                  openSubmission(api, privateKey, me.user.id, item.id),
+                  openSubmission(api, privateKey, me.user.id, item.id, {
+                    ageVerified: verified,
+                  }),
                 );
                 if (r.ok) setOpened(r.value);
               }}
@@ -184,6 +198,14 @@ function QueueItem({
         <strong>{tv.kinds[item.kind]}</strong>
         <span className="mono">{mm(item.valueMm)}</span>
         <ProtocolLine item={item} />
+        {item.evidence === "silhouette" && (
+          <span
+            className="badge info"
+            data-testid={`mod-verification-evidence-${item.id}`}
+          >
+            {tv.mod.silhouetteBadge}
+          </span>
+        )}
         <span className="spacer" />
         {item.canDecrypt ? (
           <button
@@ -193,7 +215,8 @@ function QueueItem({
             onClick={onOpen}
             data-testid={`mod-verification-open-${item.id}`}
           >
-            <Eye size={13} /> {tv.mod.open}
+            <Eye size={13} />{" "}
+            {item.evidence === "silhouette" ? tv.mod.openSilhouette : tv.mod.open}
           </button>
         ) : (
           <span className="small muted">{tv.mod.notForYou}</span>
@@ -225,8 +248,23 @@ function ReviewPanel({
   const mm = useMm();
   const id = useId();
   const d = opened.detail;
-  const [reason, setReason] = useState("");
+  const silhouette = opened.evidence === "silhouette";
+  const invalid = "invalid" in opened;
+  // Ungültiges Umrissbild: Begründung vorbelegen (Ablehnen ist der einzige sinnvolle Weg)
+  const [reason, setReason] = useState(() =>
+    invalid ? tv.mod.silhouetteInvalidReason : "",
+  );
   const [minorOpen, setMinorOpen] = useState(false);
+  // Umriss: drei ausdrückliche Prüfpunkte vor dem Bestätigen
+  const [checks, setChecks] = useState({
+    scale: false,
+    tip: false,
+    shape: false,
+  });
+  const allChecked = checks.scale && checks.tip && checks.shape;
+  const canApprove = !invalid && (!silhouette || allChecked);
+  const signedMm = (v: number) =>
+    `${v > 0 ? "+" : v < 0 ? "−" : "±"}${mm(Math.abs(v))}`;
   const computed = useMemo(
     () =>
       overlayGeometry(
@@ -256,14 +294,46 @@ function ReviewPanel({
           <X size={14} /> {tv.mod.close}
         </button>
       </div>
-      <VerificationPhoto
-        image={opened.image}
-        measurement={d.measurement}
-        watermark={watermark}
-        scaleLabel={tv.mod.scale(mm(d.measurement.scale.distanceMm))}
-        valueLabel={mm(d.valueMm)}
-        ariaLabel={tv.mod.photoAria(tv.kinds[d.kind])}
-      />
+      {"image" in opened && (
+        <VerificationPhoto
+          image={opened.image}
+          measurement={d.measurement}
+          watermark={watermark}
+          scaleLabel={tv.mod.scale(mm(d.measurement.scale.distanceMm))}
+          valueLabel={mm(d.valueMm)}
+          ariaLabel={tv.mod.photoAria(tv.kinds[d.kind])}
+        />
+      )}
+      {"silhouette" in opened && (
+        <>
+          <p className="small muted">{tv.mod.silhouetteIntro}</p>
+          <SilhouetteImage
+            image={opened.silhouette}
+            measurement={d.measurement}
+            watermark={watermark}
+            scaleLabel={tv.mod.scale(mm(d.measurement.scale.distanceMm))}
+            valueLabel={mm(d.valueMm)}
+            ariaLabel={tv.mod.silhouetteAria(tv.kinds[d.kind])}
+          />
+          <p className="small" data-testid="mod-verification-silhouette-end">
+            {tv.mod.silhouetteEnd(signedMm(opened.info.endOffsetMm))}
+          </p>
+        </>
+      )}
+      {"invalid" in opened && (
+        <div
+          className="callout danger small"
+          role="alert"
+          data-testid="mod-verification-silhouette-invalid"
+          data-reason={opened.invalid}
+        >
+          <ShieldAlert size={16} />
+          <div>
+            <strong>{tv.mod.silhouetteInvalid}</strong>
+            <p style={{ margin: "4px 0 0" }}>{tv.mod.silhouetteInvalidHint}</p>
+          </div>
+        </div>
+      )}
       <dl className="kv">
         <dt>{tv.mod.claimed}</dt>
         <dd className="mono" data-testid="mod-verification-claimed">
@@ -288,6 +358,31 @@ function ReviewPanel({
           {tv.verify.warnings}: {d.measurement.warnings.join(" · ")}
         </div>
       )}
+      {silhouette && !invalid && (
+        <fieldset
+          className="stack verify-checks"
+          style={{ gap: 4 }}
+          data-testid="mod-silhouette-checks"
+        >
+          <legend className="field-label">{tv.mod.checksHeading}</legend>
+          {(["scale", "tip", "shape"] as const).map((k) => (
+            <label key={k} className="check-row">
+              <input
+                type="checkbox"
+                checked={checks[k]}
+                onChange={(e) =>
+                  setChecks((c) => ({ ...c, [k]: e.target.checked }))
+                }
+                data-testid={`mod-silhouette-check-${k}`}
+              />
+              <span className="small">{tv.mod.checks[k]}</span>
+            </label>
+          ))}
+          {!allChecked && (
+            <span className="small muted">{tv.mod.checksMissing}</span>
+          )}
+        </fieldset>
+      )}
       <div className="field">
         <label className="field-label" htmlFor={`${id}-r`}>
           {tv.mod.reasonLabel}
@@ -305,7 +400,7 @@ function ReviewPanel({
         <button
           type="button"
           className="btn btn-primary"
-          disabled={busy}
+          disabled={busy || !canApprove}
           onClick={() => onDecide("approve", reason.trim())}
           data-testid="mod-verification-approve"
         >
@@ -346,6 +441,69 @@ function ReviewPanel({
       >
         <p>{tv.mod.minorText}</p>
       </ConfirmDialog>
+    </div>
+  );
+}
+
+/**
+ * Geprüftes Umrissbild auf einem Canvas: Die Palettenindizes werden direkt in Pixel geschrieben (eigene Decodierung,
+ * kein Bilddecoder des Browsers), darüber Skalenmarken, Messpunkte und Wasserzeichen wie beim Foto.
+ */
+function SilhouetteImage({
+  image,
+  measurement,
+  watermark,
+  scaleLabel,
+  valueLabel,
+  ariaLabel,
+}: {
+  image: DecodedIndexedPng;
+  measurement: PhotoMeasurement;
+  watermark: string;
+  scaleLabel: string;
+  valueLabel: string;
+  ariaLabel: string;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const { width, height, indices } = image;
+    canvas.width = width;
+    canvas.height = height;
+    const g = canvas.getContext("2d");
+    if (!g) return;
+    const px = g.createImageData(width, height);
+    for (let i = 0; i < indices.length; i++) {
+      const c = SILHOUETTE_COLORS[indices[i]!] ?? SILHOUETTE_COLORS[0]!;
+      px.data[i * 4] = c[0];
+      px.data[i * 4 + 1] = c[1];
+      px.data[i * 4 + 2] = c[2];
+      px.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(px, 0, 0);
+    drawOverlay(g, overlayGeometry(measurement, width, height), {
+      scale: scaleLabel,
+      value: valueLabel,
+    });
+    drawWatermark(g, watermark, width, height);
+    return () => {
+      canvas.width = 0;
+      canvas.height = 0;
+    };
+  }, [image, measurement, watermark, scaleLabel, valueLabel]);
+  return (
+    <div className="verify-photo-wrap">
+      <canvas
+        ref={ref}
+        className="verify-photo"
+        role="img"
+        aria-label={ariaLabel}
+        draggable={false}
+        onContextMenu={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
+        data-testid="mod-verification-silhouette"
+      />
     </div>
   );
 }

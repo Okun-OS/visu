@@ -4,6 +4,7 @@
  * Minderjährige.
  */
 import { randomBytes } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   CardSchema,
@@ -18,6 +19,7 @@ import type { PhotoMeasurement } from '@/domain/verification/types';
 import { decryptForModerator, encryptForModerators, generateKeyPair, importPrivateKey, type PublicKeyJwk } from '@/online/crypto';
 import { sweep } from '@/server/src/app';
 import { defaultConfig } from '@/server/src/config';
+import { MIGRATIONS } from '@/server/src/db/migrations';
 import { Client, DAY, cardInput, content, makeApp, setRole, user, verifyAge, type TestEnv } from './helpers';
 
 /** Kleines „JPEG“ (Signatur + Zufall) – der Server sieht ohnehin nur Chiffretext. */
@@ -154,7 +156,8 @@ describe('Einreichen und prüfen', () => {
 
     const mine = MyVerificationsSchema.parse((await anna.client.get('/verification/mine')).body);
     expect(mine.submissions[0]).toMatchObject({ id: sub.id, status: 'approved' });
-    expect(mine.verified).toEqual([{ kind: 'penisLength', evidence: 'verified', valueMm: 152.5, at: env.clock.now().toISOString(), by: 'Moni', protocol: ERECT_BONE }]);
+    expect(mine.verified).toEqual([{ kind: 'penisLength', evidence: 'verified', valueMm: 152.5, at: env.clock.now().toISOString(), by: 'Moni', protocol: ERECT_BONE, basis: 'photo' }]);
+    expect(mine.submissions[0]!.evidence).toBe('photo');
     expect((await anna.client.get('/notifications')).body.items[0]).toMatchObject({ kind: 'moderation', ref: `verification:${sub.id}` });
 
     // Audit: wer geöffnet und entschieden hat – ohne Messwerte
@@ -404,6 +407,158 @@ describe('Körpergröße mit Selbstauskunft, Penismaße nur mit echter Altersbes
     expect((await plain.client.get('/mod/verification')).body.items.map((i: { id: string }) => i.id)).not.toContain(intimate.id);
     expect((await plain.client.get(`/mod/verification/${intimate.id}`)).body.error).toBe('age_verification_required');
     expect((await plain.client.post(`/mod/verification/${intimate.id}`, { decision: 'approve' })).body.error).toBe('age_verification_required');
+  });
+});
+
+/** Kleines „PNG“ (Signatur + Zufall) – der Server sieht nur Chiffretext; geprüft wird im Browser der Moderation. */
+function fakePng(size = 2048): Uint8Array<ArrayBuffer> {
+  const b = new Uint8Array(randomBytes(size));
+  b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  return b;
+}
+
+/** Wie die App: Schlüssel für Umrisse holen, mit Bindung „silhouette“ verschlüsseln, einreichen. */
+async function submitSilhouette(c: Client, m = measurement(), protocol: object | null = ERECT_BONE) {
+  const keys = (await c.get(`/verification/moderator-keys?kind=${m.kind}&evidence=silhouette`)).body.items as { moderatorId: string; publicKey: PublicKeyJwk }[];
+  const envelope = await encryptForModerators(fakePng(), keys, { ownerId: c.id, kind: m.kind, valueMm: m.valueMm, evidence: 'silhouette' });
+  return c.post('/verification/submissions', { measurement: m, ...(protocol ? { protocol } : {}), envelope, consent: true, evidence: 'silhouette' });
+}
+
+describe('Umriss-Prüfung der Penislänge (Ergänzung 0.17.0)', () => {
+  it('Selbstauskunft: Umriss einreichbar, Foto weiterhin gesperrt; Empfänger = alle Moderationskonten', async () => {
+    const tom = await person(env.app, 'Tom'); // nur Selbstauskunft
+    const pia = await person(env.app, 'Pia');
+    setRole(env.app, pia.client, 'moderator'); // Moderation ohne echte Altersbestätigung
+    // Foto: weiterhin weder Schlüssel noch Einreichung
+    expect((await tom.client.get('/verification/moderator-keys?kind=penisLength&evidence=photo')).body.error).toBe('age_verification_required');
+    // Auch mit der Umriss-Empfängerliste lässt sich kein Foto einreichen
+    const silKeys = (await tom.client.get('/verification/moderator-keys?kind=penisLength&evidence=silhouette')).body.items;
+    const pm = measurement();
+    const asPhoto = await encryptForModerators(fakeJpeg(), silKeys, { ownerId: tom.client.id, kind: pm.kind, valueMm: pm.valueMm });
+    expect((await tom.client.post('/verification/submissions', { measurement: pm, protocol: ERECT_BONE, envelope: asPhoto, consent: true })).body.error).toBe('age_verification_required');
+    expect((await tom.client.post('/verification/submissions', { measurement: pm, protocol: ERECT_BONE, envelope: asPhoto, consent: true, evidence: 'photo' })).body.error).toBe('age_verification_required');
+    // Umriss: Schlüssel aller nicht gesperrten Moderationskonten, auch ohne Altersbestätigung
+    const ids = (await tom.client.get('/verification/moderator-keys?kind=penisLength&evidence=silhouette')).body.items.map((k: { moderatorId: string }) => k.moderatorId);
+    expect(ids.sort()).toEqual([mod.client.id, mod2.client.id, pia.client.id].sort());
+    // Gesperrte Moderation ist kein Empfänger
+    env.app.visu.db.run('UPDATE users SET suspended_until = ? WHERE id = ?', '2030-01-01T00:00:00.000Z', pia.client.id);
+    expect((await tom.client.get('/verification/moderator-keys?kind=penisLength&evidence=silhouette')).body.items).toHaveLength(2);
+    env.app.visu.db.run('UPDATE users SET suspended_until = NULL WHERE id = ?', pia.client.id);
+    // Umriss mit der (kürzeren) Foto-Empfängerliste → 409 (Liste muss vollständig sein)
+    const photoKeysRes = await anna.client.get('/verification/moderator-keys?kind=penisLength');
+    expect(photoKeysRes.status, JSON.stringify(photoKeysRes.body)).toBe(200);
+    const photoKeys = photoKeysRes.body.items;
+    const m = measurement();
+    const partial = await encryptForModerators(fakePng(), photoKeys, { ownerId: tom.client.id, kind: m.kind, valueMm: m.valueMm, evidence: 'silhouette' });
+    expect((await tom.client.post('/verification/submissions', { measurement: m, protocol: ERECT_BONE, envelope: partial, consent: true, evidence: 'silhouette' })).status).toBe(409);
+    const r = await submitSilhouette(tom.client);
+    expect(r.status).toBe(201);
+    expect(VerificationSubmissionSchema.parse(r.body)).toMatchObject({ kind: 'penisLength', status: 'pending', evidence: 'silhouette' });
+    expect(env.app.visu.db.get('SELECT evidence FROM verification_submissions WHERE id = ?', r.body.id)).toEqual({ evidence: 'silhouette' });
+    expect(count('SELECT COUNT(*) AS n FROM verification_keys WHERE submission_id = ?', r.body.id)).toBe(3);
+  });
+
+  it('nur Penislänge: Umfang und Körpergröße als Umriss → 400', async () => {
+    const tom = await person(env.app, 'Tom');
+    expect((await tom.client.get('/verification/moderator-keys?kind=penisGirth&evidence=silhouette')).status).toBe(400);
+    expect((await tom.client.get('/verification/moderator-keys?kind=bodyHeight&evidence=silhouette')).status).toBe(400);
+    const keys = (await tom.client.get('/verification/moderator-keys?kind=bodyHeight')).body.items;
+    const m = measurement('penisGirth', 120);
+    const envelope = await encryptForModerators(fakePng(), keys, { ownerId: tom.client.id, kind: m.kind, valueMm: m.valueMm, evidence: 'silhouette' });
+    expect((await tom.client.post('/verification/submissions', { measurement: m, protocol: ERECT_BONE, envelope, consent: true, evidence: 'silhouette' })).status).toBe(400);
+    expect((await tom.client.post('/verification/submissions', { measurement: m, protocol: ERECT_BONE, envelope, consent: true, evidence: 'other' })).status).toBe(400);
+  });
+
+  it('Moderation ohne Altersbestätigung: sieht und entscheidet Umrisse, aber keine Penisfotos; Nachweis wird gespeichert und angezeigt', async () => {
+    const tom = await person(env.app, 'Tom');
+    const pia = await person(env.app, 'Pia');
+    setRole(env.app, pia.client, 'moderator');
+    const sil = (await submitSilhouette(tom.client)).body;
+    const photo = (await submit(anna.client)).body;
+    const queue = pageOf(ModVerificationItemSchema).parse((await pia.client.get('/mod/verification')).body);
+    expect(queue.items.map((i) => i.id)).toEqual([sil.id]);
+    expect(queue.total).toBe(1);
+    expect(queue.items[0]).toMatchObject({ evidence: 'silhouette', canDecrypt: true, kind: 'penisLength' });
+    // Altersbestätigte Moderation sieht beide, mit Nachweis
+    const full = pageOf(ModVerificationItemSchema).parse((await mod.client.get('/mod/verification')).body);
+    expect(Object.fromEntries(full.items.map((i) => [i.id, i.evidence]))).toEqual({ [sil.id]: 'silhouette', [photo.id]: 'photo' });
+    expect((await pia.client.get(`/mod/verification/${photo.id}`)).body.error).toBe('age_verification_required');
+
+    const detail = ModVerificationDetailSchema.parse((await pia.client.get(`/mod/verification/${sil.id}`)).body);
+    expect(detail.evidence).toBe('silhouette');
+    const binding = { ownerId: tom.client.id, kind: 'penisLength', valueMm: 152.5 };
+    const plain = await decryptForModerator(pia.privateKey, pia.client.id, detail.envelope, { ...binding, evidence: 'silhouette' });
+    expect(Array.from(plain.subarray(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    // Server gibt einen Umriss als Foto aus → Entschlüsselung scheitert (Nachweis ist mit gebunden)
+    await expect(decryptForModerator(pia.privateKey, pia.client.id, detail.envelope, binding)).rejects.toThrow();
+    const audit = (await mod2.client.get('/mod/audit')).body.items as { action: string; note: string }[];
+    expect(audit[0]).toMatchObject({ action: 'verification.view', note: 'Umriss' });
+
+    expect((await pia.client.post(`/mod/verification/${sil.id}`, { decision: 'approve' })).body).toEqual({ id: sil.id, status: 'approved' });
+    expect(env.app.visu.db.get('SELECT ct, iv, measurement, evidence FROM verification_submissions WHERE id = ?', sil.id)).toEqual({ ct: null, iv: null, measurement: null, evidence: 'silhouette' });
+    expect(count('SELECT COUNT(*) AS n FROM verification_keys WHERE submission_id = ?', sil.id)).toBe(0);
+    expect(env.app.visu.db.get('SELECT evidence FROM value_verifications WHERE user_id = ?', tom.client.id)).toEqual({ evidence: 'silhouette' });
+    const mine = MyVerificationsSchema.parse((await tom.client.get('/verification/mine')).body);
+    expect(mine.submissions[0]).toMatchObject({ id: sil.id, status: 'approved', evidence: 'silhouette' });
+    expect(mine.verified).toEqual([{ kind: 'penisLength', evidence: 'verified', valueMm: 152.5, at: env.clock.now().toISOString(), by: 'Pia', protocol: ERECT_BONE, basis: 'silhouette' }]);
+    // Karte trägt „verifiziert“ mit Grundlage „Umriss“; Export enthält den Nachweis
+    const card = (
+      await tom.client.post(
+        '/cards',
+        cardInput({
+          content: content((c) => {
+            c.measurements.lengthMm = 152.5;
+          }),
+        }),
+      )
+    ).body;
+    expect(CardSchema.parse((await anna.client.get(`/cards/${card.id}`)).body).verifiedValues).toEqual([expect.objectContaining({ kind: 'penisLength', basis: 'silhouette' })]);
+    const exp = (await tom.client.get('/me/export')).body;
+    expect(exp.verification.verified[0].basis).toBe('silhouette');
+    expect(exp.verification.submissions[0].evidence).toBe('silhouette');
+  });
+
+  it('späteres Foto ersetzt den Umriss-Nachweis derselben Art; Verdacht auf Minderjährige gilt auch für Umrisse', async () => {
+    const sil = (await submitSilhouette(anna.client)).body;
+    await mod.client.post(`/mod/verification/${sil.id}`, { decision: 'approve' });
+    expect((await anna.client.get('/verification/mine')).body.verified[0].basis).toBe('silhouette');
+    const photo = (await submit(anna.client)).body;
+    await mod.client.post(`/mod/verification/${photo.id}`, { decision: 'approve' });
+    expect((await anna.client.get('/verification/mine')).body.verified[0].basis).toBe('photo');
+
+    const tom = await person(env.app, 'Tom');
+    const s2 = (await submitSilhouette(tom.client)).body;
+    expect((await mod.client.post(`/mod/verification/${s2.id}`, { decision: 'minor', reason: 'Form wirkt kindlich' })).status).toBe(200);
+    expect(count('SELECT COUNT(*) AS n FROM verification_submissions WHERE owner_id = ?', tom.client.id)).toBe(0);
+    expect(env.app.visu.db.get<{ suspended_until: string }>('SELECT suspended_until FROM users WHERE id = ?', tom.client.id)!.suspended_until).toBe('9999-12-31T23:59:59.999Z');
+  });
+
+  it('Ablauf nach 14 Tagen löscht auch Umrisse', async () => {
+    const tom = await person(env.app, 'Tom');
+    const sub = (await submitSilhouette(tom.client)).body;
+    env.clock.advance(14 * DAY + 1000);
+    sweep(env.app.visu);
+    expect(env.app.visu.db.get('SELECT status, ct, measurement FROM verification_submissions WHERE id = ?', sub.id)).toEqual({ status: 'expired', ct: null, measurement: null });
+  });
+});
+
+describe('Migration 6', () => {
+  it('ergänzt den Nachweis: bestehende Einreichungen und Werte gelten als Foto, nur photo/silhouette erlaubt', () => {
+    // „Migration 6“ (Nummerierung der Kommentare) ist die letzte; der Datenbankstand (user_version) ist danach 6
+    const last = MIGRATIONS[MIGRATIONS.length - 1]!;
+    expect(last).toContain('ADD COLUMN evidence');
+    expect(MIGRATIONS).toHaveLength(6);
+    const db = new DatabaseSync(':memory:');
+    for (const sql of MIGRATIONS.slice(0, -1)) db.exec(sql);
+    db.exec("INSERT INTO users (id, pseudonym, pseudonym_key, auth_hash, auth_salt, enc_salt, public_key, sealed_key, age_verification, created_at, consents_at) VALUES ('u1', 'Alt', 'alt', 'h', 's', 'e', '{}', '{}', 'self', '2026-01-01', '2026-01-01')");
+    db.exec("INSERT INTO verification_submissions (id, owner_id, kind, value_mm, status, created_at, expires_at, decided_at) VALUES ('s1', 'u1', 'penisLength', 150, 'approved', '2026-01-01', '2026-01-15', '2026-01-02')");
+    db.exec("INSERT INTO value_verifications (user_id, kind, value_mm, verified_by_pseudonym, verified_at) VALUES ('u1', 'penisLength', 150, 'Moni', '2026-01-02')");
+    db.exec(last);
+    expect(db.prepare('SELECT evidence FROM verification_submissions').get()).toEqual({ evidence: 'photo' });
+    expect(db.prepare('SELECT evidence FROM value_verifications').get()).toEqual({ evidence: 'photo' });
+    expect(() => db.exec("UPDATE verification_submissions SET evidence = 'video'")).toThrow();
+    expect(() => db.exec("UPDATE value_verifications SET evidence = 'silhouette'")).not.toThrow();
+    db.close();
   });
 });
 

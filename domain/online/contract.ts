@@ -7,8 +7,9 @@
  * - Keine Messwerte in URLs oder Logs. Messwerte gelangen nur über ausdrücklich veröffentlichte Modellkarten,
  *   Wettbewerbseinträge oder Ende-zu-Ende-verschlüsselte Nachrichten auf den Server.
  * - Keine Bilder/Uploads. Inhalte sind Text und strukturierte Modelldaten (synthetisch dargestellt, nie Fotos).
- *   Einzige Ausnahme (ADR-0019): Fotos zur Verifizierung eines Messwerts – im Browser Ende-zu-Ende für die Moderation
- *   verschlüsselt, der Server speichert nur Chiffretext und löscht ihn mit der Entscheidung (spätestens nach 14 Tagen).
+ *   Einzige Ausnahme (ADR-0019): Fotos bzw. Umrissbilder zur Verifizierung eines Messwerts – im Browser Ende-zu-Ende für
+ *   die Moderation verschlüsselt, der Server speichert nur Chiffretext und löscht ihn mit der Entscheidung (spätestens
+ *   nach 14 Tagen).
  * - Passwort verlässt das Gerät nie: Die App leitet daraus `authSecret` (Anmeldung) und einen Schlüssel für den privaten
  *   Nachrichtenschlüssel ab (PBKDF2-SHA-256, je eigenes Salz). Der Server speichert nur scrypt(authSecret).
  * - Fehlerantworten: `{ error: ErrorCode, message?: string }` mit passendem HTTP-Status.
@@ -724,6 +725,13 @@ export function base64Length(bytes: number): number {
 export const VERIFICATION_MAX_CT_CHARS = base64Length(VERIFICATION_LIMITS.maxImageBytes + 16);
 
 export const MeasurementKindSchema = z.enum(['bodyHeight', 'penisLength', 'penisGirth']);
+/**
+ * Ergänzung (0.17.0): Was die Moderation sieht. `photo` = das Foto der Foto-Messung (JPEG); `silhouette` = nur ein auf
+ * dem Gerät erzeugtes Umrissbild (PNG mit fester Palette: Umriss + binarisierter Zollstock, kein Foto). Umrisse gibt es
+ * nur für die Penislänge; sie gehen mit der Selbstauskunft und werden von allen Moderationskonten geprüft.
+ */
+export const VerificationEvidenceSchema = z.enum(['photo', 'silhouette']);
+export type VerificationEvidence = z.infer<typeof VerificationEvidenceSchema>;
 export const VerificationStatusSchema = z.enum(['pending', 'approved', 'rejected', 'expired', 'withdrawn']);
 
 /** Grobe Schranken je Art (mm) gegen Fehleingaben – keine Bewertung. */
@@ -778,12 +786,18 @@ export const VerificationSubmitSchema = z
     /** Pflicht bei Penismaßen, bei Körpergröße nicht angeben. */
     protocol: VerificationProtocolSchema.optional(),
     envelope: VerificationEnvelopeSchema,
-    /** Ausdrückliche Einwilligung (Art. 9 DSGVO): Foto verschlüsselt an die Moderation, Löschung nach Entscheidung. */
+    /** Ausdrückliche Einwilligung (Art. 9 DSGVO): Foto bzw. Umriss verschlüsselt an die Moderation, Löschung nach Entscheidung. */
     consent: z.literal(true),
+    /** Ergänzung (0.17.0): Foto (Standard) oder nur Umrissbild (nur Penislänge). */
+    evidence: VerificationEvidenceSchema.default('photo'),
   })
   .refine((b) => (b.measurement.kind === 'bodyHeight') === (b.protocol === undefined), {
     message: 'Messprotokoll nur und immer bei Penismaßen',
     path: ['protocol'],
+  })
+  .refine((b) => b.evidence !== 'silhouette' || b.measurement.kind === 'penisLength', {
+    message: 'Umriss nur bei der Penislänge',
+    path: ['evidence'],
   });
 
 /** Bestätigter Wert (`ValueVerification`, domain/verification/types.ts). */
@@ -796,6 +810,8 @@ export const ValueVerificationSchema = z.object({
   by: z.string().optional(),
   /** Messprotokoll (nur Penismaße). */
   protocol: VerificationProtocolSchema.optional(),
+  /** Ergänzung (0.17.0): Grundlage der Prüfung – Foto oder nur Umriss („per Umriss geprüft“). Fehlt = Foto. */
+  basis: VerificationEvidenceSchema.optional(),
 });
 export type ValueVerificationDto = z.infer<typeof ValueVerificationSchema>;
 
@@ -812,6 +828,8 @@ export const VerificationSubmissionSchema = z.object({
   /** Spätestens dann wird das Foto gelöscht. */
   expiresAt: iso(),
   decidedAt: iso().nullable(),
+  /** Ergänzung (0.17.0): Foto oder Umriss. */
+  evidence: VerificationEvidenceSchema.default('photo'),
 });
 export type VerificationSubmission = z.infer<typeof VerificationSubmissionSchema>;
 
@@ -821,7 +839,12 @@ export const MyVerificationsSchema = z.object({
   verified: z.array(ValueVerificationSchema),
 });
 
-/** Öffentliche Schlüssel der Moderationskonten, für die ein Foto verschlüsselt wird (ohne das eigene Konto). */
+/**
+ * Abfrage der Moderationsschlüssel je Art und Nachweis: Körpergröße und Umrisse → alle nicht gesperrten
+ * Moderationskonten; Penisfotos → nur mit echter Altersbestätigung. Ohne Angabe streng (Penisfoto).
+ */
+export const ModeratorKeysQuerySchema = z.object({ kind: MeasurementKindSchema.optional(), evidence: VerificationEvidenceSchema.optional() });
+/** Öffentliche Schlüssel der Moderationskonten, für die ein Foto bzw. Umriss verschlüsselt wird (ohne das eigene Konto). */
 export const ModeratorKeySchema = z.object({ moderatorId: id(), publicKey: PublicKeyJwkSchema });
 export const ModeratorKeyListSchema = z.object({ items: z.array(ModeratorKeySchema) });
 
@@ -837,6 +860,8 @@ export const ModVerificationItemSchema = z.object({
   expiresAt: iso(),
   /** Für diese Moderationsperson verschlüsselt (sonst nicht prüfbar). */
   canDecrypt: z.boolean(),
+  /** Ergänzung (0.17.0): Foto oder Umriss. */
+  evidence: VerificationEvidenceSchema.default('photo'),
 });
 export type ModVerificationItem = z.infer<typeof ModVerificationItemSchema>;
 /** Einzelabruf: Chiffretext und nur der eigene verpackte Schlüssel. */

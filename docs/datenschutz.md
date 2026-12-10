@@ -58,6 +58,30 @@ Körpergröße, Penislänge und -umfang lassen sich im Studio aus einem Foto mit
   Bestätigung („verifiziert“) kann nur die optionale Moderation liefern; die Einreichung ist eine eigene, ausdrücklich
   auszulösende Funktion mit Ende-zu-Ende-Verschlüsselung (siehe `domain/verification/types.ts`).
 
+## Penislänge per Umriss prüfen lassen (optional, online – ab 0.17.0)
+
+Ohne echte Altersbestätigung lässt sich die Penislänge statt mit dem Foto **als Umriss** zur Prüfung einreichen
+(ADR-0019, Ergänzung 0.17.0).
+
+- **Das Foto verlässt das Gerät nicht.** Aus dem Foto der Foto-Messung und den angetippten Punkten erzeugt die App im
+  Arbeitsspeicher ein Umrissbild (`domain/verification/silhouette.ts`). Das Foto wird dafür nur im Arbeitsspeicher
+  decodiert und weder gespeichert noch gesendet.
+- **Was gesendet wird:** ausschließlich dieses Umrissbild – ein PNG mit genau drei Farben: weißer Hintergrund, der
+  Umriss in **einer** Farbe und ein **schwarz-weißer Streifen des Zollstocks** (±8 mm um die Linie der beiden
+  Skalenmarken, damit die Teilstriche lesbar bleiben). Keine Graustufen, keine Hauttöne, keine Metadaten. Dazu wie bei
+  Fotos die Messung (Skalenmarken, Ansatz, Spitze, Bildgröße), Art, Wert, Messprotokoll. Vor dem Senden zeigt die App
+  genau dieses Bild; die Einwilligung nennt es ausdrücklich.
+- **Verschlüsselung und Fristen** wie bei Verifizierungsfotos: Ende-zu-Ende für alle prüfberechtigten
+  Moderationskonten verschlüsselt, der Server sieht nur Chiffretext; gelöscht mit der Entscheidung bzw. dem Rückzug,
+  spätestens nach 14 Tagen. Gespeichert bleibt nur das Ergebnis mit der Grundlage „per Umriss geprüft“
+  (`evidence`/`basis`, im Datenexport enthalten).
+- **Prüfen** dürfen alle nicht gesperrten Moderationskonten. Deren App prüft das Bild vor jeder Anzeige (nur die drei
+  Farben, Umriss nur entlang der Messachse, Schwarz nur im Zollstock-Streifen, eine glatte, lochfreie Fläche) und zeigt
+  andernfalls nichts an.
+- **Schmaler Streifen:** Der binarisierte Zollstock-Streifen kann am Ansatz ein paar Millimeter Haut/Behaarung in
+  Schwarz-Weiß zeigen. Ein Foto ist das nicht; wer das vermeiden will, hält den Zollstock so, dass seine Teilstriche
+  nicht an Haut grenzen, oder nutzt die Foto-Verifizierung mit echter Altersbestätigung.
+
 ## Trennung Profil ↔ Wettbewerb
 
 Wettbewerbseinträge sind in einer eigenen Tabelle gespeichert und enthalten **keine** Profil-ID. Bei der Teilnahme
@@ -101,7 +125,7 @@ muss zusammenpassen (Plausibilitätsfrage). Der Server speichert **kein Geburtsd
 versicherten Textfassung (`users.age_declaration`, z. B. `geburtsdatum-alter-v1`) und den Zeitpunkt der Einwilligungen
 (`consents_at`) – als Nachweis, dass und wann die Volljährigkeit versichert wurde (im Datenexport enthalten). Das ist
 **keine Altersverifikation**: Die Foto-Verifizierung intimer Maße bleibt an eine echte Altersprüfung gebunden
-(ADR-0019).
+(ADR-0019); die Penislänge lässt sich mit der Selbstauskunft nur als Umriss prüfen (siehe oben, kein Foto).
 Wettbewerbe verlangen beim Anlegen und bei jeder Teilnahme eine Bestätigung der Volljährigkeit und eine Einwilligung.
 
 ## Optionale Online-Funktionen (ab 0.9, ADR-0018)

@@ -110,7 +110,8 @@ npm run start:railway
 > und verlagert die Verantwortung nicht auf die Nutzer. Sie genügt nur, wenn die Inhalte nicht als pornografisch
 > (geschlossene Benutzergruppe) eingestuft werden – das gehört in die juristische Prüfung (z. B. FSM oder
 > Medienrechtsanwalt). **Foto-Verifizierung intimer Maße** bleibt ohne echte Altersprüfung gesperrt: Sonst bekäme die
-> Moderation früher oder später Nacktfotos Minderjähriger zu sehen.
+> Moderation früher oder später Nacktfotos Minderjähriger zu sehen. Ab 0.17.0 lässt sich die **Penislänge per Umriss**
+> prüfen: Das Foto bleibt auf dem Gerät, gesendet wird nur ein Umrissbild (ADR-0019, Ergänzung 0.17.0).
 
 Wer statt der Selbstauskunft eine **echte Altersbestätigung** will (Pflicht für die Foto-Verifizierung), bindet einen
 Dienst an (`VISU_ALLOW_SELF_AGE` dann entfernen). Die Person registriert sich wie bisher und tippt danach in *Konto* auf **„Alter bestätigen (dauert ca. 1
@@ -162,7 +163,7 @@ Einbindung **rechtlich prüfen** lassen (JMStV, DSGVO). Visu nennt bewusst keine
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `VISU_VERIFICATION` | `0` (aus) | `1` schaltet Einreichungen und die Prüfwarteschlange ein. Mit Selbstauskunft: nur **Körpergröße** (Foto in Kleidung, jede Moderation prüft). **Penismaße** nur mit echter Altersbestätigung für Einreichende und Prüfende. Moderation: `VISU_BOOTSTRAP_ADMINS` bzw. Rollen in der App; Checkliste in `docs/online/betrieb.md` |
+| `VISU_VERIFICATION` | `0` (aus) | `1` schaltet Einreichungen und die Prüfwarteschlange ein. Mit Selbstauskunft: **Körpergröße** (Foto in Kleidung) und **Penislänge per Umriss** (kein Foto – nur Umriss und binarisierter Zollstock, ab 0.17.0); jede nicht gesperrte Moderation prüft. **Penisfotos** (Länge und Umfang) nur mit echter Altersbestätigung für Einreichende und Prüfende. Moderation: `VISU_BOOTSTRAP_ADMINS` bzw. Rollen in der App; Checkliste in `docs/online/betrieb.md`. Keine neue Variable für Umrisse; Migration 6 läuft beim Start automatisch |
 
 Fotos liegen auf dem Volume nur als Chiffretext (Ende-zu-Ende für die Moderation verschlüsselt) und werden mit der
 Entscheidung, spätestens nach 14 Tagen, gelöscht. Größe je Foto ≤ 3 MB; die Anfrage dafür ist größer als die übliche
