@@ -18,6 +18,7 @@ import {
 } from '@/domain/comparison/commentary';
 import { LOCALE_TAG, type Locale } from '@/domain/i18n/locale';
 import { formatLength, formatVolume } from '@/domain/units';
+import { placementSource } from '@/domain/statistics/population';
 import { reachOn } from '@/rendering/human/bodyLevels';
 
 const LOCALES: Locale[] = ['de', 'en', 'fr'];
@@ -496,6 +497,73 @@ describe('Penis: Einordnung in eine Referenzstudie', () => {
   });
 });
 
+describe('Körpergröße: Einordnung in die Bevölkerung (Mikrozensus 2025)', () => {
+  const SRC = 'Mikrozensus 2025, 18–59 Jahre, Selbstauskunft; Streuung angenommen';
+  const placed = (fractionBelow: number, group: 'men' | 'women' = 'men', over: Partial<CommentaryPerson> = {}) =>
+    person('k', 'Kai', { heightMm: 1860, heightPlacement: { fractionBelow, source: SRC, group }, ...over });
+
+  it('sachlich: Größe, Richtung, Anteil, Gruppe und Quelle; Rundung und Ränder wie beim Penis', () => {
+    expect(one(run([placed(0.85)]), 'height-placement:k')).toBe(`Kai ist mit 186,0 cm größer als etwa 85 % der Männer in Deutschland (${SRC}).`);
+    const cases: [number, string][] = [
+      [0.5, 'größer als etwa 50 %'],
+      [0.3, 'kleiner als etwa 70 %'],
+      [0.993, 'größer als etwa 99,3 %'],
+      [0.9995, 'größer als über 99,9 %'],
+      [0, 'kleiner als über 99,9 %'],
+    ];
+    for (const [f, cmp] of cases) expect(one(run([placed(f)]), 'height-placement:k')).toBe(`Kai ist mit 186,0 cm ${cmp} der Männer in Deutschland (${SRC}).`);
+    expect(one(run([placed(0.95, 'women')]), 'height-placement:k')).toBe(`Kai ist mit 186,0 cm größer als etwa 95 % der Frauen in Deutschland (${SRC}).`);
+    // Prozent mit geschütztem Leerzeichen
+    expect(run([placed(0.85)]).find((l) => l.id === 'height-placement:k')!.text).toContain('85 %');
+  });
+
+  it('alle Sprachen (Französisch mit Angleichung an die Gruppe und Elision) und verspielt mit Zahl und Quelle', () => {
+    const en = placementSource(18, 60).en;
+    const fr = placementSource(18, 60).fr;
+    expect(one(run([person('k', 'Kai', { heightMm: 1860, heightPlacement: { fractionBelow: 0.85, source: en, group: 'men' } })], { locale: 'en' }), 'height-placement:k')).toBe(
+      'Kai, at 186.0 cm, is taller than about 85% of men in Germany (Mikrozensus 2025, aged 18–59, self-reported; spread assumed).',
+    );
+    const frLine = run([person('a', 'Anna', { heightMm: 1565, heightPlacement: { fractionBelow: 0.05, source: fr, group: 'women' } })], { locale: 'fr' }).find((l) => l.id === 'height-placement:a')!.text;
+    expect(norm(frLine)).toBe('Anna, avec 156,5 cm, est plus petite qu’environ 95 % des femmes en Allemagne (Mikrozensus 2025, 18–59 ans, déclaratif ; dispersion supposée).');
+    expect(frLine).not.toMatch(/ [:;!?]/);
+    expect(norm(one(run([person('k', 'Kai', { heightMm: 2150, heightPlacement: { fractionBelow: 1, source: fr, group: 'men' } })], { locale: 'fr' }), 'height-placement:k')!)).toContain(
+      'est plus grand que plus de 99,9 % des hommes en Allemagne',
+    );
+    for (const seed of SEEDS) {
+      const t = one(run([placed(0.3)], { tone: 'playful', seed }), 'height-placement:k')!;
+      expect(t).toContain('kleiner als etwa 70 % der Männer in Deutschland');
+      expect(t).toContain('186,0 cm');
+      expect(t).toContain(`(${SRC})`);
+    }
+  });
+
+  it('ohne Körpergröße, mit angenommener Größe, ungültigem Anteil, ohne Quelle oder Gruppe: keine Zeile', () => {
+    expect(one(run([placed(0.8, 'men', { heightMm: null })]), 'height-placement:k')).toBeUndefined();
+    expect(one(run([placed(0.8, 'men', { heightAssumed: true })]), 'height-placement:k')).toBeUndefined();
+    for (const bad of [Number.NaN, -0.1, 1.2, Infinity]) expect(one(run([placed(bad)]), 'height-placement:k')).toBeUndefined();
+    expect(one(run([person('k', 'Kai', { heightMm: 1860, heightPlacement: { fractionBelow: 0.5, source: '  ', group: 'men' } })]), 'height-placement:k')).toBeUndefined();
+    expect(
+      one(run([person('k', 'Kai', { heightMm: 1860, heightPlacement: { fractionBelow: 0.5, source: SRC, group: 'kids' as unknown as 'men' } })]), 'height-placement:k'),
+    ).toBeUndefined();
+  });
+
+  it('Reihenfolge: nach Körpergröße und „reicht bis“, vor dem Penis; ohne Angabe unverändert (abwärtskompatibel)', () => {
+    const kai = person('k', 'Kai', { heightMm: 1860, levels: levels(1860), heightPlacement: { fractionBelow: 0.8, source: SRC, group: 'men' }, penis: pen('erect', 150) });
+    const ben = person('b', 'Ben', { heightMm: 1740, levels: levels(1740), heightPlacement: { fractionBelow: 0.3, source: SRC, group: 'men' }, penis: pen('erect', 140) });
+    const ids = run([kai, ben]).map((l) => l.id.split(':')[0]!);
+    const firstPlacement = ids.indexOf('height-placement');
+    const lastReach = Math.max(...ids.map((x, i) => (x.startsWith('reach') ? i : -1)));
+    expect(lastReach).toBeGreaterThan(0);
+    expect(lastReach).toBeLessThan(firstPlacement);
+    expect(ids.lastIndexOf('height')).toBeLessThan(firstPlacement);
+    expect(ids.indexOf('penis')).toBeGreaterThan(ids.lastIndexOf('height-placement'));
+    expect(ids.filter((x) => x === 'height-placement')).toHaveLength(2);
+    const plain = run([person('k', 'Kai', { heightMm: 1860, levels: levels(1860), penis: pen('erect', 150) }), person('b', 'Ben', { heightMm: 1740, levels: levels(1740), penis: pen('erect', 140) })]);
+    expect(plain.some((l) => l.id.startsWith('height-placement'))).toBe(false);
+    expect(run([kai, ben]).filter((l) => !l.id.startsWith('height-placement')).map((l) => l.id)).toEqual(plain.map((l) => l.id));
+  });
+});
+
 describe('Füße', () => {
   it('Unterschied, EU-Größen und Hinweis auf Schuhgröße/Modell', () => {
     const lines = run([person('k', 'Kai', { footLengthMm: 280, footSource: 'measured' }), person('b', 'Ben', { footLengthMm: 260, footSource: 'shoeSize' })]);
@@ -629,7 +697,12 @@ describe('Wächter: keine Wertung von Körpern', () => {
         const fr = rnd();
         const fraction = fr < 0.1 ? rnd() * 0.002 : fr < 0.2 ? 1 - rnd() * 0.002 : fr < 0.25 ? [Number.NaN, -0.2, 1.5][Math.floor(rnd() * 3)]! : rnd();
         const placement = rnd() < 0.5 ? { fractionBelow: fraction, source: 'Veale et al. 2015' } : undefined;
+        // Einordnung der Körpergröße (Männer/Frauen, inkl. Extremen und ungültiger Werte)
+        const hf = rnd();
+        const heightFraction = hf < 0.1 ? rnd() * 0.002 : hf < 0.2 ? 1 - rnd() * 0.002 : hf < 0.25 ? [Number.NaN, -0.2, 1.5][Math.floor(rnd() * 3)]! : rnd();
+        const heightPlacement = rnd() < 0.6 ? { fractionBelow: heightFraction, source: 'Mikrozensus 2025', group: rnd() < 0.7 ? ('men' as const) : ('women' as const) } : undefined;
         return person(`p${k}`, names[(i + k) % names.length]!, {
+          ...(heightPlacement ? { heightPlacement } : {}),
           heightMm: h,
           heightAssumed: rnd() < 0.2,
           penis:
@@ -663,7 +736,7 @@ describe('Wächter: keine Wertung von Körpern', () => {
       }
     }
     expect(count).toBeGreaterThan(2000);
-    for (const k of ['penis', 'penis-pair', 'penis-placement', 'penis-growth', 'penis-flip', 'penis-object', 'group-rank-length', 'group-rank-girth', 'group-rank-volume']) {
+    for (const k of ['height-placement', 'penis', 'penis-pair', 'penis-placement', 'penis-growth', 'penis-flip', 'penis-object', 'group-rank-length', 'group-rank-girth', 'group-rank-volume']) {
       expect(kinds, k).toContain(k);
     }
   }, 30_000);
