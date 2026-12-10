@@ -34,6 +34,13 @@ export interface HumanBodyProps {
   /** Hauttextur verwenden (Standard: ja); sonst prozedurale Haut. */
   textured?: boolean;
   /**
+   * Einfärben (z. B. Personen „überlagert“): einfarbig statt Haut, mit `opacity` durchscheinend, ohne Augen.
+   * Reine Darstellung – die Geometrie (Maße) bleibt unverändert.
+   */
+  tint?: string;
+  /** Deckkraft mit `tint` (0 … 1, Standard 1). */
+  opacity?: number;
+  /**
    * Pose (z. B. aus `human/poses.ts`). Mit Angabe – auch `null` (= Ruhe) – wird der Körper geskinnt gerendert;
    * Wechsel der Pose ändern nur die Knochen (kein Neuaufbau).
    */
@@ -103,6 +110,8 @@ export function HumanBody({
   crop,
   showEyes = true,
   textured = true,
+  tint,
+  opacity = 1,
   pose,
   poseRef,
   children,
@@ -140,21 +149,26 @@ export function HumanBody({
   const manifest = useSkinManifest(useTex);
   const pick = useMemo(() => (manifest ? pickSkinTexture(skinColor, manifest.skins) : null), [manifest, skinColor]);
   const skinSet = useBodySkinSet(pick?.skin ?? null);
-  const tint = pick?.tint;
+
+  const skinTint = pick?.tint;
 
   const material = useMemo(() => {
-    const textures = useTex && skinSet && tint ? { map: skinSet.map, normalMap: skinSet.normalMap, tint } : undefined;
-    const m: THREE.Material = medical
-      ? new THREE.MeshStandardMaterial({ color: '#b9c4d2', roughness: 0.8 })
-      : createSkinMaterial({ mode: 'body', color: skinColor, accent: areolaColor, hairDensity, headHair, sss: 0.55, ...(crop ? { crop } : {}), ...(textures ? { textures } : {}) });
+    const textures = useTex && skinSet && skinTint ? { map: skinSet.map, normalMap: skinSet.normalMap, tint: skinTint } : undefined;
+    const see = opacity < 1;
+    const m: THREE.Material = tint
+      ? new THREE.MeshStandardMaterial({ color: tint, roughness: 0.55, transparent: see, opacity, depthWrite: !see })
+      : medical
+        ? new THREE.MeshStandardMaterial({ color: '#b9c4d2', roughness: 0.8 })
+        : createSkinMaterial({ mode: 'body', color: skinColor, accent: areolaColor, hairDensity, headHair, sss: 0.55, ...(crop ? { crop } : {}), ...(textures ? { textures } : {}) });
     m.clippingPlanes = clippingPlanes ?? null;
     m.clipShadows = true;
     return m;
-  }, [medical, skinColor, areolaColor, hairDensity, headHair, clippingPlanes, crop, useTex, skinSet, tint]);
+  }, [medical, skinColor, areolaColor, hairDensity, headHair, clippingPlanes, crop, useTex, skinSet, skinTint, tint, opacity]);
   useEffect(() => () => material.dispose(), [material]);
 
   const invalidate = useThree((st) => st.invalidate);
   useEffect(() => {
+    if (tint) return;
     // Kopfgeometrie für den Haaransatz bestimmen
     const p = human.positions;
     const eyeY = (human.landmarks.eyes[0]!.center[1] + human.landmarks.eyes[1]!.center[1]) / 2;
@@ -176,7 +190,7 @@ export function HumanBody({
       heightMm: human.achieved.heightMm,
     });
     invalidate();
-  }, [material, human, invalidate]);
+  }, [material, human, invalidate, tint]);
 
   const eyeMaterial = useMemo(
     () => new THREE.MeshPhysicalMaterial({ map: medical ? null : getEyeTexture(), color: medical ? '#d8dee6' : '#ffffff', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 }),
@@ -184,9 +198,10 @@ export function HumanBody({
   );
   useEffect(() => () => eyeMaterial.dispose(), [eyeMaterial]);
 
+  const eyes = showEyes && !tint;
   if (skel) {
     return (
-      <SkinnedHuman human={human} skel={skel} geometry={geometry} material={material} eyeMaterial={eyeMaterial} showEyes={showEyes} pose={pose ?? null} poseRef={poseRef}>
+      <SkinnedHuman human={human} skel={skel} geometry={geometry} material={material} eyeMaterial={eyeMaterial} showEyes={eyes} pose={pose ?? null} poseRef={poseRef}>
         {children}
       </SkinnedHuman>
     );
@@ -194,7 +209,7 @@ export function HumanBody({
   return (
     <group>
       <mesh geometry={geometry} material={material} castShadow receiveShadow />
-      {showEyes && human.landmarks.eyes.map((e, i) => (
+      {eyes && human.landmarks.eyes.map((e, i) => (
         <mesh key={i} position={e.center} material={eyeMaterial}>
           <sphereGeometry args={[e.radius * 0.86, 40, 28]} />
         </mesh>

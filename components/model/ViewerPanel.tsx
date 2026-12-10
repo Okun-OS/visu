@@ -49,10 +49,34 @@ export interface ViewerPanelProps {
   refitKey?: string;
   /** Eigener Schlüssel für das automatische Einpassen (siehe ModelViewer). */
   fitKey?: string;
+  /** Kamera-Einstellung einer Animation (siehe ModelViewer). */
+  cameraShot?: ModelViewerProps['cameraShot'];
+  /** Drehteller (rad/s, 0 = aus). */
+  orbitSpeed?: number;
+  /** Erhöhen löst „Bild speichern“ aus (z. B. am Ende des Fotobox-Countdowns). */
+  photoToken?: number;
 }
 
 /** Viewer mit Werkzeugleiste (Ansicht, Darstellung, Raster, Maße, Einpassen, 1:1) und WebGL-Fallback. */
-export function ViewerPanel({ models, references, view, onViewChange, fallback, ariaLabel, toolbarExtra, overlay, showBasePlane, height, extra, extraBounds, refitKey, fitKey }: ViewerPanelProps) {
+export function ViewerPanel({
+  models,
+  references,
+  view,
+  onViewChange,
+  fallback,
+  ariaLabel,
+  toolbarExtra,
+  overlay,
+  showBasePlane,
+  height,
+  extra,
+  extraBounds,
+  refitKey,
+  fitKey,
+  cameraShot,
+  orbitSpeed,
+  photoToken,
+}: ViewerPanelProps) {
   const settings = useSettings();
   const t = useT();
   const tv = t.studio.viewer;
@@ -71,6 +95,14 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
     });
     if (!ok) toast.error(tv.imageFailed);
   };
+  // Fotobox: Bild speichern, sobald der Zähler steigt (nicht beim ersten Anzeigen)
+  const lastPhoto = useRef(photoToken ?? 0);
+  useEffect(() => {
+    if (photoToken === undefined || photoToken === lastPhoto.current) return;
+    lastPhoto.current = photoToken;
+    void saveImage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photoToken]);
   const [oneToOne, setOneToOne] = useState(false);
   // Wird nur clientseitig gerendert (AppShell wartet auf Hydration); WebGL einmalig prüfen.
   const [webgl] = useState<boolean | null>(() => (typeof window === 'undefined' ? null : hasWebGL()));
@@ -168,6 +200,8 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
             {...(extraBounds ? { extraBounds } : {})}
             {...(refitKey !== undefined ? { refitKey } : {})}
             {...(fitKey !== undefined ? { fitKey } : {})}
+            {...(cameraShot ? { cameraShot } : {})}
+            {...(orbitSpeed ? { orbitSpeed } : {})}
             fallback={<div className="viewer-fallback">{fallback}</div>}
           />
         ) : null}
