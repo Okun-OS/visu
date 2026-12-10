@@ -41,7 +41,7 @@ async function register(page: Page, pseudonym: string): Promise<void> {
   await page.getByTestId('register-consent-adult').check();
   await page.getByTestId('register-submit').click();
   // Wiederherstellungsschlüssel wird einmal angezeigt (modal) – als gespeichert bestätigen
-  const recovery = page.getByTestId('recovery-key-dialog');
+  const recovery = page.locator('[data-testid="recovery-key-dialog"][open]');
   await expect(recovery.or(page.getByTestId('community-overview')).first()).toBeVisible({ timeout: 60_000 });
   if (await recovery.isVisible()) {
     await page.getByTestId('recovery-key-saved').check();
@@ -226,18 +226,31 @@ test('Verifizierung komplett: Foto-Messung → einreichen → Moderation bestät
   await user.getByTestId('photo-measure-dialog').waitFor();
   await user.getByTestId('pm-file-camera').setInputFiles({ name: 'messung.jpg', mimeType: 'image/jpeg', buffer: await rulerPhoto(user) });
   await user.getByTestId('pm-canvas').waitFor();
+  // Erst messen, wenn die Zeichenfläche ihre Größe nicht mehr ändert (unter Last wächst der Dialog noch nach dem Laden)
+  const stableBox = async () => {
+    let prev = await user.getByTestId('pm-canvas').boundingBox();
+    for (let i = 0; i < 40; i++) {
+      await user.waitForTimeout(150);
+      const cur = await user.getByTestId('pm-canvas').boundingBox();
+      if (prev && cur && prev.x === cur.x && prev.y === cur.y && prev.width === cur.width && prev.height === cur.height) return cur;
+      prev = cur;
+    }
+    return prev;
+  };
   const screen = async () => {
-    const box = (await user.getByTestId('pm-canvas').boundingBox())!;
+    const box = (await stableBox())!;
     const s = Math.min(box.width / 1600, box.height / 1000);
     return (x: number, y: number) => ({ x: box.x + (box.width - 1600 * s) / 2 + x * s, y: box.y + (box.height - 1000 * s) / 2 + y * s });
   };
-  let P = await screen();
-  await user.mouse.click(P(300, 440).x, P(300, 440).y);
-  await user.mouse.click(P(700, 440).x, P(700, 440).y);
+  const clickAt = async (x: number, y: number) => {
+    const P = await screen();
+    await user.mouse.click(P(x, y).x, P(x, y).y);
+  };
+  await clickAt(300, 440);
+  await clickAt(700, 440);
   await user.getByTestId('pm-next').click();
-  P = await screen();
-  await user.mouse.click(P(300, 465).x, P(300, 465).y);
-  await user.mouse.click(P(848, 530).x, P(848, 530).y);
+  await clickAt(300, 465);
+  await clickAt(848, 530);
   await user.getByTestId('pm-evaluate').click();
   await expect(user.getByTestId('pm-result-value')).toContainText('13,7');
   await user.getByTestId('pm-apply').click();
