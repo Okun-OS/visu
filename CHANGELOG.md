@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.0 – 2026-12-10 (Größenvergleich erweitert, Foto-Messung, Altersprüfung und Verifizierung)
+
+### Hinzugefügt
+- **Männer zum Größenvergleich** (Mann Ø 180,3 cm laut Mikrozensus 2025, 18–59 Jahre; klein 169,0 / groß 191,6 cm)
+- **Einordnung der Körpergröße** („größer als etwa 80 % der Männer in Deutschland“) und **Proportionen-Vergleich**
+  (Innenbein, Hüfthöhe, Schulter- und Hüftbreite, Fuß im Verhältnis zur Größe, mit Mittelwerten von Männern/Frauen)
+- **Schuhe/Absätze und Podest** je Person, „Auf Augenhöhe bringen“, **Raum-Referenzen** in Originalgröße
+  (Türrahmen mit lichter Höhe 1,97 m nach DIN 18100, Küchenarbeitsplatte, Bartisch, Basketballkorb, Decke, Hängeschrank)
+- **Skelett und Posen** für den realistischen Körper (Gehen, Arm hoch, Ducken, Kopf drehen, Blickkontakt) als
+  Grundlage für Animationen
+- **Bild speichern**: 3D-Ansicht mit Beschriftungen als PNG
+- **Mit Foto messen** (Studio): Körpergröße, Penislänge und -umfang per Foto mit Zollstock/Maßband; Maßstab über zwei
+  Skalenmarken, Punkte mit Lupe; das Foto bleibt auf dem Gerät; Kennzeichnung „foto-gemessen“
+- **Echte Altersprüfung** über einen externen Anbieter (austauschbar, z. B. OpenID Connect; Selfie-Altersschätzung oder
+  Online-Ausweis), gespeichert wird nur „bestätigt am … über …“
+- **Verifizierung durch Moderation**: Foto Ende-zu-Ende-verschlüsselt für Moderatoren einreichen, Prüfung im Browser,
+  Foto wird nach Entscheidung sofort gelöscht (spätestens nach 14 Tagen); Abzeichen „verifiziert“ in Galerie und
+  Ranglisten, Filter „nur verifizierte“; abgeschaltet, bis ein Altersprüfdienst angebunden ist (`VISU_VERIFICATION`)
+
 ## 0.11.0 – 2026-12-10 (Frauen zum Größenvergleich, Rücken an Rücken mit Berührung, direktere Kommentare)
 
 ### Hinzugefügt

@@ -63,6 +63,8 @@ export default defineConfig({
         COOKIE_SECURE: '0',
         AGE_VERIFICATION: 'mock',
         VISU_VERIFICATION: '1',
+        // Erstes Konto mit diesem Pseudonym wird Admin (darf moderieren) – für den Verifizierungs-Durchlauf
+        VISU_BOOTSTRAP_ADMINS: 'PruefModE2E',
         NODE_ENV: 'test',
         VISU_RATE_LIMIT_SCALE: '50',
       },

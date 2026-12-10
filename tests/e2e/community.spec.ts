@@ -158,3 +158,118 @@ test('Altersbestätigung über den Test-Anbieter, danach Bereich „Verifizierun
   await expect(page.getByTestId('verification-session-empty')).toBeVisible();
   await ctx.close();
 });
+
+/** Konto auf dem Server mit Test-Altersprüfdienst: registrieren und Alter über den Anbieter-Ablauf bestätigen. */
+async function ageVerifiedPerson(browser: Browser, pseudonym: string): Promise<Page> {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await confirmAgeBeforeLoad(page);
+  await enableOnline(page, MOCK_AGE_SERVER);
+  await register(page, pseudonym);
+  await page.goto('/community/?view=account');
+  await page.getByTestId('age-start').click();
+  await page.getByTestId('mock-age-adult').click();
+  await page.waitForURL(/\/community\/\?view=account/);
+  await expect(page.getByTestId('age-status')).toHaveAttribute('data-verified', 'true', { timeout: 30_000 });
+  return page;
+}
+
+/** Synthetisches Foto: Lineal oben am Schaft (1 mm = 4 px ab x = 300), Spitze bei x = 848 → 13,7 cm. */
+async function rulerPhoto(page: Page): Promise<Buffer> {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 1600;
+    c.height = 1000;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#20252c';
+    g.fillRect(0, 0, 1600, 1000);
+    g.fillStyle = '#b98d6f';
+    g.fillRect(0, 0, 300, 1000);
+    g.fillStyle = '#c49a7c';
+    g.beginPath();
+    g.roundRect(290, 468, 558, 124, 60);
+    g.fill();
+    g.fillStyle = '#f5f1e6';
+    g.fillRect(290, 395, 880, 70);
+    g.strokeStyle = '#222';
+    g.lineWidth = 2;
+    for (let mm = 0; mm <= 210; mm++) {
+      const x = 300 + mm * 4;
+      g.beginPath();
+      g.moveTo(x, 465);
+      g.lineTo(x, 465 - (mm % 10 === 0 ? 34 : 14));
+      g.stroke();
+    }
+    return c.toDataURL('image/jpeg', 0.92).split(',')[1]!;
+  });
+  return Buffer.from(b64, 'base64');
+}
+
+test('Verifizierung komplett: Foto-Messung → einreichen → Moderation bestätigt → „verifiziert“', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const suffix = Date.now().toString(36).slice(-5);
+  // Moderation zuerst: Fotos werden für alle prüfberechtigten (altersbestätigten) Moderatoren verschlüsselt
+  const mod = await ageVerifiedPerson(browser, 'PruefModE2E');
+  const user = await ageVerifiedPerson(browser, `Mess${suffix}`);
+
+  // Studio: Penislänge mit Foto messen (Kamera-Eingabe), Maßstab 0–100 mm, Punkte Ansatz und Spitze
+  await user.getByRole('link', { name: 'Studio' }).first().click();
+  await user.getByTestId('photo-measure-penisLength').scrollIntoViewIfNeeded();
+  await user.getByTestId('photo-measure-penisLength').click();
+  await user.getByTestId('photo-measure-dialog').waitFor();
+  await user.getByTestId('pm-file-camera').setInputFiles({ name: 'messung.jpg', mimeType: 'image/jpeg', buffer: await rulerPhoto(user) });
+  await user.getByTestId('pm-canvas').waitFor();
+  const screen = async () => {
+    const box = (await user.getByTestId('pm-canvas').boundingBox())!;
+    const s = Math.min(box.width / 1600, box.height / 1000);
+    return (x: number, y: number) => ({ x: box.x + (box.width - 1600 * s) / 2 + x * s, y: box.y + (box.height - 1000 * s) / 2 + y * s });
+  };
+  let P = await screen();
+  await user.mouse.click(P(300, 440).x, P(300, 440).y);
+  await user.mouse.click(P(700, 440).x, P(700, 440).y);
+  await user.getByTestId('pm-next').click();
+  P = await screen();
+  await user.mouse.click(P(300, 465).x, P(300, 465).y);
+  await user.mouse.click(P(848, 530).x, P(848, 530).y);
+  await user.getByTestId('pm-evaluate').click();
+  await expect(user.getByTestId('pm-result-value')).toContainText('13,7');
+  await user.getByTestId('pm-apply').click();
+  await expect(user.getByTestId('photo-measure-dialog')).toHaveCount(0);
+
+  // Ohne Neuladen (die Messung liegt nur im Arbeitsspeicher) zu „Meine Modellkarten“ → Verifizierung
+  await user.getByRole('link', { name: 'Community' }).first().click();
+  await user.getByTestId('community-tab-myCards').click();
+  await expect(user.getByTestId('verification-section')).toBeVisible();
+  const blockers = user.getByTestId('verification-blockers');
+  if (await blockers.isVisible()) {
+    await blockers.getByTestId('unlock-password').fill(PASSWORD);
+    await blockers.getByTestId('unlock-submit').click();
+    await expect(blockers).toHaveCount(0, { timeout: 60_000 });
+  }
+  await expect(user.getByTestId('verification-session')).toBeVisible();
+  await user.locator('[data-testid^=verification-submit-]').first().click();
+  await expect(user.getByTestId('verification-dialog')).toBeVisible();
+  await user.getByTestId('verification-consent').check();
+  await user.getByTestId('verification-confirm').click();
+  await expect(user.locator('[data-testid^=verification-sub-]').first()).toHaveAttribute('data-status', 'pending', { timeout: 30_000 });
+
+  // Moderation: Warteschlange → Foto wird im Browser entschlüsselt → bestätigen
+  await mod.goto('/community/?view=moderation');
+  await mod.getByTestId('mod-tabs').getByRole('radio', { name: /Verifizierung/ }).click();
+  const unlock = mod.getByTestId('unlock-password');
+  if (await unlock.first().isVisible().catch(() => false)) {
+    await unlock.first().fill(PASSWORD);
+    await mod.getByTestId('unlock-submit').first().click();
+  }
+  const queue = mod.getByTestId('mod-verification-queue');
+  await expect(queue).toBeVisible({ timeout: 60_000 });
+  await queue.getByRole('button').first().click();
+  await expect(mod.getByTestId('mod-verification-photo')).toBeVisible({ timeout: 60_000 });
+  await expect(mod.getByTestId('mod-verification-claimed')).toContainText('13,7');
+  await mod.getByTestId('mod-verification-approve').click();
+
+  // Nutzer: Wert gilt als verifiziert
+  await user.getByTestId('community-tab-overview').click();
+  await user.getByTestId('community-tab-myCards').click();
+  await expect(user.getByTestId('verification-verified')).toContainText('13,7', { timeout: 30_000 });
+});
