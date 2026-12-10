@@ -109,6 +109,25 @@ describe('Szenenpläne', () => {
     }
   });
 
+  it('Einlaufen als Paar (Seitenansicht): jede Person von ihrer Seite, Ende am Platz', () => {
+    const a = person('a', 1800, 0, 0, 0);
+    const b = person('b', 1700, -300, 0, Math.PI);
+    const pctx: BuildContext = { persons: [a, b], arrangement: 'backToBack', door: null, aspect: 1.6 };
+    const plan = buildScene('walkIn', pctx, 11)!;
+    expect(plan.frame('a', 0)!.motion.x).toBeGreaterThan(2000);
+    expect(plan.frame('b', 0)!.motion.x).toBeLessThan(-2000);
+    expect(plan.frame('a', 0)!.motion.z).toBeCloseTo(0, 6);
+    const ea = plan.frame('a', plan.duration)!.motion;
+    const eb = plan.frame('b', plan.duration)!.motion;
+    expect(ea.x).toBeCloseTo(0, 6);
+    expect(eb.x).toBeCloseTo(-300, 6);
+    expect(Math.cos(eb.yaw)).toBeCloseTo(-1, 6);
+    // Messlatte „Rücken an Rücken“: Pfosten vor der Person (dahinter steht die andere)
+    const m = buildScene('measure', pctx, 12)!;
+    if (m.visuals.kind === 'measure') expect(m.visuals.items.map((i) => i.postSide)).toEqual(['front', 'front']);
+    if (buildScene('measure', ctx, 13)!.visuals.kind === 'measure') expect((buildScene('measure', ctx, 13)!.visuals as { items: { postSide: string }[] }).items[0]!.postSide).toBe('back');
+  });
+
   it('Messlatte: Scheitel = Körpergröße + Anhebung; Wachsen endet mit Maßstab 1', () => {
     const m = buildScene('measure', ctx, 2)!;
     expect(m.visuals.kind).toBe('measure');

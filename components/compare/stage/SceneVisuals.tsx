@@ -45,9 +45,11 @@ function MeasureVisuals({ plan, clock, unit, sound }: { plan: Extract<ScenePlan[
   const geo = useMemo(() => {
     return plan.items.map((it) => {
       const top = it.heightMm + it.standMm;
-      const postX = Math.min(it.backX, it.crown[0] - 120) - 45;
-      const front = it.crown[0] + 150;
-      return { top, postX, front, postH: top + 460, barLen: front - postX, barX: (front + postX) / 2 };
+      // Pfosten hinter (oder bei „Rücken an Rücken“ vor) der Person, Latte reicht über den Scheitel
+      const back = it.postSide === 'back';
+      const postX = back ? Math.min(it.backX, it.crown[0] - 120) - 45 : Math.max(it.frontX, it.crown[0] + 120) + 45;
+      const front = back ? it.crown[0] + 150 : it.crown[0] - 150;
+      return { top, postX, front, postH: top + 460, barLen: Math.abs(front - postX), barX: (front + postX) / 2 };
     });
   }, [plan.items]);
   useFrame(() => {
@@ -114,7 +116,7 @@ function MeasureVisuals({ plan, clock, unit, sound }: { plan: Extract<ScenePlan[
                   metalness={0.2}
                 />
               </mesh>
-              <mesh position={[g.front - 4, 9, 0]}>
+              <mesh position={[g.front + (g.front > g.postX ? -4 : 4), 9, 0]}>
                 <boxGeometry args={[8, 22, 232]} />
                 <meshStandardMaterial color={it.color} roughness={0.4} />
               </mesh>

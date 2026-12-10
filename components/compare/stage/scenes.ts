@@ -15,13 +15,16 @@ import {
   encounterPlan,
   gaze,
   GROW_TIMING,
+  headingYaw,
   growHeight,
   growStartMm,
   measureDuration,
   measureSchedule,
   motionAt,
+  movesEnd,
   REACH_TIMING,
   walkInPlan,
+  walkTo,
   type Move,
   type MotionState,
   type Spot,
@@ -60,8 +63,11 @@ export interface MeasureItem {
   /** Platz (mit Anhebung) für die Weltlage von Latte und Pfosten. */
   placed: Placed;
   crown: Vec3;
-  /** Rückseite des Körpers (lokal x) – dort steht der Pfosten. */
+  /** Rückseite und Vorderseite des Körpers (lokal x). */
   backX: number;
+  frontX: number;
+  /** Pfosten hinter der Person; „Rücken an Rücken“ davor (dahinter steht die andere Person). */
+  postSide: 'back' | 'front';
   heightMm: number;
   standMm: number;
   drop: number;
@@ -183,7 +189,18 @@ function withMoves(byId: Map<string, Move[]>, slots: Map<string, Spot>, extra?: 
 
 function walkIn(ctx: BuildContext, token: number): ScenePlan {
   const slots = ctx.persons.map((s) => s.slot);
-  const plan = walkInPlan(slots);
+  let plan: { moves: Move[][]; duration: number };
+  if (ctx.arrangement === 'sideBySide' || slots.length < 2) plan = walkInPlan(slots);
+  else {
+    // Paar (Seitenansicht): jede Person kommt von ihrer eigenen Seite herein
+    const cx = slots.reduce((a, s) => a + s.x, 0) / slots.length;
+    const moves = slots.map((s, i) => {
+      const out = Math.sign(s.x - cx) || (i === 0 ? -1 : 1);
+      const from: Spot = { x: s.x + out * 2600, z: s.z, yaw: headingYaw(-out, 0) };
+      return walkTo(from, [s], { start: i * 0.35, finalYaw: s.yaw });
+    });
+    plan = { moves, duration: Math.max(...moves.map(movesEnd)) };
+  }
   const byId = new Map(ctx.persons.map((s, i) => [s.p.id, plan.moves[i]!]));
   return {
     kind: 'walkIn',
@@ -204,6 +221,8 @@ function measure(ctx: BuildContext, token: number): ScenePlan {
     placed: placedAt(s.slot, s.p.standMm),
     crown: s.kit.crown,
     backX: s.p.bb.min[0],
+    frontX: Math.max(s.p.bb.max[0], s.p.foot.tipX),
+    postSide: ctx.arrangement === 'backToBack' && ctx.persons.length === 2 ? 'front' : 'back',
     heightMm: s.p.heightMm,
     standMm: s.p.standMm,
     ...sched[i]!,
