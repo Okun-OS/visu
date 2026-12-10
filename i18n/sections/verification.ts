@@ -46,6 +46,7 @@ const de = {
         'Lineal oder Zollstock oben (dorsal) auflegen und mit dem Nullpunkt fest gegen das Schambein drücken – „Knochen-gedrückt, gerade Strecke“.',
         'Von der Seite fotografieren: Kamera auf gleicher Höhe, rechtwinklig zum Lineal, etwa 30–50 cm entfernt.',
         'Skala und Spitze müssen scharf und gut lesbar sein. Danach im Foto zwei Skalenmarken (z. B. 0 und 10 cm), den Nullpunkt am Schambein und die Spitze antippen.',
+        'Für die Prüfung per Umriss (ohne Foto an die Moderation): vor einem glatten, einfarbigen Tuch (z. B. blau, grün, weiß oder grau) bei gutem Licht fotografieren, keine Hand neben dem Schaft.',
       ],
       penisGirth: [
         'Weiches Maßband (Schneidermaßband) einmal um den Schaft an der gewählten Stelle legen – anliegend, ohne einzuschnüren.',
@@ -184,6 +185,7 @@ const en: Section = {
         'Lay a ruler or folding ruler on top (dorsal side) and press its zero firmly against the pubic bone – “bone-pressed, straight”.',
         'Photograph from the side: camera at the same height, at a right angle to the ruler, about 30–50 cm away.',
         'Scale and tip must be sharp and readable. Then tap two scale marks (e.g. 0 and 10 cm), the zero at the pubic bone and the tip.',
+        'For the outline check (no photo sent to the moderators): take the photo in front of a smooth, single-colour cloth (e.g. blue, green, white or grey) in good light, with no hand next to the shaft.',
       ],
       penisGirth: [
         'Wrap a soft tape measure (tailor’s tape) once around the shaft at the chosen position – snug, without constricting.',
@@ -320,6 +322,7 @@ const fr: Section = {
         'Poser une règle ou un mètre pliant sur le dessus (face dorsale) et appuyer fermement le zéro contre l’os pubien – « appuyé sur l’os, en ligne droite ».',
         'Photographier de côté : appareil à la même hauteur, perpendiculaire à la règle, à environ 30–50 cm.',
         'Graduation et extrémité doivent être nettes et lisibles. Ensuite, toucher deux graduations (p. ex. 0 et 10 cm), le zéro à l’os pubien et l’extrémité.',
+        'Pour le contrôle par contour (aucune photo envoyée à la modération) : photographier devant un tissu lisse et uni (p. ex. bleu, vert, blanc ou gris), avec une bonne lumière, sans main à côté de la verge.',
       ],
       penisGirth: [
         'Passer un mètre ruban souple (de couturière) une fois autour de la verge à l’endroit choisi – ajusté, sans serrer.',

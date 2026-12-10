@@ -353,6 +353,11 @@ export interface VerificationBinding {
   ownerId: string;
   kind: string;
   valueMm: number;
+  /**
+   * Ergänzung (0.17.0): Umrissbild statt Foto. Wird mit gebunden (Foto-Bindung unverändert): Gibt der Server einen
+   * Umriss als Foto aus oder umgekehrt, scheitert die Entschlüsselung.
+   */
+  evidence?: 'photo' | 'silhouette';
 }
 
 export interface ModeratorRecipient {
@@ -376,7 +381,8 @@ export interface ModeratorEnvelope {
 
 function contentAad(b: VerificationBinding): Bytes {
   if (!Number.isFinite(b.valueMm)) throw new CryptoFailure('invalid_input');
-  return enc.encode(`${VERIFY_INFO}|content|${b.ownerId}|${b.kind}|${String(b.valueMm)}`) as Bytes;
+  const suffix = b.evidence === 'silhouette' ? '|silhouette' : '';
+  return enc.encode(`${VERIFY_INFO}|content|${b.ownerId}|${b.kind}|${String(b.valueMm)}${suffix}`) as Bytes;
 }
 
 function wrapAad(ownerId: string, moderatorId: string): Bytes {

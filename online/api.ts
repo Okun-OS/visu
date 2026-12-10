@@ -9,7 +9,7 @@
  *   beschränkt (`QUERY_KEYS`); alles andere wird abgelehnt.
  */
 import { z } from 'zod';
-import type { MeasurementKind } from '@/domain/verification/types';
+import type { MeasurementKind, VerificationEvidence } from '@/domain/verification/types';
 import {
   AgeStartResponseSchema,
   API_PREFIX,
@@ -103,7 +103,7 @@ export const CLIENT_HEADER_VALUE = '1';
 
 /** Erlaubte Abfrageschlüssel (Paging, Sortierung, Filter-Aufzählungen, Suche). Keine Messwerte. */
 /** `before`/`after` sind Nachrichten-IDs (Cursor), `inviteCode` der Einladungscode eines Wettbewerbs. */
-export const QUERY_KEYS = ['page', 'sort', 'metric', 'state', 'lengthReference', 'direction', 'categoryId', 'groupId', 'q', 'owner', 'status', 'mine', 'before', 'after', 'limit', 'inviteCode', 'verified', 'kind'] as const;
+export const QUERY_KEYS = ['page', 'sort', 'metric', 'state', 'lengthReference', 'direction', 'categoryId', 'groupId', 'q', 'owner', 'status', 'mine', 'before', 'after', 'limit', 'inviteCode', 'verified', 'kind', 'evidence'] as const;
 type QueryKey = (typeof QUERY_KEYS)[number];
 export type Query = Partial<Record<QueryKey, string | number | boolean | undefined>>;
 
@@ -317,7 +317,8 @@ export function createApi(opts: ApiOptions) {
     // --------------------------------------------------------- Altersbestätigung und Verifizierung (ADR-0019) --
     /** Startet die Altersbestätigung beim Anbieter; die App leitet danach auf `url` weiter. */
     ageStart: () => call('ageStart', { body: {}, schema: AgeStartResponseSchema }),
-    verificationKeys: (kind?: MeasurementKind) => call('verificationKeys', { schema: ModeratorKeyListSchema, ...(kind ? { query: { kind } } : {}) }),
+    verificationKeys: (kind?: MeasurementKind, evidence?: VerificationEvidence) =>
+      call('verificationKeys', { schema: ModeratorKeyListSchema, ...(kind ? { query: { kind, ...(evidence ? { evidence } : {}) } } : {}) }),
     verificationMine: () => call('verificationMine', { schema: MyVerificationsSchema }),
     verificationSubmit: (input: z.input<typeof VerificationSubmitSchema>) =>
       call('verificationSubmit', { body: input, bodySchema: VerificationSubmitSchema, schema: VerificationSubmissionSchema }),

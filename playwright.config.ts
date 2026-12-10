@@ -7,6 +7,8 @@ export const API_PORT = 8791;
 export const API_MOCK_AGE_PORT = 8792;
 /** Dritter Server im Kontomodus (`VISU_ACCOUNT_REQUIRED=1`): ohne Anmeldung nur „Modell bauen“. */
 export const API_ACCOUNT_PORT = 8793;
+/** Vierter Server: Selbstauskunft (`AGE_VERIFICATION=self`) mit Verifizierung – Penislänge nur per Umriss (0.17.0). */
+export const API_SELF_VERIFY_PORT = 8794;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -69,6 +71,27 @@ export default defineConfig({
         VISU_VERIFICATION: '1',
         // Erstes Konto mit diesem Pseudonym wird Admin (darf moderieren) – für den Verifizierungs-Durchlauf
         VISU_BOOTSTRAP_ADMINS: 'PruefModE2E',
+        VISU_ACCOUNT_REQUIRED: '0',
+        NODE_ENV: 'test',
+        VISU_RATE_LIMIT_SCALE: '50',
+      },
+    },
+    {
+      // Selbstauskunft mit Verifizierung: Körpergröße und Penislänge per Umriss prüfbar, Penisfotos gesperrt;
+      // Moderation ohne echte Altersbestätigung (Bootstrap-Admin) sieht nur Körpergröße und Umrisse
+      command: `node --no-warnings node_modules/tsx/dist/cli.mjs server/src/main.ts`,
+      url: `http://127.0.0.1:${API_SELF_VERIFY_PORT}/api/v1/health`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        PORT: String(API_SELF_VERIFY_PORT),
+        HOST: '127.0.0.1',
+        VISU_DB: ':memory:',
+        VISU_APP_ORIGIN: `http://127.0.0.1:${PORT}`,
+        COOKIE_SECURE: '0',
+        AGE_VERIFICATION: 'self',
+        VISU_VERIFICATION: '1',
+        VISU_BOOTSTRAP_ADMINS: 'UmrissModE2E',
         VISU_ACCOUNT_REQUIRED: '0',
         NODE_ENV: 'test',
         VISU_RATE_LIMIT_SCALE: '50',

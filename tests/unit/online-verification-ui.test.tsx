@@ -17,6 +17,13 @@ import { toCardContent } from '@/online/publish';
 import { useOnline } from '@/online/session';
 import { usePhotoMeasurements } from '@/state/photoMeasurements';
 import { useSettings } from '@/state/settings';
+import { decodeToImageData } from '@/components/verification/image';
+import type * as ImageModule from '@/components/verification/image';
+import { inspectSilhouettePng, prepareSilhouette } from '@/online/verification';
+import { syntheticPhoto } from '../fixtures/syntheticPenisPhoto';
+
+// jsdom hat keine Bilddecodierung: Pixel des Fotos kommen aus dem synthetischen Testbild
+vi.mock('@/components/verification/image', async (orig) => ({ ...(await orig<typeof ImageModule>()), decodeToImageData: vi.fn() }));
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
@@ -165,9 +172,11 @@ describe('Verifizierung einreichen', () => {
     render(<CommunityPage />);
     const blockers = await screen.findByTestId('verification-blockers');
     await waitFor(() => expect(blockers.dataset.blockers).toBe('locked'));
-    expect((screen.getByTestId('verification-submit-pm1') as HTMLButtonElement).disabled).toBe(true);
-    // Penismaß ohne echte Altersbestätigung: eigener Hinweis am Eintrag (Körpergröße ginge mit Selbstauskunft)
-    expect(screen.getByTestId('verification-needs-age-pm1').textContent).toContain('echter Altersbestätigung');
+    // Penislänge ohne echte Altersbestätigung: kein Foto-Knopf, stattdessen „Als Umriss einreichen“ (gesperrt, solange
+    // der Schlüssel fehlt) und ein Hinweis, dass nur der Umriss gesendet wird
+    expect(screen.queryByTestId('verification-submit-pm1')).toBeNull();
+    expect((screen.getByTestId('verification-silhouette-pm1') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('verification-needs-age-pm1').textContent).toContain('als Umriss');
     expect(screen.getByTestId('verification-item-pm1').textContent).toContain('Zollstock leicht schräg');
   });
 
@@ -294,5 +303,171 @@ describe('Prüfwarteschlange', () => {
     fireEvent.click(screen.getByTestId('mod-verification-approve'));
     await waitFor(() => expect(decision).toEqual({ decision: 'approve', reason: '' }));
     await waitFor(() => expect(screen.queryByTestId('mod-verification-review')).toBeNull());
+  });
+});
+
+describe('Umriss-Prüfung (Ergänzung 0.17.0)', () => {
+  const photo = syntheticPhoto({ ppm: 3, width: 900, height: 520, skin: 'light', background: 'green' });
+
+  it('Selbstauskunft: „Als Umriss einreichen“ zeigt die Vorschau und sendet nur das geprüfte Umrissbild', async () => {
+    vi.mocked(decodeToImageData).mockResolvedValue(photo.image as unknown as ImageData);
+    const mk = await generateKeyPair();
+    const modKey = await importPrivateKey(mk.privateJwk);
+    const own = await generateKeyPair();
+    let submitted: { envelope: ModeratorEnvelope; evidence?: string; consent: boolean } | null = null;
+    handler = (m, p, body, url) => {
+      if (p === '/me') return { status: 200, body: meOf(A, false) };
+      if (p === '/health') return health({ ageVerification: 'self' });
+      if (p === '/cards') return { status: 200, body: [] };
+      if (p === '/verification/mine') return mineEmpty;
+      if (p === '/verification/moderator-keys') {
+        if (url.searchParams.get('evidence') !== 'silhouette') return { status: 403, body: { error: 'age_verification_required' } };
+        return { status: 200, body: { items: [{ moderatorId: M.id, publicKey: mk.publicJwk }] } };
+      }
+      if (m === 'POST' && p === '/verification/submissions') {
+        submitted = body as typeof submitted;
+        return {
+          status: 201,
+          body: { id: 's1', kind: 'penisLength', valueMm: photo.measurement.valueMm, protocol: { state: 'erect', lengthReference: 'bonePressed' }, status: 'pending', reason: null, createdAt: '2026-12-09T10:00:00.000Z', expiresAt: '2026-12-23T10:00:00.000Z', decidedAt: null, evidence: 'silhouette' },
+        };
+      }
+      return undefined;
+    };
+    usePhotoMeasurements.getState().add({ id: 'pm1', profileId: null, measurement: photo.measurement, image: new Blob([jpeg()], { type: 'image/jpeg' }) });
+    at('?view=mycards');
+    render(<CommunityPage />);
+    await waitFor(() => expect(useOnline.getState().me?.user.id).toBe(A.id));
+    useOnline.getState().setPrivateKey(await importPrivateKey(own.privateJwk));
+    const button = await screen.findByTestId('verification-silhouette-pm1');
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+    expect(await screen.findByTestId('silhouette-preview')).toBeTruthy();
+    expect(screen.getByTestId('verification-dialog').textContent).toContain('nur der Umriss');
+    const confirm = screen.getByTestId('verification-confirm') as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('verification-consent'));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(submitted).not.toBeNull());
+    expect(submitted!.evidence).toBe('silhouette');
+    const plain = await decryptForModerator(
+      modKey,
+      M.id,
+      { iv: submitted!.envelope.iv, ct: submitted!.envelope.ct, key: submitted!.envelope.keys[0]! },
+      { ownerId: A.id, kind: 'penisLength', valueMm: photo.measurement.valueMm, evidence: 'silhouette' },
+    );
+    // Gesendet wird ein gültiges Umrissbild – kein JPEG/Foto
+    expect(plain[0]).toBe(0x89);
+    expect((await inspectSilhouettePng(plain, photo.measurement)).ok).toBe(true);
+    expect(requests.some((r) => r.path === '/verification/moderator-keys' && new URL(r.url).searchParams.get('evidence') !== 'silhouette')).toBe(false);
+  });
+
+  it('kein sauberer Umriss (hautfarbener Untergrund) → Hinweis zum Neu-Aufnehmen, nichts wird gesendet', async () => {
+    const bad = syntheticPhoto({ ppm: 3, width: 900, height: 520, skin: 'medium', background: 'skintone' });
+    vi.mocked(decodeToImageData).mockResolvedValue(bad.image as unknown as ImageData);
+    handler = (_m, p) => {
+      if (p === '/me') return { status: 200, body: meOf(A, false) };
+      if (p === '/health') return health({ ageVerification: 'self' });
+      if (p === '/cards') return { status: 200, body: [] };
+      if (p === '/verification/mine') return mineEmpty;
+      return undefined;
+    };
+    usePhotoMeasurements.getState().add({ id: 'pm1', profileId: null, measurement: bad.measurement, image: new Blob([jpeg()], { type: 'image/jpeg' }) });
+    const own = await generateKeyPair();
+    at('?view=mycards');
+    render(<CommunityPage />);
+    await waitFor(() => expect(useOnline.getState().me?.user.id).toBe(A.id));
+    useOnline.getState().setPrivateKey(await importPrivateKey(own.privateJwk));
+    const button = await screen.findByTestId('verification-silhouette-pm1');
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+    const failed = await screen.findByTestId('silhouette-failed');
+    expect(failed.textContent).toContain('Untergrund');
+    fireEvent.click(screen.getByTestId('verification-consent'));
+    expect((screen.getByTestId('verification-confirm') as HTMLButtonElement).disabled).toBe(true);
+    expect(requests.some((r) => r.path === '/verification/submissions')).toBe(false);
+  });
+
+  it('Moderation ohne Altersbestätigung: Umriss erst nach drei Prüfpunkten bestätigbar; ungültiges Bild wird nicht angezeigt', async () => {
+    const prepared = await prepareSilhouette(photo.image, photo.measurement);
+    if (!prepared.ok) throw new Error(prepared.reason);
+    const mk = await generateKeyPair();
+    const modKey = await importPrivateKey(mk.privateJwk);
+    const binding = { ownerId: A.id, kind: 'penisLength', valueMm: photo.measurement.valueMm, evidence: 'silhouette' as const };
+    const good = await encryptForModerators(prepared.silhouette.png, [{ moderatorId: M.id, publicKey: mk.publicJwk }], binding);
+    const forged = await encryptForModerators(jpeg(), [{ moderatorId: M.id, publicKey: mk.publicJwk }], binding);
+    const item = (id: string) => ({
+      id,
+      owner: A,
+      kind: 'penisLength',
+      valueMm: photo.measurement.valueMm,
+      protocol: { state: 'erect', lengthReference: 'bonePressed' },
+      measurement: photo.measurement,
+      createdAt: '2026-12-09T10:00:00.000Z',
+      expiresAt: '2026-12-23T10:00:00.000Z',
+      canDecrypt: true,
+      evidence: 'silhouette',
+    });
+    const decisions: { id: string; body: unknown }[] = [];
+    handler = (m, p, body) => {
+      if (p === '/me') return { status: 200, body: meOf(M, false, mk.publicJwk) };
+      if (p === '/health') return health({ ageVerification: 'self' });
+      if (p === '/mod/reports') return { status: 200, body: [] };
+      if (p === '/mod/verification') {
+        const items = [item('s1'), item('s2')].filter((i) => !decisions.some((d) => d.id === i.id));
+        return { status: 200, body: { items, page: 1, pageSize: 20, total: items.length } };
+      }
+      if (m === 'GET' && p === '/mod/verification/s1') return { status: 200, body: { ...item('s1'), envelope: { v: 1, iv: good.iv, ct: good.ct, key: good.keys[0] } } };
+      if (m === 'GET' && p === '/mod/verification/s2') return { status: 200, body: { ...item('s2'), envelope: { v: 1, iv: forged.iv, ct: forged.ct, key: forged.keys[0] } } };
+      if (m === 'POST' && p.startsWith('/mod/verification/')) {
+        const id = p.split('/').pop()!;
+        decisions.push({ id, body });
+        return { status: 200, body: { id, status: (body as { decision: string }).decision === 'approve' ? 'approved' : 'rejected' } };
+      }
+      return undefined;
+    };
+    at('?view=moderation');
+    render(<CommunityPage />);
+    await waitFor(() => expect(useOnline.getState().me?.user.id).toBe(M.id));
+    useOnline.getState().setPrivateKey(modKey);
+    const tabs = await screen.findByTestId('mod-tabs');
+    fireEvent.click(tabs.querySelector('input[value="verification"]') ?? screen.getByRole('radio', { name: 'Verifizierung' }));
+    expect((await screen.findByTestId('mod-verification-evidence-s1')).textContent).toContain('Umriss');
+    fireEvent.click(await screen.findByTestId('mod-verification-open-s1'));
+    expect(await screen.findByTestId('mod-verification-silhouette')).toBeTruthy();
+    expect(screen.queryByTestId('mod-verification-photo')).toBeNull();
+    const approve = screen.getByTestId('mod-verification-approve') as HTMLButtonElement;
+    for (const k of ['scale', 'tip', 'shape']) {
+      expect(approve.disabled).toBe(true);
+      fireEvent.click(screen.getByTestId(`mod-silhouette-check-${k}`));
+    }
+    expect(approve.disabled).toBe(false);
+    fireEvent.click(approve);
+    await waitFor(() => expect(decisions).toEqual([{ id: 's1', body: { decision: 'approve', reason: '' } }]));
+    await waitFor(() => expect(screen.queryByTestId('mod-verification-review')).toBeNull());
+
+    // Gefälschte Einreichung (JPEG statt Umriss): nicht angezeigt, nur Ablehnen (Begründung vorbelegt)
+    fireEvent.click(await screen.findByTestId('mod-verification-open-s2'));
+    const invalid = await screen.findByTestId('mod-verification-silhouette-invalid');
+    expect(invalid.textContent).toContain('Kein gültiges Umrissbild – nicht angezeigt');
+    expect(screen.queryByTestId('mod-verification-silhouette')).toBeNull();
+    expect(screen.queryByTestId('mod-silhouette-checks')).toBeNull();
+    expect((screen.getByTestId('mod-verification-approve') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('mod-verification-reject'));
+    await waitFor(() => expect(decisions[1]).toEqual({ id: 's2', body: { decision: 'reject', reason: 'Kein gültiges Umrissbild' } }));
+  });
+
+  it('bestätigte Werte zeigen „per Umriss geprüft“; die Kennzeichnung bleibt „verifiziert“', async () => {
+    const verified = [{ kind: 'penisLength', evidence: 'verified', valueMm: 152.5, at: '2026-12-09T10:00:00.000Z', by: 'Moni', protocol: { state: 'erect', lengthReference: 'bonePressed' }, basis: 'silhouette' }];
+    handler = (_m, p) => {
+      if (p === '/me') return { status: 200, body: meOf(A, false) };
+      if (p === '/health') return health({ ageVerification: 'self' });
+      if (p === '/cards') return { status: 200, body: [] };
+      if (p === '/verification/mine') return { status: 200, body: { enabled: true, submissions: [], verified } };
+      return undefined;
+    };
+    at('?view=mycards');
+    render(<CommunityPage />);
+    expect((await screen.findByTestId('verification-basis-penisLength')).textContent).toBe('per Umriss geprüft');
+    expect(screen.getByTestId('verification-verified').textContent).toContain('15,3 cm');
   });
 });

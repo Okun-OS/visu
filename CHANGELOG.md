@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.17.0 – 2026-12-10 (Penis-Verifizierung per Umriss)
+
+### Hinzugefügt
+- **„Als Umriss einreichen“** (Penislänge, auch mit Selbstauskunft): Das Foto der Foto-Messung verlässt das Gerät nicht.
+  Die App erzeugt daraus auf dem Gerät ein Umrissbild – einfarbiger Umriss plus schwarz-weiß binarisierter
+  Zollstock-Streifen, PNG mit fester Palette ohne Kantenglättung – und zeigt vor dem Senden genau dieses Bild. Eigene
+  Einwilligung; bei unbrauchbarem Foto ein Hinweis zum Neu-Aufnehmen (glatter, kontrastreicher Untergrund, gutes Licht)
+- **Segmentierung ohne ML** (`domain/verification/silhouette.ts`): Korridor um die Achse Ansatz→Spitze, schatten-robustes
+  Hintergrundmodell, Haut- und Zollstock-Farbmodell, Querschnitt-Verfolgung mit senkrechtem Schnitt am Ansatz; das Ende
+  ergibt sich aus den Pixeln, auch über die markierte Spitze hinaus. Machbarkeit auf 96 synthetischen Testbildern:
+  Ende des Umrisses im Median 0,5 mm (höchstens 2,1 mm) von der wahren Spitze
+- **Prüfung im Browser der Moderation vor jeder Anzeige**: eigener, strenger PNG-Decoder (genaue Palette, keine
+  Zusatzblöcke), Umriss nur im Korridor, Schwarz nur im Zollstock-Band, eine lochfreie Fläche mit glattem Rand und je
+  Querschnitt nur ein Abschnitt. Sonst „Kein gültiges Umrissbild – nicht angezeigt“ und nur Ablehnen
+- **Moderation**: Umriss mit Skalenmarken, Ansatz/Spitze und Abstand Umriss-Ende ↔ Spitze; Bestätigen erst nach drei
+  Prüfpunkten („Maßstab am Zollstock passt“, „Umriss endet an der markierten Spitze“, „Form ist plausibel“). Umrisse
+  prüfen alle nicht gesperrten Moderationskonten, auch ohne echte Altersbestätigung
+- **„per Umriss geprüft“** neben bestätigten Werten (Meine Verifizierungen, Kartendetails, Hinweis am Kennzeichen); das
+  Kennzeichen bleibt „verifiziert“
+- Server: `evidence` (`photo`|`silhouette`) bei Einreichungen, in Warteschlange, Einzelabruf, „Meine Verifizierungen“ und
+  Export, `basis` an bestätigten Werten; `GET /verification/moderator-keys?kind=penisLength&evidence=silhouette`;
+  Migration 6 (Spalte `evidence` in `verification_submissions` und `value_verifications`, Standard `photo`)
+
+### Geändert
+- Moderation ohne echte Altersbestätigung sieht Körpergrößen- und Umriss-Einreichungen; Penisfotos bleiben bei
+  Einreichenden und Prüfenden an eine echte Altersbestätigung gebunden
+- Verschlüsselung: Umrisse sind zusätzlich als „Umriss“ gebunden (AAD) – ein vertauschter Nachweis lässt sich nicht
+  entschlüsseln; Foto-Bindung unverändert
+
 ## 0.16.0 – 2026-12-10 (Körpergröße verifizieren mit Selbstauskunft)
 
 ### Geändert

@@ -101,7 +101,8 @@ export function UserName({ user, testId }: { user: UserSummary; testId?: string 
 export function VerificationBadge({ verification, verifiedValues }: { verification: 'unverified' | 'synthetic'; verifiedValues?: readonly ValueVerificationDto[] }) {
   const tc = useTC();
   if (verifiedValues && verifiedValues.length > 0) {
-    const list = verifiedValues.map((v) => tc.verification.kinds[v.kind]).join(', ');
+    // Grundlage „Umriss“ steht in den Details (Kennzeichen bleibt „verifiziert“)
+    const list = verifiedValues.map((v) => (v.basis === 'silhouette' ? `${tc.verification.kinds[v.kind]} (${tc.verification.basisSilhouette})` : tc.verification.kinds[v.kind])).join(', ');
     return (
       <span className="badge success badge-verified" title={tc.verification.badgeTitle(list)} data-testid="badge-verified">
         <BadgeCheck size={12} aria-hidden /> {tc.verification.badge}
