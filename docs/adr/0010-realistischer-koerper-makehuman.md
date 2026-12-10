@@ -41,3 +41,30 @@ SMPL ist z. B. nur für nichtkommerzielle Forschung lizenziert und registrierung
   (`rendering/human/hair.ts`, Anpassung wie MakeHuman `proxy.py`).
 - Verwendung nur für „Frauen zum Größenvergleich“ im Vergleich (ohne Modell). Beide Assets werden nicht vorab im
   Service Worker gespeichert, sondern beim ersten Abruf.
+
+## Nachtrag 2026-12-10: Skelett und Posen (Grundlage für Animationen)
+- **Asset:** Das Manifest erhält ein optionales Feld `rig` (Format-`version` bleibt 1; ältere Manifeste ohne `rig`
+  bleiben gültig, dann gibt es keine Posen). Vereinfachtes Skelett mit 21 Knochen: `root` (Becken), `spine`, `chest`,
+  `neck`, `head`, je Seite `shoulder` (Schlüsselbein), `upperarm`, `lowerarm`, `hand`, `upperleg`, `lowerleg`, `foot`,
+  `toes`. Jeder der 163 Knochen der CC0-Standard-Rig (`default.mhskel`) wird dem nächsten Vorfahren unter den
+  Anker-Knochen zugeordnet, die Gewichte aus `default_weights.mhw` werden summiert; je Vertex die 4 stärksten
+  Einflüsse, normiert, Uint8 mit Summe genau 255. Kopf/Ende jedes Knochens sind Gelenkpunkte der Standard-Rig
+  (Mittel ihrer Hilfs-Vertices, als `extras` mitgemorpht wie die Kniepunkte; Zehen-Drehpunkt = Mittel der fünf
+  Zehengrundgelenke). Zur Laufzeit werden die Gelenke aus den **angepassten** Vertices berechnet – sie passen damit
+  zu Größe, Beinlänge, Schulterbreite usw. Größe: männlich 2,14 → 2,27 MB (gzip +34 KB), weiblich 2,47 → 2,61 MB.
+  Die Körpergeometrie bleibt gleich (männlich bitgleich, weiblich < 1 µm durch neu skalierte Target-Quantisierung).
+- **Ruhepose** = entspannte Haltung wie bisher gerendert: `relaxArms` bewegt Ellbogen-, Hand- und Fingerspitzenpunkt
+  starr mit dem Arm mit. Eine leere Pose lässt alle Vertices exakt unverändert (Test).
+- **Laufzeit (rein, getestet):** `rendering/human/rig.ts` (Gelenke, Vorwärtsrechnung, CPU-Skinning für Tests und
+  Messungen, Bodenkontakt) und `rendering/human/poses.ts` (entspannt, Gehzyklus, Arm hoch mit Reichhöhe, Ducken unter
+  einer Tür, Kopfneigung/Blickkontakt, Drehen, Überblenden/Schichten). Konventionen: App-Achsen in mm; Knochen ohne
+  Eigenrotation in Ruhe, Rotation um den Knochenkopf im Rahmen des Elternknochens; +Z = vorne → oben, +X = oben →
+  rechts, +Y = vorne → links; ganzer Körper über `yaw` (um die Senkrechte durch den Ursprung) und `offset`.
+- **Darstellung:** `HumanBody` mit `pose` oder `poseRef` (je Frame, ohne React-Neurendern) rendert ein
+  `THREE.SkinnedMesh` (GPU-Skinning, Normalen mitgeskinnt, Hautmaterial unverändert – dessen Effekte hängen an der
+  Ruheposition und wandern mit der Haut). Ohne Pose bleibt die Darstellung unverändert (normales Mesh). Augen hängen am
+  Kopfknochen; `HumanHair` als Kind folgt dem Skelett (oben Kopf, Strähnen auf Rücken/Schultern an der Brust).
+- **Grenzen:** lineares Blend-Skinning (Volumenverlust an Schulter, Ellbogen, Knie bei großen Winkeln), keine
+  Finger- oder Gesichtsbewegung, Haare ohne Physik, Gehzyklus prozedural nach Normkurven (Standfuß kann leicht
+  gleiten). Die Reichhöhe folgt den MakeHuman-Proportionen (Männer ≈ 1,26–1,28 ×, Frauen ≈ 1,21–1,25 × Körpergröße).
+  Posen sind Darstellung; Körpermaße und Messungen beziehen sich weiterhin auf die Ruhepose.
