@@ -243,6 +243,21 @@ test.describe('Module', () => {
     await expect(page.getByTestId('feet-table')).toContainText('30,8 cm');
   });
 
+  test('Vergleich: Frauen zum Größenvergleich (mit langen Haaren), Rücken an Rücken', async ({ page }) => {
+    test.slow();
+    await page.goto('/compare/');
+    await page.getByTestId('compare-bodyrefs').locator('summary').click();
+    await page.getByLabel('Frau Ø (167,1 cm)').check();
+    await page.getByTestId('scene-people').click();
+    await expect(page.getByTestId('person-label')).toHaveCount(2, { timeout: 60_000 });
+    await expect(page.getByTestId('person-label').filter({ hasText: 'Frau Ø' })).toBeVisible();
+    await page.getByTestId('arrangement').selectOption('backToBack');
+    await expect(page.getByTestId('reach-list')).toContainText('Frau Ø', { timeout: 30_000 });
+    // Nur Modelle: Frauen ohne Modell werden nicht gezeigt, mit Hinweis
+    await page.getByTestId('scene-models').click();
+    await expect(page.getByTestId('bodyref-models-note')).toContainText('Frau Ø');
+  });
+
   test('Vergleich: aufrecht am Boden, schlaff/erigiert, Überblenden, Querschnitt, Ratemodus', async ({ page }) => {
     test.slow();
     await page.goto('/library/');

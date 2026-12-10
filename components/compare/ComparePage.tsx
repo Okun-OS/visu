@@ -22,6 +22,7 @@ import { LineupControls, type LineupOrder } from './LineupControls';
 import { CommentaryCard } from './CommentaryCard';
 import type { CommentaryPerson } from '@/domain/comparison/commentary';
 import { effectiveFootLength } from '@/domain/body/feet';
+import { bodyRefAlias, bodyRefContent, findBodyReference, isBodyRefId } from '@/domain/measurement/bodyReferences';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
 import { templateFits } from '@/rendering/template/format';
 import { ReferencePicker } from '@/components/model/ReferencePicker';
@@ -154,13 +155,29 @@ export function ComparePage() {
   }, [sel.ids, sel.includeDraft, sel.stateView, sel.stateOverrides, profiles, draftContent, draftAlias, draftProfileId, theme, tc, locale, unit, newPersonLabel]);
 
   const baselineId = items.some((i) => i.id === baseline) ? baseline : (items[0]?.id ?? '');
+  // Referenzpersonen ohne Modell (Frauen zum Größenvergleich): nur in „Ganzer Körper“ und „Füße“
+  const refItems = useMemo(
+    () =>
+      sel.ids
+        .filter(isBodyRefId)
+        .flatMap((id, j) => {
+          const r = findBodyReference(id);
+          if (!r) return [];
+          return [{ id, alias: bodyRefAlias(r, locale), content: bodyRefContent(r), color: seriesColor(items.length + j, theme), sex: r.sex, hairTint: r.hairTint }];
+        }),
+    [sel.ids, locale, items.length, theme],
+  );
+  // Alle gezeigten Personen (mit und ohne Modell) für Körper, Beschriftungen und Paarauswahl
+  const allPeople = useMemo(() => [...items.map((it) => ({ id: it.id, alias: it.alias, content: it.content, color: it.color })), ...refItems], [items, refItems]);
   const diffs = useMemo(() => computeDifferences(items, baselineId, locale), [items, baselineId, locale]);
   const warnings = useMemo(() => protocolWarnings(items, baselineId, locale), [items, baselineId, locale]);
 
   const spacing = Math.max(60, ...items.map((i) => Math.max(...i.metrics.crossSections.map((c) => c.heightMm), i.metrics.glansCircumferenceMm / Math.PI) + 48));
 
   // Paarvergleiche (Spitze an Spitze, Rücken an Rücken, gegenüber): Basis + zweite Person
-  const partnerId = items.find((i) => i.id === sel.partnerId && i.id !== baselineId)?.id ?? items.find((i) => i.id !== baselineId)?.id ?? null;
+  // Zweite Person: in Körper-Szenen auch eine Referenzperson ohne Modell
+  const partnerPool = scene === 'models' ? items : allPeople;
+  const partnerId = partnerPool.find((i) => i.id === sel.partnerId && i.id !== baselineId)?.id ?? partnerPool.find((i) => i.id !== baselineId)?.id ?? null;
   const pair: [string, string] | null = partnerId ? [baselineId, partnerId] : null;
   const pairMode =
     (scene === 'models' && (modelArr === 'tipToTip' || modelArr === 'blend')) || (scene === 'people' && peopleArr !== 'sideBySide') || (scene === 'feet' && sel.feetLayout === 'soles');
@@ -174,12 +191,15 @@ export function ComparePage() {
 
   const sceneItems: SceneItem[] = useMemo(
     // Personen: echte Pose (für die Lage der Penisspitze bei „gegenüber“)
-    () => items.map((it) => ({ id: it.id, alias: it.alias, content: it.content, data: it.data, elevationRad: it.data.model!.elevationRad })),
-    [items],
+    () => [
+      ...items.map((it): SceneItem => ({ id: it.id, alias: it.alias, content: it.content, data: it.data, elevationRad: it.data.model!.elevationRad })),
+      ...refItems.map((r): SceneItem => ({ id: r.id, alias: r.alias, content: r.content, data: null, elevationRad: 0, sex: r.sex, hairTint: r.hairTint })),
+    ],
+    [items, refItems],
   );
   // Ganzer Körper und Füße: dieselben angepassten Körper; Reihenfolge der Reihe und von Hand verschobene Standorte
   const fitted = useFittedPeople(sceneItems, scene !== 'models');
-  const rowIds = useMemo(() => applyOrder(items.map((i) => i.id), sel.personOrder), [items, sel.personOrder]);
+  const rowIds = useMemo(() => applyOrder(allPeople.map((i) => i.id), sel.personOrder), [allPeople, sel.personOrder]);
   // Während des Ziehens nur lokal (kein Schreiben in den Speicher bei jeder Bewegung), am Ende festhalten
   const [dragPos, setDragPos] = useState<{ id: string; x: number; z: number } | null>(null);
   const layout: PeopleLayout = useMemo(
@@ -188,7 +208,7 @@ export function ComparePage() {
   );
   const people = usePeopleScene(scene === 'people' ? fitted : NO_PEOPLE, peopleArr, pair, layout);
   const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder, sel.feetLayout, pair);
-  const peopleLoading = scene !== 'models' && items.length > 0 && fitted.length === 0;
+  const peopleLoading = scene !== 'models' && allPeople.length > 0 && fitted.length < allPeople.length;
   const canDrag = scene === 'people' && peopleArr === 'sideBySide';
   // „Vergleich in Worten“: Maße im gezeigten Zustand; Körperpunkte und Modellfüße nur, wenn Körper angepasst sind
   const commentaryPersons: CommentaryPerson[] = useMemo(
@@ -216,11 +236,37 @@ export function ComparePage() {
       }),
     [items, fitted],
   );
+  const commentaryAll: CommentaryPerson[] = useMemo(
+    () => [
+      ...commentaryPersons,
+      ...(scene === 'models'
+        ? []
+        : refItems.map((r): CommentaryPerson => {
+            const f = fitted.find((x) => x.id === r.id);
+            const b = r.content.bodyParameters;
+            return {
+              id: r.id,
+              alias: r.alias,
+              heightMm: f ? f.heightMm : (b.heightMm ?? null),
+              heightAssumed: false,
+              penis: null,
+              footLengthMm: b.footLengthMm ?? null,
+              footSource: b.footLengthMm !== undefined ? 'measured' : null,
+              ...(f ? { levels: f.levels } : {}),
+            };
+          })),
+    ],
+    [commentaryPersons, refItems, fitted, scene],
+  );
   const lineupApplies = (scene === 'feet' && sel.feetLayout !== 'soles') || canDrag;
   const orderRow = (o: LineupOrder) => {
     if (o === 'selection') return sel.setPersonOrder([]);
     sel.setPersonOrder(
-      orderByValue(items.map((it) => ({ id: it.id, value: o === 'height' ? (it.content.bodyParameters.heightMm ?? DEFAULT_HEIGHT_MM) : it.metrics.visibleArcLengthMm }))),
+      orderByValue([
+        ...items.map((it) => ({ id: it.id, value: o === 'height' ? (it.content.bodyParameters.heightMm ?? DEFAULT_HEIGHT_MM) : it.metrics.visibleArcLengthMm })),
+        // Ohne Modell: nach Größe einsortiert, bei „nach Penislänge“ ans Ende
+        ...refItems.map((r) => ({ id: r.id, value: o === 'height' ? (r.content.bodyParameters.heightMm ?? DEFAULT_HEIGHT_MM) : Number.MAX_SAFE_INTEGER })),
+      ]),
     );
   };
   const moveInRow = (id: string, dir: -1 | 1) => {
@@ -343,11 +389,11 @@ export function ComparePage() {
 
   const nameLabels =
     scene === 'feet' ? (
-      <FeetBodies persons={feet.persons} items={items} unit={unit} unitSystem={unitSystem} />
+      <FeetBodies persons={feet.persons} items={allPeople} unit={unit} unitSystem={unitSystem} />
     ) : scene === 'people' ? (
       <PeopleBodies
         persons={people.persons}
-        items={items}
+        items={allPeople}
         unit={unit}
         showLabels={peopleZoom === 'body'}
         onBodyClick={() => setPeopleZoom((z) => (z === 'body' ? 'pelvis' : 'body'))}
@@ -434,10 +480,10 @@ export function ComparePage() {
             <div className="card-body">
               <PersonList
                 persons={rowIds.flatMap((id) => {
-                  const it = items.find((i) => i.id === id);
+                  const it = allPeople.find((i) => i.id === id);
                   return it ? [{ id, alias: it.alias, color: it.color }] : [];
                 })}
-                showMove={lineupApplies && items.length > 1}
+                showMove={lineupApplies && allPeople.length > 1}
                 onMove={moveInRow}
                 onRemove={(id) => (id === DRAFT_ID ? sel.setIncludeDraft(false) : sel.toggle(id))}
               />
@@ -445,8 +491,8 @@ export function ComparePage() {
                 profiles={profiles}
                 ids={sel.ids}
                 includeDraft={sel.includeDraft}
-                full={items.length >= MAX_COMPARE}
-                room={MAX_COMPARE - items.length}
+                full={allPeople.length >= MAX_COMPARE}
+                room={MAX_COMPARE - allPeople.length}
                 locale={locale}
                 onToggle={sel.toggle}
                 onDraft={sel.setIncludeDraft}
@@ -593,7 +639,7 @@ export function ComparePage() {
                     {tc.partner}
                   </label>
                   <select id="partner" className="select input" value={partnerId ?? ''} onChange={(e) => sel.setView({ partnerId: e.target.value })}>
-                    {items
+                    {partnerPool
                       .filter((i) => i.id !== baselineId)
                       .map((i) => (
                         <option key={i.id} value={i.id}>
@@ -772,8 +818,13 @@ export function ComparePage() {
             />
             )}
             {peopleLoading && <p className="small muted">{tc.loadingBodies}</p>}
-            {scene === 'feet' && <FeetCard persons={feet.persons} items={items} baselineId={baselineId} unit={unit} unitSystem={unitSystem} />}
-            {!masked && items.length > 0 && <CommentaryCard persons={commentaryPersons} baselineId={baselineId} />}
+            {scene === 'feet' && <FeetCard persons={feet.persons} items={allPeople} baselineId={baselineId} unit={unit} unitSystem={unitSystem} />}
+            {!masked && items.length > 0 && <CommentaryCard persons={commentaryAll} baselineId={baselineId} />}
+            {scene === 'models' && refItems.length > 0 && (
+              <p className="small muted" data-testid="bodyref-models-note">
+                {tc.bodyRefOnlyBodies(refItems.map((r) => r.alias).join(', '))}
+              </p>
+            )}
             {blendInfo && blendInfo.data.metrics && (
               <p className="small" data-testid="blend-info">
                 {tc.blendInfo(

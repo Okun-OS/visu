@@ -9,22 +9,29 @@
  */
 import { useMemo } from 'react';
 import { DEFAULT_HEIGHT_MM } from '@/domain/body/proportions';
-import { backToBack, facing, placePoint, sideBySide, type PersonArrangement, type PersonFootprint, type Placement } from '@/domain/comparison/arrangement';
+import { backToBackTouching, facing, placePoint, rearProfile, sideBySide, type PersonArrangement, type PersonFootprint, type Placement } from '@/domain/comparison/arrangement';
 import { applyOrder } from '@/domain/comparison/lineup';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { tipPosition } from '@/domain/model/centerline';
 import type { Bounds } from '@/rendering/parts/Scenery';
 import { bodyLevels, type BodyLevel } from '@/rendering/human/bodyLevels';
-import { fitHuman, humanSpecFromBody, penisAnchor, type FittedHuman } from '@/rendering/human/humanModel';
+import { fitHuman, humanSpecFromBody, penisAnchor, type FittedHuman, type HumanSex } from '@/rendering/human/humanModel';
 import { useHumanAsset } from '@/components/model/useHumanAsset';
+import { useHairAsset } from '@/components/model/useHairAsset';
+import { fitHair, type HairAsset } from '@/rendering/human/hair';
 import type { ModelData } from '@/components/model/useModelData';
 
 export interface SceneItem {
   id: string;
   alias: string;
   content: ProfileContent;
-  data: ModelData;
+  /** Modell der Person; fehlt bei Referenzpersonen ohne Modell (nur Körper). */
+  data: ModelData | null;
   elevationRad: number;
+  /** Körpermodell (Standard männlich). */
+  sex?: HumanSex;
+  /** Lange Haare (Referenzfrauen) mit Farbfaktor. */
+  hairTint?: string;
 }
 
 export interface ScenePerson {
@@ -38,6 +45,7 @@ export interface ScenePerson {
   heightMm: number;
   /** Körpergröße nicht angegeben → Standardwert angenommen. */
   heightAssumed: boolean;
+  hair?: FittedPerson['hair'];
 }
 
 export interface PeopleScene {
@@ -66,6 +74,12 @@ export interface FittedPerson {
   heightMm: number;
   heightAssumed: boolean;
   levels: BodyLevel[];
+  /** Rückenprofil (für Rücken an Rücken mit echter Berührung). */
+  rear: Map<number, number>;
+  /** Referenzperson ohne Modell (nur Körper). */
+  bodyOnly: boolean;
+  /** Frisur (angepasste Positionen) und Farbfaktor, falls vorhanden. */
+  hair?: { asset: HairAsset; positions: Float32Array; tint: string };
 }
 
 /** Aufstellung nebeneinander: Reihenfolge (Kennungen) und von Hand gesetzte Standorte [x, z] (mm). */
@@ -94,23 +108,47 @@ function localBounds(h: FittedHuman): { min: [number, number, number]; max: [num
 /** Körper aller Personen anpassen (nur wenn aktiv und das Körper-Asset geladen ist). */
 export function useFittedPeople(items: SceneItem[], enabled: boolean): FittedPerson[] {
   const { asset } = useHumanAsset(enabled);
+  // Weiblicher Körper nur laden, wenn eine Referenzfrau ausgewählt ist
+  const anyFemale = enabled && items.some((it) => it.sex === 'female');
+  const { asset: female } = useHumanAsset(anyFemale, 'female');
+  const hairAsset = useHairAsset(anyFemale && items.some((it) => it.hairTint));
   return useMemo(() => {
     if (!asset || !enabled) return [];
-    return items.map((it): FittedPerson => {
+    return items.flatMap((it): FittedPerson[] => {
+      const a = it.sex === 'female' ? female : asset;
+      if (!a) return [];
       const b = it.content.bodyParameters;
       const heightMm = b.heightMm ?? DEFAULT_HEIGHT_MM;
-      const human = fitHuman(asset, humanSpecFromBody(b, heightMm));
-      const baseR = it.data.metrics ? it.data.metrics.crossSections[0]!.heightMm / 2 : 18;
+      const human = fitHuman(a, humanSpecFromBody(b, heightMm));
+      const baseR = it.data?.metrics ? it.data.metrics.crossSections[0]!.heightMm / 2 : 18;
       const anchor = penisAnchor(human, baseR);
       const bb = localBounds(human);
-      const tip = it.data.meshes ? tipPosition(it.data.meshes.profile.spec) : ([0, 0, 0] as const);
+      const tip = it.data?.meshes ? tipPosition(it.data.meshes.profile.spec) : ([0, 0, 0] as const);
       const c = Math.cos(it.elevationRad);
       const s = Math.sin(it.elevationRad);
-      const tipX = anchor[0] + tip[0] * c - tip[1] * s;
+      const tipX = it.data ? anchor[0] + tip[0] * c - tip[1] * s : bb.max[0];
       const foot: PersonFootprint = { backX: bb.min[0], halfWidthZ: Math.max(-bb.min[2], bb.max[2]), tipX: Math.max(tipX, bb.max[0]) };
-      return { id: it.id, alias: it.alias, content: it.content, human, anchor, bb, foot, heightMm, heightAssumed: b.heightMm === undefined, levels: bodyLevels(human, anchor[1]) };
+      // Ohne Modell kein Penisansatz als Körperpunkt
+      const levels = bodyLevels(human, anchor[1]).filter((l) => it.data || l.id !== 'penisBase');
+      return [
+        {
+          id: it.id,
+          alias: it.alias,
+          content: it.content,
+          human,
+          anchor,
+          bb,
+          foot,
+          heightMm,
+          heightAssumed: b.heightMm === undefined,
+          levels,
+          rear: rearProfile(human.positions, human.renderVertexCount),
+          bodyOnly: !it.data,
+          ...(it.hairTint && hairAsset && it.sex === 'female' ? { hair: { asset: hairAsset, positions: fitHair(hairAsset, human.positions), tint: it.hairTint } } : {}),
+        },
+      ];
     });
-  }, [asset, enabled, items]);
+  }, [asset, female, hairAsset, enabled, items]);
 }
 
 function expand(min: [number, number, number], max: [number, number, number], w: readonly [number, number, number]): void {
@@ -126,7 +164,7 @@ function bodyBounds(chosen: readonly FittedPerson[], placements: readonly Placem
   chosen.forEach((f, i) => {
     const pl = placements[i]!;
     for (const x of [f.bb.min[0], Math.max(f.bb.max[0], f.foot.tipX)])
-      for (const y of [0, f.bb.max[1] + 240])
+      for (const y of [0, f.bb.max[1] + 380])
         for (const z of [f.bb.min[2], f.bb.max[2]]) expand(min, max, placePoint(pl, [x, y, z]));
   });
   return { min, max };
@@ -164,7 +202,7 @@ export function usePeopleScene(fitted: FittedPerson[], arrangement: PersonArrang
         chosen = [a, b];
         if (arrangement === 'backToBack') {
           gapMm = 0;
-          placements = backToBack(a.foot, b.foot, 0);
+          placements = backToBackTouching(a.rear, b.rear, [a.foot, b.foot]);
         } else {
           gapMm = TIP_GAP_MM;
           placements = facing(a.foot, b.foot, TIP_GAP_MM);
@@ -191,6 +229,7 @@ export function usePeopleScene(fitted: FittedPerson[], arrangement: PersonArrang
       levels: f.levels,
       heightMm: f.human.achieved.heightMm,
       heightAssumed: f.heightAssumed,
+      ...(f.hair ? { hair: f.hair } : {}),
     }));
     // Becken-Ausschnitt: um den Penisansatz jeder Person (vorne/unten großzügig für Penis und Hodensack)
     const pmin: [number, number, number] = [Infinity, Infinity, Infinity];

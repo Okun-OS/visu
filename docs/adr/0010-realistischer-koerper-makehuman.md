@@ -31,3 +31,13 @@ SMPL ist z. B. nur für nichtkommerzielle Forschung lizenziert und registrierung
 - Realistische, maßtreue Körperproportionen ohne Rechte-Risiko.
 - Altersbild ab 25 Jahren (Kinder-Targets werden bewusst nicht verwendet). Nur männliche Morphologie.
 - Größere Download-Menge im Body Studio; die Studio-Hauptansicht lädt den Körper nur mit aktivem Körperkontext.
+
+## Nachtrag 2026-12-10: weibliche Variante und Frisur (Referenzpersonen)
+- `node scripts/build-human-assets.mjs female` erzeugt `hm08-female.*` (weibliche Ausgangsform und Makro-Targets,
+  gleiche CC0-Quelle; zusätzlich die Haar-Hilfsform des Basismeshes). Laufzeit: `targetWeights(…, sex)`,
+  `useHumanAsset(enabled, sex)`.
+- `scripts/build-human-hair.py` erzeugt die Frisur `hair-long01.*` aus dem CC0-Systempaket der MakeHuman-Community
+  (nur die benötigten Dateien per HTTP-Range, CC0-Vermerk geprüft) als Proxy an der Haar-Hilfsform
+  (`rendering/human/hair.ts`, Anpassung wie MakeHuman `proxy.py`).
+- Verwendung nur für „Frauen zum Größenvergleich“ im Vergleich (ohne Modell). Beide Assets werden nicht vorab im
+  Service Worker gespeichert, sondern beim ersten Abruf.

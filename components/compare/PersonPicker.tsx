@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { MAX_COMPARE } from '@/domain/comparison/lineup';
 import { EXAMPLE_PEOPLE, exampleAlias } from '@/domain/measurement/examples';
+import { BODY_REFERENCES, bodyRefAlias, bodyRefTexts } from '@/domain/measurement/bodyReferences';
 import type { Locale } from '@/domain/i18n/locale';
 import type { Profile } from '@/domain/measurement/schema';
 import { ProvenanceBadge } from '@/components/ui/ProvenanceBadge';
@@ -161,6 +162,16 @@ export function PersonSources({
             <span>{exampleAlias(e, locale)}</span>
           </label>
         ))}
+      </details>
+      <details className="examples-select" data-testid="compare-bodyrefs" open={BODY_REFERENCES.some((r) => ids.includes(r.id))}>
+        <summary className="small">{bodyRefTexts(locale).group}</summary>
+        {BODY_REFERENCES.map((r) => (
+          <label key={r.id} className="check-row">
+            <input type="checkbox" checked={ids.includes(r.id)} disabled={!ids.includes(r.id) && full} onChange={() => onToggle(r.id)} />
+            <span>{bodyRefAlias(r, locale)}</span>
+          </label>
+        ))}
+        <p className="small muted">{bodyRefTexts(locale).note}</p>
       </details>
       {full && <p className="small muted">{tc.full(MAX_COMPARE)}</p>}
     </div>

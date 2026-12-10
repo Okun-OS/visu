@@ -1,0 +1,53 @@
+{
+ "format": "visu-hair",
+ "version": 1,
+ "name": "long01",
+ "basemesh": "hm08-female",
+ "proxyVertexCount": 3239,
+ "renderVertexCount": 3314,
+ "triangleCount": 4108,
+ "scale": {
+  "x": [
+   5399,
+   11998,
+   1.398
+  ],
+  "z": [
+   962,
+   5320,
+   1.8461
+  ],
+  "y": [
+   791,
+   881,
+   2.2048
+  ]
+ },
+ "refsOffset": 0,
+ "weightsOffset": 19436,
+ "offsetsOffset": 58304,
+ "renderBaseOffset": 97172,
+ "uvOffset": 103800,
+ "indicesOffset": 130312,
+ "texture": "hair-long01.webp",
+ "binSha256": "785fc764aeeb8e48c81b1cfd7c25cab220fdd1b82e1fb14ae84a0bc6ee546d93",
+ "sources": [
+  {
+   "file": "hair/long01/long01.mhclo",
+   "sha256": "94ecbebfd834da2cbee2ce90b730972590eb22a252ecd9592038ea736e063646"
+  },
+  {
+   "file": "hair/long01/long01.obj",
+   "sha256": "7f1d6dadbdf9e96435251955d6657e77ea5433c9bc7c85a5c5f5e4eae0cb9a8c"
+  },
+  {
+   "file": "hair/long01/long01.mhmat",
+   "sha256": "74ec88267e679d316f8037a074511ffc887b27e198ea381d0ae4a3f180f96760"
+  },
+  {
+   "file": "hair/long01/long01_diffuse.png",
+   "sha256": "e8dc25d90f8f62467e8630420e1240a400d070054fb7c3f1d3f7bf3e457d6c2c"
+  }
+ ],
+ "license": "CC0 1.0 (MakeHuman-Systempaket, \u201ereleased as CC0 in september 2020\u201c)"
+}

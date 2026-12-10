@@ -4,36 +4,39 @@
  * kein Drittanbieter; offline über den Service Worker verfügbar).
  */
 import { useEffect, useState } from 'react';
-import { parseHumanAsset, type HumanAsset, type HumanManifest } from '@/rendering/human/humanModel';
+import { parseHumanAsset, type HumanAsset, type HumanManifest, type HumanSex } from '@/rendering/human/humanModel';
 
-let cache: Promise<HumanAsset> | null = null;
+const cache: Partial<Record<HumanSex, Promise<HumanAsset>>> = {};
 
-export function loadHumanAsset(): Promise<HumanAsset> {
-  if (!cache) {
-    cache = (async () => {
-      const [mRes, bRes] = await Promise.all([fetch('/assets/human/hm08-male.json'), fetch('/assets/human/hm08-male.bin')]);
+/** Männlich: Personen mit Modell; weiblich: nur Referenzpersonen im Größenvergleich (wird erst dann geladen). */
+export function loadHumanAsset(sex: HumanSex = 'male'): Promise<HumanAsset> {
+  let p = cache[sex];
+  if (!p) {
+    p = (async () => {
+      const [mRes, bRes] = await Promise.all([fetch(`/assets/human/hm08-${sex}.json`), fetch(`/assets/human/hm08-${sex}.bin`)]);
       if (!mRes.ok || !bRes.ok) throw new Error('Körpermodell konnte nicht geladen werden.');
       const manifest = (await mRes.json()) as HumanManifest;
       return parseHumanAsset(manifest, await bRes.arrayBuffer());
     })();
-    cache.catch(() => {
-      cache = null;
+    cache[sex] = p;
+    p.catch(() => {
+      delete cache[sex];
     });
   }
-  return cache;
+  return p;
 }
 
-export function useHumanAsset(enabled = true): { asset: HumanAsset | null; error: string | null } {
+export function useHumanAsset(enabled = true, sex: HumanSex = 'male'): { asset: HumanAsset | null; error: string | null } {
   const [state, setState] = useState<{ asset: HumanAsset | null; error: string | null }>({ asset: null, error: null });
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    loadHumanAsset()
+    loadHumanAsset(sex)
       .then((asset) => alive && setState({ asset, error: null }))
       .catch((e: unknown) => alive && setState({ asset: null, error: e instanceof Error ? e.message : 'Ladefehler' }));
     return () => {
       alive = false;
     };
-  }, [enabled]);
+  }, [enabled, sex]);
   return state;
 }

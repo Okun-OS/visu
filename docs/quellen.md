@@ -83,6 +83,26 @@ synthetischen Beispielpersonen), Hüfthöhe/Körpergröße 0,513 (passt zur Höh
 0,514 bei 178 cm). Population: 4 082 Männer der US-Armee, 17–58 Jahre, Erhebung 2010–2012 – nicht repräsentativ für
 die Allgemeinbevölkerung anderer Länder.
 
+### Frauen zum Größenvergleich (Mikrozensus 2025 und ANSUR II)
+
+Statistisches Bundesamt (Destatis): *Körpermaße der Bevölkerung ab 18 Jahren nach Altersgruppen und Geschlecht 2025
+(Erstergebnisse)*, Mikrozensus (Unterstichprobe MZ-LFS), Tabelle „Altersgruppen: Frauen“,
+https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Gesundheit/Gesundheitszustand-Relevantes-Verhalten/Tabellen/koerpermasse-frauen.html,
+abgerufen am 2026-12-10. Angaben sind Selbstauskünfte (freiwillig, Auskunftsquote ≈ 49 %).
+
+| Frauen, Alter | 18–20 | 20–25 | 25–30 | 30–35 | 35–40 | 40–45 | 45–50 | 50–55 | 55–60 | 60–65 | 75+ | insgesamt |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Körpergröße Ø (cm) | 166,9 | 167,3 | 167,0 | 167,1 | 167,1 | 167,1 | 167,2 | 167,1 | 167,0 | 166,2 | 162,4 | 165,9 |
+
+Zum Vergleich Männer insgesamt 179,1 cm (20–25 Jahre: 181,5 cm). Verwendet: Frauen 18 bis unter 60 Jahre, nach
+Bevölkerung gewichtet **167,1 cm** („Frau Ø“). Der Mikrozensus veröffentlicht keine Streuung; „klein“/„groß“ =
+Mittelwert ∓ 1,645 × 6,42 cm (SD der Frauen in ANSUR II, Annahme) = **156,5 cm / 177,7 cm**.
+
+Proportionen (ANSUR II, `ANSUR_II_FEMALE_Public.csv`, n = 1 986, mittlere Verhältnisse zur Körpergröße, selbst
+berechnet): Innenbeinlänge 0,480 (Männer 0,482), Hüfthöhe/Trochanter 0,519 (0,513), Darmbeinkamm 0,611 (0,604),
+Schulterbreite 0,224 (0,237), Hüftbreite 0,217 (0,197), Fußlänge 0,151 (0,154). Frauen haben im Verhältnis also kaum
+längere Innenbeine; Hüfte und Becken liegen höher und sind breiter, die Schultern schmaler.
+
 ### Schuhgröße ↔ Fußlänge (Näherung, keine Datenquelle)
 
 Schuhgrößen bezeichnen die Leistenlänge. Umrechnung in `domain/body/feet.ts`: EU (Pariser Stich 2/3 cm) Größe =

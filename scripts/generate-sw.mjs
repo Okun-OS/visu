@@ -21,6 +21,8 @@ async function walk(dir) {
 const files = (await walk(OUT))
   .map((f) => '/' + relative(OUT, f).split(sep).join('/'))
   .filter((f) => !f.endsWith('.txt') && !f.endsWith('sw.js') && !f.endsWith('.map'))
+  // Nur bei Bedarf geladen (Referenzfrauen im Vergleich): nicht vorab, sondern beim ersten Abruf zwischengespeichert
+  .filter((f) => !f.startsWith('/assets/human/hm08-female.') && !f.startsWith('/assets/human/hair-'))
   .map((f) => (f.endsWith('/index.html') ? f.slice(0, -'index.html'.length) : f))
   .sort();
 
@@ -66,8 +68,21 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  // Statische Dateien: Cache zuerst (Dateinamen enthalten Hashes)
-  event.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req)));
+  // Statische Dateien: Cache zuerst (Dateinamen enthalten Hashes); Bedarfs-Assets beim ersten Abruf zwischenspeichern
+  const onDemand = url.pathname.startsWith('/assets/human/hm08-female.') || url.pathname.startsWith('/assets/human/hair-');
+  event.respondWith(
+    caches.match(req, { ignoreSearch: true }).then(
+      (hit) =>
+        hit ||
+        fetch(req).then((res) => {
+          if (onDemand && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        }),
+    ),
+  );
 });
 `;
 await writeFile(join(OUT, 'sw.js'), sw);

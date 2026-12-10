@@ -77,3 +77,50 @@ export function placePoint(p: Placement, local: readonly [number, number, number
   // Drehung um +Y: x' = x cos + z sin, z' = −x sin + z cos
   return [p.x + local[0] * c + local[2] * s, local[1], p.z - local[0] * s + local[2] * c];
 }
+
+// ------------------------------------------------------------------ Rücken an Rücken mit echter Berührung --
+
+/** Raster des Rückenprofils: Höhe und Breite je Zelle (mm). */
+export const REAR_BIN_Y_MM = 10;
+export const REAR_BIN_Z_MM = 15;
+
+/**
+ * Rückenprofil eines Körpers: je Zelle (Höhe y, Seite z) der hinterste Punkt (kleinstes x). Schlüssel `iy * 4096 + iz`
+ * mit `iz` versetzt um 2048, damit negative z eindeutig bleiben. Nur die gerenderten Vertices (`count`).
+ */
+export function rearProfile(positions: ArrayLike<number>, count: number): Map<number, number> {
+  const rear = new Map<number, number>();
+  for (let i = 0; i < count; i++) {
+    const x = positions[i * 3]!;
+    const iy = Math.floor(positions[i * 3 + 1]! / REAR_BIN_Y_MM);
+    const iz = Math.floor(positions[i * 3 + 2]! / REAR_BIN_Z_MM) + 2048;
+    const k = iy * 4096 + iz;
+    const cur = rear.get(k);
+    if (cur === undefined || x < cur) rear.set(k, x);
+  }
+  return rear;
+}
+
+/**
+ * Rücken an Rücken, so dass sich die Körper **berühren**: B ist um 180° gedreht (Welt-x = P − x, Welt-z = −z). Für
+ * jede Zelle, in der beide Körper liegen (B seitenverkehrt), darf B nicht in A eindringen: P ≤ rA + rB. Der größte
+ * zulässige Wert ist das Minimum über alle gemeinsamen Zellen – dort berühren sich die Körper (z. B. Gesäß an Gesäß
+ * oder Schulterblatt an Gesäß), ohne dass Arme oder Fersen einen künstlichen Abstand erzwingen.
+ * Ohne gemeinsame Zellen: Rückfall auf die hintersten Punkte.
+ */
+export function backToBackTouching(a: Map<number, number>, b: Map<number, number>, fallback: [PersonFootprint, PersonFootprint]): [Placement, Placement] {
+  let p = Infinity;
+  for (const [k, ra] of a) {
+    const iy = Math.floor(k / 4096);
+    const iz = (k % 4096) - 2048;
+    // Spiegelung z → −z: Zelle iz ↔ −iz − 1 (Zellgrenzen bei Vielfachen der Breite)
+    const rb = b.get(iy * 4096 + (-iz - 1 + 2048));
+    if (rb === undefined) continue;
+    p = Math.min(p, ra + rb);
+  }
+  if (!Number.isFinite(p)) return backToBack(fallback[0], fallback[1], 0);
+  return [
+    { x: 0, z: 0, yaw: 0 },
+    { x: p, z: 0, yaw: Math.PI },
+  ];
+}

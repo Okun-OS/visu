@@ -19,9 +19,13 @@ export interface SparseTargetMeta {
   deltaOffset: number;
 }
 
+export type HumanSex = 'male' | 'female';
+
 export interface HumanManifest {
   format: 'visu-human';
   version: number;
+  /** Ausgangsform und Makro-Targets (fehlt bei älteren Assets: männlich). */
+  sex?: HumanSex;
   vertexCount: number;
   renderVertexCount: number;
   triangleCount: number;
@@ -115,7 +119,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const tri = (v: number) => ({ min: Math.max(0, 1 - v * 2), avg: 0, max: Math.max(0, v * 2 - 1) });
 
 /** Gewichte aller Targets nach der Makrologik von MakeHuman (humanmodifier.py / human.py). */
-export function targetWeights(m: MacroParams, fit: FitWeights = { shoulder: 0, legs: 0, hips: 0 }): Map<string, number> {
+export function targetWeights(m: MacroParams, fit: FitWeights = { shoulder: 0, legs: 0, hips: 0 }, sex: HumanSex = 'male'): Map<string, number> {
   const w = new Map<string, number>();
   const age = Math.max(0.5, clamp01(m.age01));
   const old = Math.max(0, age * 2 - 1);
@@ -131,12 +135,12 @@ export function targetWeights(m: MacroParams, fit: FitWeights = { shoulder: 0, l
   const weights = { minweight: we.min, averageweight: we.avg, maxweight: we.max };
   for (const [a, av] of Object.entries(ages)) {
     for (const [mk, mv] of Object.entries(muscles)) {
-      for (const [wk, wv] of Object.entries(weights)) w.set(`macrodetails/universal-male-${a}-${mk}-${wk}`, av * mv * wv);
+      for (const [wk, wv] of Object.entries(weights)) w.set(`macrodetails/universal-${sex}-${a}-${mk}-${wk}`, av * mv * wv);
     }
-    w.set(`macrodetails/height/male-${a}-averagemuscle-averageweight-minheight`, av * he.min);
-    w.set(`macrodetails/height/male-${a}-averagemuscle-averageweight-maxheight`, av * he.max);
-    w.set(`macrodetails/proportions/male-${a}-averagemuscle-averageweight-idealproportions`, av * pr.max);
-    w.set(`macrodetails/proportions/male-${a}-averagemuscle-averageweight-uncommonproportions`, av * pr.min);
+    w.set(`macrodetails/height/${sex}-${a}-averagemuscle-averageweight-minheight`, av * he.min);
+    w.set(`macrodetails/height/${sex}-${a}-averagemuscle-averageweight-maxheight`, av * he.max);
+    w.set(`macrodetails/proportions/${sex}-${a}-averagemuscle-averageweight-idealproportions`, av * pr.max);
+    w.set(`macrodetails/proportions/${sex}-${a}-averagemuscle-averageweight-uncommonproportions`, av * pr.min);
   }
   const lr = (name: string, v: number) => {
     w.set(`measure/measure-${name}-decr`, Math.max(0, -v));
@@ -304,10 +308,11 @@ function bisect(f: (x: number) => number, target: number, lo = -1, hi = 1, iters
  * daher maßstabsunabhängig) → exakte Skalierung auf die Körpergröße.
  */
 export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
+  const sex = asset.manifest.sex ?? 'male';
   const fit: FitWeights = { shoulder: 0, legs: 0, hips: 0 };
   const buf = new Float32Array(asset.base.length);
   const ratios = (f: FitWeights) => {
-    const m = measureRaw(asset, applyTargets(asset, targetWeights(spec.macro, f), buf));
+    const m = measureRaw(asset, applyTargets(asset, targetWeights(spec.macro, f, sex), buf));
     return { leg: m.inseam / m.height, hipH: m.hipHeight / m.height, sh: m.shoulderWidth / m.height, hip: m.hipWidth / m.height };
   };
   const H = spec.heightMm;
@@ -335,7 +340,7 @@ export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
       reachedFlags.hip = r.reached;
     }
   }
-  const p = applyTargets(asset, targetWeights(spec.macro, fit));
+  const p = applyTargets(asset, targetWeights(spec.macro, fit, sex));
   const m = measureRaw(asset, p);
   const k = H / m.height; // mm pro dm-Einheit → Körpergröße exakt
   const N = asset.manifest.vertexCount;

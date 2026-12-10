@@ -13,6 +13,7 @@ import { placePoint } from '@/domain/comparison/arrangement';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { formatLength, formatPercent, type LengthUnit } from '@/domain/units';
 import { HumanBody } from '@/rendering/HumanBody';
+import { HumanHair } from '@/rendering/HumanHair';
 import { reachOn, type BodyLevel, type BodyLevelId } from '@/rendering/human/bodyLevels';
 import { Label } from '@/rendering/parts/Label';
 import { skinTone } from '@/rendering/skin';
@@ -190,6 +191,7 @@ export function PeopleBodies({
                 headHair={(it.content.appearance.headHair ?? 'buzz') === 'buzz'}
                 medical={false}
               />
+              {p.hair && <HumanHair hair={p.hair.asset} positions={p.hair.positions} tint={p.hair.tint} />}
             </group>
             {showLabels && (
               <Label position={label.anchor} testId="person-label">

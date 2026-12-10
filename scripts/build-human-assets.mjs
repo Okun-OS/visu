@@ -5,7 +5,7 @@
 //
 // Ablauf: Download (Cache .cache/makehuman) → Körpergruppe filtern → männliche Ausgangsform (Ethnien je 1/3, jung)
 // backen → Targets auf Körper-Vertices reduzieren, int16-quantisieren → Binärdatei + Manifest + Lizenzhinweis.
-// Aufruf: node scripts/build-human-assets.mjs
+// Aufruf: node scripts/build-human-assets.mjs [male|female]   (Standard: male; weiblich für Referenzpersonen im Vergleich)
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -14,16 +14,17 @@ import { join } from 'node:path';
 const REPO = 'https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data';
 const CACHE = '.cache/makehuman';
 const OUT = 'public/assets/human';
+const SEX = process.argv[2] === 'female' ? 'female' : 'male';
 const RACES = ['african', 'asian', 'caucasian'];
 const AGES = ['young', 'old'];
 const MUSCLE = ['minmuscle', 'averagemuscle', 'maxmuscle'];
 const WEIGHT = ['minweight', 'averageweight', 'maxweight'];
 
 const targetList = [];
-for (const age of AGES) for (const r of RACES) targetList.push(`targets/macrodetails/${r}-male-${age}.target`);
-for (const age of AGES) for (const m of MUSCLE) for (const w of WEIGHT) targetList.push(`targets/macrodetails/universal-male-${age}-${m}-${w}.target`);
-for (const age of AGES) for (const h of ['minheight', 'maxheight']) targetList.push(`targets/macrodetails/height/male-${age}-averagemuscle-averageweight-${h}.target`);
-for (const age of AGES) for (const p of ['idealproportions', 'uncommonproportions']) targetList.push(`targets/macrodetails/proportions/male-${age}-averagemuscle-averageweight-${p}.target`);
+for (const age of AGES) for (const r of RACES) targetList.push(`targets/macrodetails/${r}-${SEX}-${age}.target`);
+for (const age of AGES) for (const m of MUSCLE) for (const w of WEIGHT) targetList.push(`targets/macrodetails/universal-${SEX}-${age}-${m}-${w}.target`);
+for (const age of AGES) for (const h of ['minheight', 'maxheight']) targetList.push(`targets/macrodetails/height/${SEX}-${age}-averagemuscle-averageweight-${h}.target`);
+for (const age of AGES) for (const p of ['idealproportions', 'uncommonproportions']) targetList.push(`targets/macrodetails/proportions/${SEX}-${age}-averagemuscle-averageweight-${p}.target`);
 for (const m of ['shoulder-dist', 'upperleg-height', 'lowerleg-height', 'hips-circ']) for (const d of ['decr', 'incr']) targetList.push(`targets/measure/measure-${m}-${d}.target`);
 const FILES = ['3dobjs/base.obj', ...targetList];
 const RIG_FILES = ['rigs/default.mhskel', 'rigs/default_weights.mhw'];
@@ -103,6 +104,8 @@ const bodyFaceUVs = uvGroups.get('body');
 const bodySet = [...new Set(bodyFaces.flat())].sort((a, b) => a - b);
 // Zusatz-Vertices (nicht gerendert, aber mitgemorpht): Augapfel-Helfer für Augenposition/-größe
 const extraGroups = ['helper-l-eye', 'helper-r-eye'];
+// Weiblich: zusätzlich die Haar-Hilfsform (Anker der CC0-Frisur „long01“, siehe scripts/build-human-hair.py)
+if (SEX === 'female') extraGroups.push('helper-hair');
 const extras = {};
 const keep = [...bodySet];
 for (const g of extraGroups) {
@@ -133,13 +136,13 @@ const addTarget = (arr, rel, w) => {
     arr[k][2] += w * z;
   }
 };
-for (const r of RACES) addTarget(base, `targets/macrodetails/${r}-male-young.target`, 1 / 3);
+for (const r of RACES) addTarget(base, `targets/macrodetails/${r}-${SEX}-young.target`, 1 / 3);
 
 // Delta „alt“ (Ethnienmischung alt − jung)
 const ageDelta = keep.map(() => [0, 0, 0]);
 for (const r of RACES) {
-  addTarget(ageDelta, `targets/macrodetails/${r}-male-old.target`, 1 / 3);
-  addTarget(ageDelta, `targets/macrodetails/${r}-male-young.target`, -1 / 3);
+  addTarget(ageDelta, `targets/macrodetails/${r}-${SEX}-old.target`, 1 / 3);
+  addTarget(ageDelta, `targets/macrodetails/${r}-${SEX}-young.target`, -1 / 3);
 }
 
 /** Dünnbesetzte, quantisierte Darstellung eines Targets (nur Körper-/Zusatz-Vertices). */
@@ -160,7 +163,7 @@ function packSparse(name, entries) {
 
 const packed = [];
 packed.push(packSparse('age-old', ageDelta.map(([x, y, z], k) => [k, x, y, z])));
-for (const rel of targetList.filter((t) => !RACES.some((r) => t.includes(`/${r}-male-`)))) {
+for (const rel of targetList.filter((t) => !RACES.some((r) => t.includes(`/${r}-${SEX}-`)))) {
   const entries = parseTarget(texts.get(rel))
     .map(([i, x, y, z]) => [remap.get(i), x, y, z])
     .filter(([k]) => k !== undefined);
@@ -291,13 +294,14 @@ const armMeta = Object.fromEntries(
 const bin = Buffer.concat(chunks.map((c) => Buffer.from(c)));
 
 await mkdir(OUT, { recursive: true });
-await writeFile(join(OUT, 'hm08-male.bin'), bin);
+await writeFile(join(OUT, `hm08-${SEX}.bin`), bin);
 const manifest = {
   format: 'visu-human',
   version: 1,
   units: 'dm',
   axes: 'MakeHuman: +Y oben, +Z vorne, +X links (aus Sicht der Person)',
   source: 'MakeHuman hm08 (CC0)',
+  sex: SEX,
   binSha256: createHash('sha256').update(bin).digest('hex'),
   vertexCount: N,
   renderVertexCount: bodySet.length,
@@ -310,7 +314,26 @@ const manifest = {
   targets: targetsMeta,
   arms: armMeta,
 };
-await writeFile(join(OUT, 'hm08-male.json'), JSON.stringify(manifest, null, 1));
+await writeFile(join(OUT, `hm08-${SEX}.json`), JSON.stringify(manifest, null, 1));
+// Weibliche Variante: Quellen als eigener Abschnitt an LICENSE.md anhängen (männliche Angaben bleiben unverändert)
+if (SEX === 'female') {
+  const lic = await readFile(join(OUT, 'LICENSE.md'), 'utf8');
+  const head = lic.split('\n## Weibliche Variante')[0].trimEnd();
+  await writeFile(
+    join(OUT, 'LICENSE.md'),
+    `${head}
+
+## Weibliche Variante (hm08-female)
+
+Gleiche Quelle und Lizenz (CC0), weibliche Ausgangsform (Ethnien je 1/3, jung) und weibliche Makro-Targets – nur für
+Referenzpersonen im Größenvergleich. Verwendete Quelldateien (SHA-256):
+
+${sources.map((s) => `- \`${s.file}\` ${s.sha256}`).join('\n')}
+`,
+  );
+  process.stdout.write(`Körper-Assets (${SEX}): ${N} Vertices, ${tris.length / 3} Dreiecke, ${packed.length} Targets, ${(bin.length / 1024).toFixed(0)} KB\n`);
+  process.exit(0);
+}
 await writeFile(
   join(OUT, 'LICENSE.md'),
   `# Körpermodell – Herkunft und Lizenz
