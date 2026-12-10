@@ -426,6 +426,10 @@ export const ENDPOINTS = {
   modVerifications: 'GET /mod/verification',
   modVerification: 'GET /mod/verification/:id',
   modVerificationDecide: 'POST /mod/verification/:id',
+  // --- Verschlüsselte Synchronisation (Datentresor, ADR-0020) ---
+  vault: 'GET /vault',
+  vaultPut: 'PUT /vault',
+  vaultKeys: 'PUT /vault/keys',
 } as const;
 
 /** Grenzen je Konto (Premium erhöht sie). Keine Zahlungsabwicklung im Code – Premium wird von Admins vergeben. */
@@ -635,6 +639,8 @@ export const AccountExportSchema = z.object({
   notifications: z.array(NotificationSchema),
   /** Ergänzung (ADR-0019): eigene Einreichungen (ohne Foto – das liegt nie im Klartext vor) und bestätigte Werte. */
   verification: z.lazy(() => z.object({ submissions: z.array(VerificationSubmissionSchema), verified: z.array(ValueVerificationSchema) })).optional(),
+  /** Ergänzung (ADR-0020): verschlüsselter Datentresor – nur Chiffretext und Metadaten (`null` = kein Tresor). */
+  vault: z.lazy(() => VaultSchema.nullable()).optional(),
 });
 
 // ------------------------------------------------------------- Altersbestätigung und Verifizierung (ADR-0019) --
@@ -813,4 +819,84 @@ export const RANKING_VERIFIED_KINDS: Record<z.infer<typeof RankingMetricSchema>,
 export function rankingValueVerified(metric: z.infer<typeof RankingMetricSchema>, verifiedValues: readonly { kind: z.infer<typeof MeasurementKindSchema> }[] | undefined): boolean {
   const kinds = new Set((verifiedValues ?? []).map((v) => v.kind));
   return RANKING_VERIFIED_KINDS[metric].every((k) => kinds.has(k));
+}
+
+// ------------------------------------------------- Verschlüsselte Synchronisation (Datentresor, ADR-0020) --
+//
+// Die lokalen Daten (Personen, Vergleiche, lokale Wettbewerbe und Einträge, Einstellungen ohne Kalibrierung) liegen je
+// Konto als **ein** Ende-zu-Ende-verschlüsselter Schnappschuss auf dem Server. Der Server sieht nur Chiffretext, dessen
+// (aufgefüllte) Größe, Versionsnummer und Zeitstempel. Schlüssel: zufälliger Tresorschlüssel (AES-GCM 256), verpackt
+//  - `account`: für den eigenen öffentlichen ECDH-Schlüssel (Einmal-ECDH P-256 → HKDF-SHA-256 → AES-GCM). Öffnen kann
+//    nur, wer den privaten Kontoschlüssel entsperrt hat (Passwort bzw. Wiederherstellungsschlüssel, der den privaten
+//    Schlüssel freigibt). Ein Passwortwechsel versiegelt nur den privaten Schlüssel neu; der Tresor bleibt unverändert.
+//  - `recovery` (optional): mit einem aus dem Wiederherstellungsschlüssel abgeleiteten AES-GCM-Schlüssel versiegelt.
+// Optimistische Nebenläufigkeit: `GET` liefert `ETag: "<version>"`, `PUT` verlangt `If-Match: "<version>"`
+// (`"0"` = es gibt noch keinen Tresor) und antwortet bei abweichender Version mit 409 und dem aktuellen `ETag`.
+
+/** Grenzen des Datentresors. */
+export const VAULT_LIMITS = {
+  /** Höchstgröße des Chiffretexts (komprimiert, aufgefüllt, verschlüsselt) in Bytes. */
+  maxBytes: 5 * 1024 * 1024,
+  /** Der Klartext wird vor der Verschlüsselung auf ein Vielfaches davon aufgefüllt (verbirgt die genaue Größe). */
+  padBlock: 4096,
+} as const;
+/** Höchstlänge des Chiffretexts (inkl. 16 Byte GCM-Tag) als base64url. */
+export const VAULT_MAX_CT_CHARS = base64Length(VAULT_LIMITS.maxBytes + 16);
+
+/** Tresorschlüssel, verpackt für den öffentlichen Kontoschlüssel. `kid` = zufällige Kennung des Tresorschlüssels. */
+export const VaultAccountSlotSchema = z.object({
+  v: z.literal(1),
+  kid: z
+    .string()
+    .min(8)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/),
+  epk: PublicKeyJwkSchema,
+  iv: b64(32),
+  wrapped: b64(128),
+});
+export type VaultAccountSlot = z.infer<typeof VaultAccountSlotSchema>;
+/** Schlüsselfächer des Tresors. `recovery` = mit dem Wiederherstellungsschlüssel versiegelt (oder `null`). */
+export const VaultKeysSchema = z.object({ account: VaultAccountSlotSchema, recovery: SealedSchema.nullable() });
+export type VaultKeys = z.infer<typeof VaultKeysSchema>;
+/** Chiffretext des Schnappschusses (AES-GCM; AAD bindet Konto und Version). */
+export const VaultBlobSchema = z.object({ v: z.literal(1), iv: b64(32), ct: b64(VAULT_MAX_CT_CHARS) });
+export type VaultBlob = z.infer<typeof VaultBlobSchema>;
+
+/** `PUT /vault` (mit `If-Match`): `recovery` weglassen = unverändert, `null` = entfernen. */
+export const VaultPutSchema = z.object({
+  keys: z.object({ account: VaultAccountSlotSchema, recovery: SealedSchema.nullable().optional() }),
+  blob: VaultBlobSchema,
+});
+export type VaultPut = z.infer<typeof VaultPutSchema>;
+/** `PUT /vault/keys` (mit `If-Match`): nur Schlüsselfächer ändern; die Version des Inhalts bleibt. */
+export const VaultKeysPutSchema = z
+  .object({ account: VaultAccountSlotSchema.optional(), recovery: SealedSchema.nullable().optional() })
+  .refine((b) => b.account !== undefined || b.recovery !== undefined, { message: 'account oder recovery angeben' });
+export type VaultKeysPut = z.infer<typeof VaultKeysPutSchema>;
+
+/** Metadaten (alles, was der Server über den Tresor weiß). `version` 0 = kein Tresor. */
+export const VaultMetaSchema = z.object({
+  version: z.number().int().min(0),
+  /** Größe des Chiffretexts in Bytes (aufgefüllt). */
+  size: z.number().int().min(0),
+  createdAt: iso().nullable(),
+  updatedAt: iso().nullable(),
+  keysUpdatedAt: iso().nullable(),
+});
+export type VaultMeta = z.infer<typeof VaultMetaSchema>;
+/** `GET /vault` (bzw. 304 ohne Inhalt bei `If-None-Match` mit der aktuellen Version). */
+export const VaultSchema = VaultMetaSchema.extend({ keys: VaultKeysSchema.nullable(), blob: VaultBlobSchema.nullable() });
+export type Vault = z.infer<typeof VaultSchema>;
+
+/** ETag einer Tresor-Version (`"3"`). */
+export function vaultEtag(version: number): string {
+  return `"${version}"`;
+}
+
+/** Liest eine Version aus `ETag`/`If-Match`/`If-None-Match` (`"3"`, `W/"3"` oder `3`); sonst `null`. */
+export function parseVaultEtag(value: string | null | undefined): number | null {
+  if (typeof value !== 'string') return null;
+  const m = /^\s*(?:W\/)?"?(\d{1,15})"?\s*$/.exec(value);
+  return m ? Number(m[1]) : null;
 }

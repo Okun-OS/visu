@@ -86,7 +86,7 @@ function pendingForReview(app: AppContext, me: Viewer, id: string): QueueRow {
 
 /**
  * Verdacht auf Minderjährige: Konto dauerhaft sperren, Sitzungen und laufende Altersprüfungen beenden, Altersbestätigung
- * entziehen, Einreichungen (samt Fotos), bestätigte Werte, Modellkarten und Wettbewerbseinträge löschen.
+ * entziehen, Einreichungen (samt Fotos), bestätigte Werte, Modellkarten, Wettbewerbseinträge und den Datentresor löschen.
  * Nichts davon wird aufbewahrt (Verfahren: docs/online/betrieb.md).
  */
 function handleMinorSuspicion(app: AppContext, actor: Viewer, ownerId: string, submissionId: string, note: string): void {
@@ -96,6 +96,8 @@ function handleMinorSuspicion(app: AppContext, actor: Viewer, ownerId: string, s
     app.db.run('DELETE FROM cards WHERE owner_id = ?', ownerId);
     app.db.run('DELETE FROM competition_entries WHERE user_id = ?', ownerId);
     app.db.run('DELETE FROM age_flows WHERE user_id = ?', ownerId);
+    // ADR-0020: auch der verschlüsselte Datentresor (das Konto ist dauerhaft gesperrt und kann ihn nicht neu anlegen)
+    app.db.run('DELETE FROM vaults WHERE user_id = ?', ownerId);
     app.db.run('UPDATE users SET suspended_until = ?, age_verified_at = NULL, age_method = NULL WHERE id = ?', PERMANENT_SUSPENSION, ownerId);
     endOtherSessions(app, ownerId, null);
     audit(app, actor.id, 'verification.minorSuspicion', `user:${ownerId}`, `Einreichung ${submissionId}: Konto gesperrt, Inhalte gelöscht${note ? ` – ${note}` : ''}`);

@@ -60,6 +60,35 @@ die Moderation – besondere Kategorie nach Art. 9 DSGVO (Sexualleben). Standard
 | Re-Identifizierung über bestätigte Werte | gering | mittel | Kennzeichnung nur auf ohnehin selbst veröffentlichten Karten mit exakt gleichem Wert |
 | Mehrfachnutzung eines Ausweises für mehrere Konten | mittel | gering | bewusst in Kauf genommen (keine Kennung gespeichert, Datensparsamkeit); Regeln: ein Konto je Person |
 
+## 3b. Ergänzung ADR-0020: Ende-zu-Ende-verschlüsselte Synchronisation (Datentresor)
+
+**Neue Verarbeitung:** Mit der Anmeldepflicht werden die bisher nur lokalen Daten – Personen mit Körper- und
+Intimmaßen, Vergleiche, lokale Wettbewerbe und Einträge, Anzeigeeinstellungen – je Konto als **ein verschlüsselter
+Schnappschuss** auf dem Server abgelegt, damit sie auf allen Geräten verfügbar sind. Besondere Kategorie nach Art. 9
+DSGVO, aber **nur als Chiffretext**.
+
+**Notwendigkeit und Verhältnismäßigkeit:**
+
+- Ende-zu-Ende-Verschlüsselung im Browser (AES-256-GCM, Tresorschlüssel zufällig, verpackt für den öffentlichen
+  ECDH-Schlüssel des Kontos; der private Schlüssel ist mit dem Passwort bzw. Wiederherstellungsschlüssel versiegelt).
+  Server, Hoster, Backups und Administration sehen nur Chiffretext.
+- **Datenminimierung bei den Metadaten:** ein Schnappschuss statt Einzeldatensätzen – keine Anzahl, keine Kennungen,
+  keine Änderungszeitpunkte einzelner Datensätze; Größe nur im 4-KiB-Raster (Auffüllung vor der Verschlüsselung).
+  Nicht übertragen: Kalibrierungen, Verlauf, Entwürfe, Fotos (werden nie gespeichert).
+- Keine Versionshistorie auf dem Server (jeder Abgleich ersetzt den Stand); Löschung mit dem Konto, Export als
+  Chiffretext.
+- Gerätebindung: Daten eines Kontos werden nie automatisch in ein anderes Konto übernommen (gemeinsam genutzte
+  Geräte); „Abmelden und lokale Daten löschen“ entfernt alles vom Gerät.
+
+| Risiko | Eintritt | Schwere | Maßnahmen |
+|---|---|---|---|
+| Offenlegung durch Datenleck Server/Backup | gering | sehr hoch | nur Chiffretext; Schlüssel nie beim Server; AAD bindet Konto und Version |
+| Rückschlüsse aus Metadaten (Größe, Zeitpunkte, Häufigkeit) | mittel | gering | ein Schnappschuss je Konto, Größe gerundet; Zeitpunkte zeigen nur „Nutzung“, nicht Inhalte |
+| Zugriff über ein fremdes/geteiltes Gerät | mittel | hoch | Tresorschlüssel nicht exportierbar und nur bis zur Abmeldung gespeichert; Abmelden mit „lokale Daten löschen“; keine automatische Übernahme in ein anderes Konto |
+| Datenverlust (Passwort und Wiederherstellungsschlüssel verloren) | mittel | mittel | Hinweis bei Registrierung; lokale Daten bleiben auf vorhandenen Geräten; verschlüsselter Export (ADR-0006) |
+| Manipulation/Zurückspielen eines alten Stands durch den Server | gering | gering | AAD (Konto, Version) erkennt Vertauschen/Umbeschriften; monotone Zusammenführung – neuere lokale Stände gewinnen |
+| Ungewollte Wiederherstellung gelöschter Daten (Gerät > 1 Jahr offline) | gering | mittel | Grabsteine 1 Jahr; dokumentiert |
+
 ## 4. Restrisiko und Entscheidung
 
 Offen bis zur Prüfung: Wahl und Vertrag des AVS-Anbieters, Hosting-Auftragsverarbeitung (EWR), Löschfristen für
@@ -67,3 +96,6 @@ Meldungen/Audit-Log, Sicherheitsüberprüfung durch Dritte. Ohne diese Punkte ke
 Für die Foto-Verifizierung (ADR-0019) zusätzlich: Abschluss dieser Ergänzung mit der/dem Datenschutzbeauftragten,
 Vertraulichkeitsverpflichtung und Schulung der Moderation, festgelegtes Verfahren bei Verdacht auf Minderjährige,
 Prüfung der Backup-Rotation (≤ 14 Tage Überhang). Bis dahin `VISU_VERIFICATION` ausgeschaltet lassen.
+Für die Synchronisation (ADR-0020) zusätzlich: Klärung, ob die Einwilligung bei der Registrierung die verschlüsselte
+Ablage der lokalen Daten abdeckt oder eine eigene Einwilligung/Information nötig ist; Aufnahme in die
+Datenschutzerklärung; externe Prüfung der Kryptografie.

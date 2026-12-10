@@ -44,6 +44,8 @@ export interface RateLimits {
   chat: number;
   /** Einreichungen zur Verifizierung je Stunde (ADR-0019). */
   verifications: number;
+  /** Schreibvorgänge in den verschlüsselten Datentresor je Minute (ADR-0020); Abrufe: doppelt so viele. */
+  vault: number;
 }
 
 export interface LoginThrottleConfig {
@@ -133,7 +135,7 @@ export function defaultConfig(overrides: Partial<ServerConfig> = {}): ServerConf
     pingIntervalMs: 25_000,
     maxStreamsPerUser: 5,
     bodyLimit: 64 * 1024,
-    rateLimits: { global: 300, prelogin: 30, login: 10, register: 5, reports: 10, messages: 60, posts: 20, chat: 60, verifications: 10 },
+    rateLimits: { global: 300, prelogin: 30, login: 10, register: 5, reports: 10, messages: 60, posts: 20, chat: 60, verifications: 10, vault: 30 },
     loginThrottle: { maxFailuresPerName: 5, maxFailuresPerIp: 30, windowMs: 15 * 60 * 1000, baseDelayMs: 30_000, maxDelayMs: 15 * 60 * 1000 },
     requireLoginForReads: false,
     registrationCodes: [],

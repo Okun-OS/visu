@@ -4,11 +4,13 @@ Stand: 2026-12-10 · gilt für den lokalen MVP (Phasen 1–5)
 
 ## Grundsätze
 
-1. **Local-first:** Die App ist eine statische Webanwendung (`output: 'export'`). Es gibt **keinen Server**,
-   der Daten empfängt. Alle Messwerte bleiben im Browser des Geräts.
+1. **Local-first:** Die App ist eine statische Webanwendung (`output: 'export'`). Ohne Anmeldung gibt es **keinen
+   Server**, der Daten empfängt; alle Messwerte bleiben im Browser des Geräts. Angemeldet werden sie zusätzlich
+   Ende-zu-Ende-verschlüsselt mit dem Konto synchronisiert – der Server kann sie nicht lesen (ADR-0020).
 2. **Kein Tracking:** keine Analyse- oder Telemetriedienste, keine externen Schriften, keine CDNs.
    Zur Laufzeit lädt die App nur ihre eigenen Dateien.
-3. **Keine automatischen Uploads:** Export und Teilnahme-Dateien entstehen nur durch eine ausdrückliche Nutzeraktion.
+3. **Keine automatischen Uploads im Klartext:** Export und Teilnahme-Dateien entstehen nur durch eine ausdrückliche
+   Nutzeraktion. Automatisch übertragen wird ausschließlich der verschlüsselte Datentresor des angemeldeten Kontos.
 4. **Datenminimierung:** Profile brauchen nur einen frei wählbaren Alias, keine echten Namen,
    Geburtsdaten oder Fotos. Wettbewerbe nutzen Pseudonyme.
 5. **Keine Messwerte in URLs oder Logs:** Routen enthalten keine Messwerte. `console.log` ist per Lint-Regel
@@ -24,6 +26,8 @@ Stand: 2026-12-10 · gilt für den lokalen MVP (Phasen 1–5)
 | Wettbewerbe, Einträge | IndexedDB → `competitions`, `entries` | Regeln, Pseudonym, **ein** freigegebener Wert, Einwilligungszeitpunkt; nur falls benötigt und ausdrücklich freigegeben: Körpergröße (Größenklassen), Team-Name; beim Schätz-Duell lokal Zielwert + Salz der veranstaltenden Person |
 | Verlauf | IndexedDB → `history` | max. 200 Ereignisse (geöffnet/gespeichert) |
 | Lokale Besitzer-ID | IndexedDB → `meta` | zufällige ID für eigene Wettbewerbe |
+| Änderungsprotokoll der Synchronisation | IndexedDB → `syncLog` | je Person/Vergleich/Wettbewerb/Eintrag: Kennung, Änderungszeit, gelöscht ja/nein (keine Inhalte) – ADR-0020 |
+| Stand und Schlüssel der Synchronisation | IndexedDB → `meta` (`sync.state`, `sync.key`) | Konto-ID, Tresor-Version, Zeitpunkt, Änderungszeiten je Datensatz; Tresorschlüssel **nicht exportierbar**, nur solange angemeldet |
 | Einstellungen | localStorage `visu-settings` | Einheiten, Farbschema, Altersbestätigung (Zeitpunkt) |
 | Studio-Entwurf | localStorage `visu-editor-draft` | aktueller, ungespeicherter Entwurf (damit ein Neuladen nichts verliert) |
 | Vergleichsauswahl | localStorage `visu-compare-selection` | Profil-IDs |
@@ -72,7 +76,8 @@ Teilnahmen.
 - **„Alle lokalen Daten löschen“** (Settings) entfernt die gesamte IndexedDB-Datenbank sowie alle `visu-*`-Einträge
   im localStorage, einschließlich der Altersbestätigung. Eine Bestätigung per Eingabe „LÖSCHEN“ ist erforderlich.
 - Aufbewahrung: Daten bleiben lokal, bis sie gelöscht werden oder der Browser den Speicher leert. Es gibt keine Kopien
-  außerhalb des Geräts, außer bewusst erstellten Exportdateien.
+  außerhalb des Geräts, außer bewusst erstellten Exportdateien und – nur angemeldet – dem Ende-zu-Ende-verschlüsselten
+  Datentresor des Kontos (siehe „Synchronisation mit dem Konto“).
 
 ## Verschlüsselung – was sie leistet und was nicht
 
@@ -95,6 +100,31 @@ Direktnachrichten sind Ende-zu-Ende verschlüsselt; Forum und Gruppenchat sind e
 wird nur, was ausdrücklich freigegeben wird (Modellkarten, Wettbewerbseinträge), jeweils mit Einwilligung.
 Entwürfe: `docs/online/datenschutz-folgenabschaetzung.md`, `docs/online/verarbeitungsverzeichnis.md`,
 `docs/online/community-regeln.md`, `docs/online/betrieb.md`.
+
+## Synchronisation mit dem Konto (Ende-zu-Ende verschlüsselt, ADR-0020)
+
+Angemeldet erscheinen Personen, Vergleiche, lokale Wettbewerbe und Einträge sowie geänderte Anzeigeeinstellungen auf
+allen Geräten des Kontos. Ohne Anmeldung bleibt alles wie oben beschrieben nur auf dem Gerät.
+
+- **Der Server kann die Daten nicht lesen.** Die App verschlüsselt den gesamten Stand im Browser (AES-256-GCM mit einem
+  zufälligen Tresorschlüssel). Den Tresorschlüssel kann nur öffnen, wer den privaten Schlüssel des Kontos entsperrt
+  hat – also das Passwort (bzw. den Wiederherstellungsschlüssel) kennt. Ein Passwortwechsel ändert daran nichts.
+- **Was der Server sieht:** einen Chiffretext je Konto, dessen Größe (auf 4 KiB gerundet), eine Versionsnummer und
+  Zeitpunkte. Nicht: Anzahl, Namen oder Werte der Personen, welche Person wann geändert wurde.
+- **Nicht synchronisiert:** Kalibrierung (gerätespezifisch), Verlauf, Studio-Entwurf, Vergleichsauswahl,
+  Qualitäts-/Ansichtseinstellungen, Altersbestätigung des Geräts, Fotos (werden ohnehin nie gespeichert).
+- **Auf dem Gerät** bleibt der Tresorschlüssel nicht exportierbar in IndexedDB, damit nach einem Neuladen ohne erneute
+  Passworteingabe synchronisiert werden kann. Er schützt nur, was ohnehin unverschlüsselt in derselben Datenbank liegt
+  (siehe „Verschlüsselung“), und wird beim Abmelden gelöscht.
+- **Abmelden auf diesem Gerät:** wahlweise mit „lokale Daten löschen“ – empfohlen auf fremden oder gemeinsam genutzten
+  Geräten. Die Daten bleiben verschlüsselt im Konto.
+- **Anderes Konto auf demselben Gerät:** Lokale Daten werden nie automatisch in ein anderes Konto übernommen; die App
+  fragt („in dieses Konto übernehmen“ oder „vom Gerät löschen“).
+- **Löschen:** Einzelne Löschungen erreichen alle Geräte. „Alle lokalen Daten löschen“ in den Einstellungen löscht nur
+  dieses Gerät – angemeldet kommen die Daten beim nächsten Abgleich zurück. Endgültig: Konto löschen (der Tresor wird
+  mitgelöscht). Der Datenexport des Kontos enthält den Tresor als Chiffretext.
+- **Verlust:** Ohne Passwort und Wiederherstellungsschlüssel ist der Tresor nicht mehr zu öffnen; vorhandene Geräte
+  behalten ihre lokalen Daten.
 
 ## Vor öffentlichem Betrieb der Online-Funktionen zwingend zu klären
 

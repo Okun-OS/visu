@@ -4,7 +4,8 @@
 
 ## Entscheidung
 - Dexie 4 als Wrapper für IndexedDB. Tabellen: `profiles`, `comparisons`, `calibrations`,
-  `competitions`, `entries`, `history`, `settings`.
+  `competitions`, `entries`, `history`, `settings`; ab Schema-Version 2 zusätzlich `syncLog` (Änderungsprotokoll der
+  verschlüsselten Synchronisation, ADR-0020).
 - Jedes Dokument trägt `schemaVersion`. Import-Dateien werden über eine Migrationskette
   (`storage/migrations.ts`) auf die aktuelle Version gebracht und danach mit Zod validiert.
 - Exportformat: JSON mit Kopf `{ format: 'visu-export', formatVersion, exportedAt, kind }`.

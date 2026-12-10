@@ -126,6 +126,7 @@ server/src/
 | `verification_submissions` | Einreichungen: Konto, Art, Wert, Messprotokoll, Messung (JSON, ohne Bild), Chiffretext + IV (nur solange offen), Status, Begründung, Frist |
 | `verification_keys` | je Moderationsperson verpackter Inhaltsschlüssel (Einmal-ECDH-Schlüssel, IV, Chiffretext) |
 | `value_verifications` | bestätigte Werte je Konto und Art (Wert, Protokoll, Datum, Pseudonym der Moderation) |
+| `vaults` | Migration 3 (ADR-0020): verschlüsselter Datentresor je Konto – Version, Schlüsselfächer (`account` für den öffentlichen Kontoschlüssel, optional `recovery`), IV, Chiffretext (BLOB), Größe, Zeitstempel. Kein Klartext |
 
 Alle Zeitstempel ISO-8601 (UTC). Die Repository-Schicht ist auf `Db` (`db/database.ts`) begrenzt; ein Wechsel auf
 PostgreSQL betrifft SQL-Dialekt und diese Hülle.
@@ -233,13 +234,32 @@ export function createAgeVerifier(env: Record<string, string | undefined>): AgeV
 - Kryptografie im Client (`online/crypto.ts`): AES-GCM-256 mit zufälligem Inhaltsschlüssel, AAD = Konto, Art, Wert;
   je Moderationsperson Einmal-ECDH P-256 → HKDF-SHA-256 (Salz Konto-ID + Moderations-ID, Info `visu-verify-v1`) → AES-GCM.
 
+## Verschlüsselter Datentresor (ADR-0020)
+
+Die App synchronisiert die lokalen Daten (Personen, Vergleiche, lokale Wettbewerbe/Einträge, Anzeigeeinstellungen)
+als **einen** im Browser verschlüsselten Schnappschuss je Konto. Der Server speichert und liefert nur Chiffretext.
+
+| Endpunkt | Wer | Zweck |
+| --- | --- | --- |
+| `GET /vault` | angemeldet (auch ohne Altersbestätigung, auch gesperrt) | `{ version, size, createdAt, updatedAt, keysUpdatedAt, keys: { account, recovery } \| null, blob: { v, iv, ct } \| null }`, `ETag: "<version>"`; `If-None-Match: "<version>"` der aktuellen Version → 304 ohne Inhalt; ohne Tresor `version: 0` |
+| `PUT /vault` | angemeldet, nicht gesperrt | neuer Stand `{ keys: { account, recovery? }, blob }` mit **`If-Match: "<version>"`** (`"0"` = anlegen) → `{ version, size, … }` + `ETag`; veraltete Version → **409** `conflict` mit aktuellem `ETag`; Chiffretext > 5 MB → **413**; ohne `If-Match` → 400. `recovery` weglassen = unverändert, `null` = entfernen |
+| `PUT /vault/keys` | angemeldet, nicht gesperrt | nur Schlüsselfächer `{ account?, recovery? }` (mit `If-Match`, Version bleibt); ohne Tresor 404 |
+
+- Ratenbegrenzung je Konto: `rateLimits.vault` Schreibvorgänge/Minute (Standard 30), doppelt so viele Abrufe.
+- CORS: `PUT`, `If-Match`, `If-None-Match` erlaubt, `ETag` freigegeben. Antworten `Cache-Control: no-store`.
+- Gelöscht mit dem Konto (`ON DELETE CASCADE`) und bei Verdacht auf Minderjährige; im Datenexport als Chiffretext.
+- Verfahren (im Client, `online/vaultCrypto.ts`): JSON → gzip → Auffüllung auf 4 KiB → AES-256-GCM (AAD: Konto-ID und
+  Version). Tresorschlüssel zufällig; Kontofach: Einmal-ECDH P-256 mit dem öffentlichen Kontoschlüssel → HKDF-SHA-256 →
+  AES-GCM. Ein Passwortwechsel ändert am Tresor nichts.
+
 ## Datenschutz
 
 - `GET /me/export`: alle eigenen Daten als JSON (Konto, Karten, Themen, Beiträge, Gruppen, eigene Chatnachrichten,
   gesendete und empfangene Direktnachrichten als Chiffretext, Wettbewerbe, Einträge, eigene Meldungen, Blockaden,
-  Benachrichtigungen, Zeitpunkt/Dienst der Altersbestätigung, eigene Verifizierungs-Einreichungen ohne Foto, bestätigte Werte).
+  Benachrichtigungen, Zeitpunkt/Dienst der Altersbestätigung, eigene Verifizierungs-Einreichungen ohne Foto, bestätigte
+  Werte, verschlüsselter Datentresor als Chiffretext).
 - `DELETE /me` (mit authSecret): löscht Konto, Karten, Einträge und eigene Wettbewerbe, Mitgliedschaften, gesendete und
-  empfangene Direktnachrichten, Sitzungen, Blockaden, Benachrichtigungen. Themen, Beiträge und Chatnachrichten bleiben
+  empfangene Direktnachrichten, Sitzungen, Blockaden, Benachrichtigungen, Datentresor. Themen, Beiträge und Chatnachrichten bleiben
   lesbar, Verfasser „[gelöscht]“. Eigene Gruppen gehen an das älteste Mitglied oder werden gelöscht. Eigene Meldungen
   bleiben für die Moderation erhalten (meldende Person „[gelöscht]“).
 - **Aufbewahrung (automatisch, stündlich):** abgelaufene Sitzungen, abgelaufene/aufgebrauchte Gruppeneinladungen und
