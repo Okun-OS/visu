@@ -1,8 +1,8 @@
 'use client';
-import { Crosshair, Grid3x3, Maximize2, Ruler, Spline, WifiOff } from 'lucide-react';
+import { Camera, Crosshair, Grid3x3, Maximize2, Ruler, Spline, WifiOff } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CameraMode } from '@/domain/comparison/comparison';
 import { formatNumber, lengthUnitFor } from '@/domain/units';
 import { Segmented } from '@/components/ui/Segmented';
@@ -11,7 +11,10 @@ import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
 import { useSettings } from '@/state/settings';
 import { hasWebGL } from '@/rendering/toThree';
 import type { ModelViewerProps } from '@/rendering/ModelViewer';
-import { useT, type Messages } from '@/i18n';
+import { useLocale, useT, type Messages } from '@/i18n';
+import { toast } from '@/components/ui/toast';
+import { currentTheme } from '@/rendering/palette';
+import { downloadViewerImage } from './exportImage';
 
 function ViewerLoading() {
   return <div className="viewer-loading">{useT().studio.viewer.loading}</div>;
@@ -55,6 +58,19 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
   const tv = t.studio.viewer;
   const unit = lengthUnitFor(settings.unitSystem);
   const [fitToken, setFitToken] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const locale = useLocale();
+  const saveImage = async () => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const date = new Date();
+    const ok = await downloadViewerImage(stage, {
+      footer: tv.imageFooter(date.toLocaleDateString(locale === 'en' ? 'en-GB' : locale === 'fr' ? 'fr-FR' : 'de-DE')),
+      fileName: `visu-${date.toISOString().slice(0, 10)}`,
+      theme: currentTheme(),
+    });
+    if (!ok) toast.error(tv.imageFailed);
+  };
   const [oneToOne, setOneToOne] = useState(false);
   // Wird nur clientseitig gerendert (AppShell wartet auf Hydration); WebGL einmalig prüfen.
   const [webgl] = useState<boolean | null>(() => (typeof window === 'undefined' ? null : hasWebGL()));
@@ -103,6 +119,11 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
         <button type="button" className="btn btn-ghost btn-icon btn-sm" title={tv.fit} aria-label={tv.fitAria} onClick={() => setFitToken((t) => t + 1)}>
           <Maximize2 size={16} />
         </button>
+        {webgl && (
+          <button type="button" className="btn btn-ghost btn-icon btn-sm" title={tv.saveImage} aria-label={tv.saveImage} onClick={saveImage} data-testid="btn-save-image">
+            <Camera size={16} />
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-sm"
@@ -115,7 +136,7 @@ export function ViewerPanel({ models, references, view, onViewChange, fallback, 
           <Crosshair size={14} /> 1:1
         </button>
       </div>
-      <div className="viewer-stage" style={height ? { height } : undefined} data-testid="viewer-stage">
+      <div className="viewer-stage" ref={stageRef} style={height ? { height } : undefined} data-testid="viewer-stage">
         {webgl === false ? (
           <div className="viewer-fallback" data-testid="webgl-fallback">
             <div className="callout warning">
