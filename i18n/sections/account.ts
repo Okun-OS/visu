@@ -30,7 +30,7 @@ const de = {
       locked: 'Dieser Bereich ist mit einem kostenlosen Konto verfügbar.',
     },
     onlineConsent:
-      'Ich bin einverstanden, dass diese App für mein Konto mit ihrem Server verbunden ist. Übertragen werden nur Kontodaten und, was ich selbst veröffentliche – meine Personen und Maße bleiben auf diesem Gerät.',
+      'Ich bin einverstanden, dass diese App für mein Konto mit ihrem Server verbunden ist. Meine Personen, Vergleiche und Wettbewerbe werden Ende-zu-Ende-verschlüsselt in meinem Konto gesichert, damit ich sie auf meinen anderen Geräten habe – der Server kann sie nicht lesen. Lesbar übertragen werden nur Kontodaten und, was ich selbst veröffentliche.',
     welcome: (name: string) => `Willkommen, ${name}!`,
   },
   recover: {
@@ -113,7 +113,7 @@ const de = {
     words: 'Vergleich in Worten – sachlich oder verspielt',
     verified: 'Abzeichen „verifiziert“ für geprüfte Maße',
     community: 'Community: Forum, Gruppen, verschlüsselte Nachrichten',
-    privacy: 'Keine E-Mail nötig. Deine Personen bleiben auf diesem Gerät.',
+    privacy: 'Keine E-Mail nötig. Deine Personen sind Ende-zu-Ende-verschlüsselt – nur du kannst sie lesen, auf jedem deiner Geräte.',
   },
   teasers: {
     heading: 'Das schaltest du mit einem kostenlosen Konto frei',
@@ -187,7 +187,7 @@ const en: AccountMessages = {
       locked: 'This part of Visu is included with a free account.',
     },
     onlineConsent:
-      'I agree that this app connects to its server for my account. Only account data and what I choose to publish is sent – my people and measurements stay on this device.',
+      'I agree that this app connects to its server for my account. My people, comparisons and competitions are backed up end-to-end encrypted in my account so I have them on my other devices – the server cannot read them. Only account data and what I choose to publish is sent readable.',
     welcome: (name) => `Welcome, ${name}!`,
   },
   recover: {
@@ -270,7 +270,7 @@ const en: AccountMessages = {
     words: 'Comparisons in plain words – factual or playful',
     verified: '“Verified” badge for checked measurements',
     community: 'Community: forum, groups, encrypted messages',
-    privacy: 'No e-mail needed. Your people stay on this device.',
+    privacy: 'No e-mail needed. Your people are end-to-end encrypted – only you can read them, on any of your devices.',
   },
   teasers: {
     heading: 'Unlock all of this with a free account',
@@ -342,7 +342,7 @@ const fr: AccountMessages = {
       locked: 'Cette partie de Visu est incluse avec un compte gratuit.',
     },
     onlineConsent:
-      'J’accepte que cette application se connecte à son serveur pour mon compte. Seules les données du compte et ce que je publie sont transmis – mes personnes et mesures restent sur cet appareil.',
+      'J’accepte que cette application se connecte à son serveur pour mon compte. Mes personnes, comparaisons et compétitions sont sauvegardées chiffrées de bout en bout dans mon compte pour que je les retrouve sur mes autres appareils – le serveur ne peut pas les lire. Seules les données du compte et ce que je publie sont transmis en clair.',
     welcome: (name) => `Bienvenue, ${name} !`,
   },
   recover: {
@@ -425,7 +425,7 @@ const fr: AccountMessages = {
     words: 'Comparaison en mots – factuelle ou ludique',
     verified: 'Badge « vérifié » pour les mesures contrôlées',
     community: 'Communauté : forum, groupes, messages chiffrés',
-    privacy: 'Pas d’e-mail. Vos personnes restent sur cet appareil.',
+    privacy: 'Pas d’e-mail. Vos personnes sont chiffrées de bout en bout – vous seul·e pouvez les lire, sur chacun de vos appareils.',
   },
   teasers: {
     heading: 'Tout cela avec un compte gratuit',

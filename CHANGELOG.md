@@ -32,6 +32,9 @@
   hochladen, lokale Daten auf diesem Gerät optional löschen)
 - „Alle lokalen Daten löschen“ erklärt jetzt, dass die verschlüsselte Kontokopie erhalten bleibt und erst mit dem Konto
   gelöscht wird
+- Datenschutztexte an die Synchronisation angepasst (Einwilligung bei der Registrierung, Altersabfrage, Online-Hinweis,
+  Vorteile-Liste): Personen, Vergleiche und Wettbewerbe werden mit Konto Ende-zu-Ende-verschlüsselt gesichert; lesbar
+  verlässt das Gerät nur, was man selbst veröffentlicht oder exportiert. „Es gibt keinen Server“ entfällt
 
 ## 0.13.0 – 2026-12-10 (Animierter Ganzkörper-Vergleich und Show-Modus)
 

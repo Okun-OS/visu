@@ -25,7 +25,7 @@ const de = {
   },
   disabled: {
     heading: 'Online-Funktionen sind ausgeschaltet',
-    text: 'Visu funktioniert vollständig ohne Server. Die Community ist optional: Du kannst sie in den Einstellungen mit einer Server-Adresse einschalten. Lokale Profile verlassen dein Gerät dabei nie automatisch – veröffentlicht wird nur, was du ausdrücklich freigibst.',
+    text: 'Visu funktioniert vollständig ohne Server. Die Community ist optional: Du kannst sie in den Einstellungen mit einer Server-Adresse einschalten. Lokale Profile verlassen dein Gerät nie lesbar: Mit Konto werden sie nur Ende-zu-Ende-verschlüsselt gesichert, veröffentlicht wird nur, was du ausdrücklich freigibst.',
     toSettings: 'Zu den Einstellungen',
   },
   status: {
@@ -527,7 +527,7 @@ const en: Section = {
   },
   disabled: {
     heading: 'Online features are turned off',
-    text: 'Visu works completely without a server. The community is optional: you can turn it on in Settings with a server address. Local profiles never leave your device automatically – only what you explicitly release is published.',
+    text: 'Visu works completely without a server. The community is optional: you can turn it on in Settings with a server address. Local profiles never leave your device readable: with an account they are only backed up end-to-end encrypted, and only what you explicitly release is published.',
     toSettings: 'Go to Settings',
   },
   status: {
@@ -1027,7 +1027,7 @@ const fr: Section = {
   },
   disabled: {
     heading: 'Les fonctions en ligne sont désactivées',
-    text: 'Visu fonctionne entièrement sans serveur. La communauté est facultative : vous pouvez l’activer dans les réglages avec une adresse de serveur. Les profils locaux ne quittent jamais votre appareil automatiquement – seul ce que vous publiez explicitement est envoyé.',
+    text: 'Visu fonctionne entièrement sans serveur. La communauté est facultative : vous pouvez l’activer dans les réglages avec une adresse de serveur. Les profils locaux ne quittent jamais votre appareil en clair : avec un compte, ils ne sont sauvegardés que chiffrés de bout en bout, et seul ce que vous publiez explicitement est envoyé.',
     toSettings: 'Aller aux réglages',
   },
   status: {

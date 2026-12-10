@@ -62,8 +62,9 @@ const shell: Messages['shell'] = {
   notFound: 'Page not found',
   toStudio: 'Go to Studio',
   onlineActive: 'Online',
-  onlineText: 'only what you publish leaves the device',
-  onlineTitle: 'Online features enabled – local profiles stay on this device',
+  onlineText: 'encrypted sync · publishing only when you choose',
+  onlineTitle:
+    'Online features enabled – with an account your data is only backed up end-to-end encrypted; only what you publish yourself leaves the device readable',
 };
 
 const ageGate: Messages['ageGate'] = {
@@ -73,7 +74,7 @@ const ageGate: Messages['ageGate'] = {
   intro2: ' of male genitals for true-to-scale, non-judgmental visualization. It is intended exclusively for adults.',
   privacyStrong: 'Private by design:',
   privacy:
-    ' All input stays on this device (IndexedDB). There is no server, no tracking and no automatic upload. Exports only happen when you trigger them yourself.',
+    ' All input is stored on this device (IndexedDB). No tracking, no ads. With an account your data is only backed up end-to-end encrypted – the server cannot read it. Only what you publish or export yourself leaves the device readable.',
   noMedical: 'No medical advice or diagnosis. Models are synthetic and not a reconstruction of real persons.',
   confirm18: 'I am at least 18 years old.',
   continue: 'Continue to the application',

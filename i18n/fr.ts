@@ -62,8 +62,9 @@ const shell: Messages['shell'] = {
   notFound: 'Page introuvable',
   toStudio: 'Aller au Studio',
   onlineActive: 'En ligne',
-  onlineText: 'seul ce que vous publiez quitte l’appareil',
-  onlineTitle: 'Fonctions en ligne activées – les profils locaux restent sur cet appareil',
+  onlineText: 'synchro chiffrée · publication seulement sur demande',
+  onlineTitle:
+    'Fonctions en ligne activées – avec un compte, vos données ne sont sauvegardées que chiffrées de bout en bout ; seul ce que vous publiez vous-même quitte l’appareil en clair',
 };
 
 const ageGate: Messages['ageGate'] = {
@@ -73,7 +74,7 @@ const ageGate: Messages['ageGate'] = {
   intro2: ' des organes génitaux masculins pour une visualisation à l’échelle et sans jugement. Elle est exclusivement destinée aux personnes majeures.',
   privacyStrong: 'Confidentialité dès la conception :',
   privacy:
-    ' toutes les saisies restent sur cet appareil (IndexedDB). Il n’y a ni serveur, ni suivi, ni envoi automatique. Les exports n’ont lieu que si vous les déclenchez vous-même.',
+    ' toutes les saisies sont enregistrées sur cet appareil (IndexedDB). Ni suivi, ni publicité. Avec un compte, vos données ne sont sauvegardées que chiffrées de bout en bout – le serveur ne peut pas les lire. Seul ce que vous publiez ou exportez vous-même quitte l’appareil en clair.',
   noMedical: 'Aucun conseil ni diagnostic médical. Les modèles sont synthétiques et ne reconstituent aucune personne réelle.',
   confirm18: 'J’ai au moins 18 ans.',
   continue: 'Accéder à l’application',

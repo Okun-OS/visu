@@ -64,8 +64,9 @@ const shell = {
   notFound: 'Seite nicht gefunden',
   toStudio: 'Zum Studio',
   onlineActive: 'Online',
-  onlineText: 'nur Veröffentlichtes verlässt das Gerät',
-  onlineTitle: 'Online-Funktionen eingeschaltet – lokale Profile bleiben auf diesem Gerät',
+  onlineText: 'Sync verschlüsselt · Veröffentlichen nur auf Wunsch',
+  onlineTitle:
+    'Online-Funktionen eingeschaltet – mit Konto werden deine Daten nur Ende-zu-Ende-verschlüsselt gesichert; lesbar verlässt nur das Gerät, was du selbst veröffentlichst',
 };
 
 const ageGate = {
@@ -75,7 +76,7 @@ const ageGate = {
   intro2: ' männlicher Genitalien zur maßgetreuen, nicht wertenden Visualisierung. Sie ist ausschließlich für volljährige Personen bestimmt.',
   privacyStrong: 'Privat by Design:',
   privacy:
-    ' Alle Eingaben bleiben auf diesem Gerät (IndexedDB). Es gibt keinen Server, kein Tracking und keine automatischen Uploads. Exporte erfolgen nur, wenn du sie selbst auslöst.',
+    ' Alle Eingaben werden auf diesem Gerät gespeichert (IndexedDB). Kein Tracking, keine Werbung. Mit einem Konto werden deine Daten nur Ende-zu-Ende-verschlüsselt gesichert – der Server kann sie nicht lesen. Lesbar verlässt das Gerät nur, was du selbst veröffentlichst oder exportierst.',
   noMedical: 'Keine medizinische Beratung oder Diagnose. Modelle sind synthetisch und keine Rekonstruktion realer Personen.',
   confirm18: 'Ich bin mindestens 18 Jahre alt.',
   continue: 'Weiter zur Anwendung',
