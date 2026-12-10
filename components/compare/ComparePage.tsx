@@ -20,7 +20,10 @@ import { FeetBodies, FeetCard, useFeetScene } from './FeetScene';
 import { PersonList, PersonSources } from './PersonPicker';
 import { LineupControls, type LineupOrder } from './LineupControls';
 import { CommentaryCard } from './CommentaryCard';
+import { BodyInsightsCard, type InsightPerson } from './BodyInsightsCard';
 import type { CommentaryPerson } from '@/domain/comparison/commentary';
+import { enteredMetrics } from '@/domain/comparison/proportions';
+import { heightPlacement, type HeightPlacement } from '@/domain/statistics/population';
 import { effectiveFootLength } from '@/domain/body/feet';
 import { bodyRefAlias, bodyRefContent, findBodyReference, isBodyRefId } from '@/domain/measurement/bodyReferences';
 import { DATASETS, SOURCES } from '@/domain/statistics/datasets';
@@ -241,6 +244,38 @@ export function ComparePage() {
         : {}),
     };
   };
+  // Einordnung der angegebenen Körpergröße (Mikrozensus 2025): Profile und Beispiele bei den Männern, Referenzfrauen bei
+  // den Frauen; Altersgruppe nur mit eigener Altersangabe (Beispiel- und Referenzpersonen: 18–59 Jahre)
+  const heightPlacements = useMemo(() => {
+    const m = new Map<string, HeightPlacement>();
+    for (const it of items) {
+      const b = it.content.bodyParameters;
+      const hp = b.heightMm !== undefined ? heightPlacement('male', b.heightMm, isExampleId(it.id) ? {} : { ageYears: b.ageYears }) : null;
+      if (hp) m.set(it.id, hp);
+    }
+    for (const r of refItems) {
+      const h = r.content.bodyParameters.heightMm;
+      const hp = h !== undefined ? heightPlacement(r.sex, h) : null;
+      if (hp) m.set(r.id, hp);
+    }
+    return m;
+  }, [items, refItems]);
+  const commentaryPlacement = (id: string): Pick<CommentaryPerson, 'heightPlacement'> => {
+    const hp = heightPlacements.get(id);
+    return hp ? { heightPlacement: { fractionBelow: hp.fractionBelow, source: hp.source[locale], group: hp.group } } : {};
+  };
+  // „Proportionen und Einordnung“: angepasste Körper in der Reihenfolge der Reihe
+  const insightPersons: InsightPerson[] = useMemo(
+    () =>
+      rowIds.flatMap((id) => {
+        const f = fitted.find((x) => x.id === id);
+        const p = allPeople.find((x) => x.id === id);
+        if (!f || !p) return [];
+        const sex = refItems.find((r) => r.id === id)?.sex ?? 'male';
+        return [{ id, alias: p.alias, color: p.color, sex, body: f.human.achieved, entered: enteredMetrics(f.content.bodyParameters), placement: heightPlacements.get(id) ?? null }];
+      }),
+    [rowIds, fitted, allPeople, refItems, heightPlacements],
+  );
   // „Vergleich in Worten“: Maße im gezeigten Zustand; Körperpunkte und Modellfüße nur, wenn Körper angepasst sind
   const commentaryPersons: CommentaryPerson[] = useMemo(
     () =>
@@ -258,10 +293,11 @@ export function ComparePage() {
           footLengthMm: foot ? foot.mm : f ? f.human.achieved.footLengthMm : null,
           footSource: foot ? foot.source : f ? 'model' : null,
           ...(f ? { levels: f.levels } : {}),
+          ...commentaryPlacement(it.id),
         };
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- penisFacts hängt nur von locale/Texten ab
-    [items, fitted, locale],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- penisFacts/commentaryPlacement hängen nur von locale/Texten und heightPlacements ab
+    [items, fitted, locale, heightPlacements],
   );
   const commentaryAll: CommentaryPerson[] = useMemo(
     () => [
@@ -280,10 +316,12 @@ export function ComparePage() {
               footLengthMm: b.footLengthMm ?? null,
               footSource: b.footLengthMm !== undefined ? 'measured' : null,
               ...(f ? { levels: f.levels } : {}),
+              ...commentaryPlacement(r.id),
             };
           })),
     ],
-    [commentaryPersons, refItems, fitted, scene],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- commentaryPlacement hängt nur von heightPlacements und locale ab
+    [commentaryPersons, refItems, fitted, scene, heightPlacements, locale],
   );
   const lineupApplies = (scene === 'feet' && sel.feetLayout !== 'soles') || canDrag;
   const orderRow = (o: LineupOrder) => {
@@ -913,6 +951,7 @@ export function ComparePage() {
                 </div>
               </div>
             )}
+            {scene === 'people' && insightPersons.length > 0 && <BodyInsightsCard persons={insightPersons} unit={unit} />}
             {scene === 'models' && hand && !masked && modelArr !== 'sections' && (
               <div className="card" data-testid="hands-card">
                 <div className="card-head">

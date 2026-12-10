@@ -126,3 +126,208 @@
     break-inside: avoid;
   }
 }
+
+/* ------------------------------------------- Proportionen und Einordnung -- */
+
+.insights-card h3.insights-subtitle {
+  margin: var(--space-2) 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.insights-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  color: var(--text-muted);
+}
+.insights-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Bezugsstriche: Männer durchgezogen, Frauen gestrichelt (Form, nicht nur Farbe) */
+.insights-ref-sample {
+  display: inline-block;
+  width: 2px;
+  height: 14px;
+}
+.insights-card {
+  --insights-ref: color-mix(in srgb, var(--text-muted) 70%, transparent);
+}
+.insights-ref.is-male,
+.insights-ref-sample.is-male {
+  background: var(--insights-ref);
+}
+.insights-ref.is-female,
+.insights-ref-sample.is-female {
+  background: repeating-linear-gradient(to bottom, var(--insights-ref) 0 3px, transparent 3px 6px);
+}
+
+.insights-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+
+.insights-metric {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.insights-metric figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.insights-metric-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.insights-sentence {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.insights-plot {
+  display: flex;
+  flex-direction: column;
+}
+.insights-row {
+  display: grid;
+  grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 4.75rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+.insights-name {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.insights-value {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+/* Skala: Haarlinie, Bezugsstriche über die ganze Zeilenhöhe (fügen sich zu Linien), Punkt je Person */
+.insights-track {
+  position: relative;
+  align-self: stretch;
+}
+.insights-track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--border);
+}
+.insights-ref {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-1px);
+}
+.insights-dot {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dot, var(--accent));
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+/* Modellwert (keine eigene Angabe): hohler Punkt */
+.insights-dot.is-model {
+  background: var(--surface);
+  border: 2px solid var(--dot, var(--accent));
+}
+
+.insights-axis {
+  min-height: 18px;
+}
+.insights-axis-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  border-top: 1px solid var(--border);
+  padding-top: 2px;
+}
+
+.insights-table summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.insights-table .table-wrap {
+  margin-top: var(--space-2);
+}
+.insights-table-ref th,
+.insights-table-ref td {
+  color: var(--text-muted);
+}
+
+.insights-placement {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.insights-placement li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 7rem;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.insights-placement-text {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+/* Lage in der Gruppe 0–100 %: Haarlinie mit Mittelstrich und Punkt */
+.insights-meter {
+  position: relative;
+  height: 14px;
+  background:
+    linear-gradient(var(--border), var(--border)) left 50% / 100% 1px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) 50% 50% / 1px 10px no-repeat;
+}
+
+@media (max-width: 560px) {
+  .insights-row {
+    grid-template-columns: minmax(0, 6rem) minmax(0, 1fr) 4.25rem;
+  }
+  .insights-placement li {
+    grid-template-columns: 10px minmax(0, 1fr);
+  }
+  .insights-meter {
+    grid-column: 2;
+    max-width: 12rem;
+  }
+}
+
+@media print {
+  .insights-metric,
+  .insights-placement li {
+    break-inside: avoid;
+  }
+  .insights-dot {
+    print-color-adjust: exact;
+  }
+}

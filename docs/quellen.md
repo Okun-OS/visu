@@ -83,25 +83,68 @@ synthetischen Beispielpersonen), Hüfthöhe/Körpergröße 0,513 (passt zur Höh
 0,514 bei 178 cm). Population: 4 082 Männer der US-Armee, 17–58 Jahre, Erhebung 2010–2012 – nicht repräsentativ für
 die Allgemeinbevölkerung anderer Länder.
 
-### Frauen zum Größenvergleich (Mikrozensus 2025 und ANSUR II)
+### Körpergröße in Deutschland (Mikrozensus 2025)
 
 Statistisches Bundesamt (Destatis): *Körpermaße der Bevölkerung ab 18 Jahren nach Altersgruppen und Geschlecht 2025
-(Erstergebnisse)*, Mikrozensus (Unterstichprobe MZ-LFS), Tabelle „Altersgruppen: Frauen“,
+(Erstergebnisse)*, Mikrozensus (Unterstichprobe MZ-LFS), Tabellen „Altersgruppen: Männer“ und „Altersgruppen: Frauen“,
+https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Gesundheit/Gesundheitszustand-Relevantes-Verhalten/Tabellen/koerpermasse-maenner.html
+und
 https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Gesundheit/Gesundheitszustand-Relevantes-Verhalten/Tabellen/koerpermasse-frauen.html,
-abgerufen am 2026-12-10. Angaben sind Selbstauskünfte (freiwillig, Auskunftsquote ≈ 49 %).
+abgerufen am 2026-12-10. Angaben sind Selbstauskünfte (freiwillig, Auskunftsquote ≈ 49 %). Daten im Code:
+`domain/statistics/population.ts` (Tests: `tests/unit/population.test.ts`).
 
-| Frauen, Alter | 18–20 | 20–25 | 25–30 | 30–35 | 35–40 | 40–45 | 45–50 | 50–55 | 55–60 | 60–65 | 75+ | insgesamt |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Körpergröße Ø (cm) | 166,9 | 167,3 | 167,0 | 167,1 | 167,1 | 167,1 | 167,2 | 167,1 | 167,0 | 166,2 | 162,4 | 165,9 |
+| Alter (von … bis unter) | 18–20 | 20–25 | 25–30 | 30–35 | 35–40 | 40–45 | 45–50 | 50–55 | 55–60 | 60–65 | 65–70 | 70–75 | 75+ | insgesamt |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Männer, Körpergröße Ø (cm) | 181,1 | 181,5 | 180,6 | 180,2 | 180,1 | 180,2 | 180,1 | 179,9 | 179,7 | 179,1 | 178,1 | 176,9 | 174,9 | 179,1 |
+| Männer, Bevölkerung (1 000) | 824 | 2 202 | 2 576 | 2 655 | 2 925 | 2 739 | 2 506 | 2 551 | 3 217 | 3 222 | 2 640 | 2 088 | 3 783 | |
+| Frauen, Körpergröße Ø (cm) | 166,9 | 167,3 | 167,0 | 167,1 | 167,1 | 167,1 | 167,2 | 167,1 | 167,0 | 166,2 | 165,2 | 164,0 | 162,4 | 165,9 |
+| Frauen, Bevölkerung (1 000) | 744 | 2 106 | 2 335 | 2 501 | 2 790 | 2 709 | 2 526 | 2 558 | 3 217 | 3 297 | 2 851 | 2 393 | 5 280 | |
 
-Zum Vergleich Männer insgesamt 179,1 cm (20–25 Jahre: 181,5 cm). Verwendet: Frauen 18 bis unter 60 Jahre, nach
-Bevölkerung gewichtet **167,1 cm** („Frau Ø“). Der Mikrozensus veröffentlicht keine Streuung; „klein“/„groß“ =
-Mittelwert ∓ 1,645 × 6,42 cm (SD der Frauen in ANSUR II, Annahme) = **156,5 cm / 177,7 cm**.
+Nach Bevölkerung gewichtete Mittelwerte 18 bis unter 60 Jahre (selbst berechnet): **Männer 180,28 cm → 180,3 cm**
+(22 195 000 Personen), **Frauen 167,10 cm → 167,1 cm** (21 486 000). Über alle Altersgruppen gewichtet 179,19 bzw.
+165,95 cm – passt zu den veröffentlichten Gesamtwerten 179,1 bzw. 165,9 cm (Rundung der Gruppenwerte).
+
+Der Mikrozensus veröffentlicht **keine Streuung**. Wo eine gebraucht wird, gilt als gekennzeichnete Annahme die
+Standardabweichung aus ANSUR II (gemessen, US-Armee): Männer 6,86 cm, Frauen 6,42 cm, mit Normalverteilung um den
+Mittelwert der Gruppe.
+
+### Frauen zum Größenvergleich (Mikrozensus 2025 und ANSUR II)
+
+Verwendet: Frauen 18 bis unter 60 Jahre, nach Bevölkerung gewichtet **167,1 cm** („Frau Ø“, Tabelle oben).
+„klein“/„groß“ = Mittelwert ∓ 1,645 × 6,42 cm (SD der Frauen in ANSUR II, Annahme; ≈ 5./95. Perzentil) =
+**156,5 cm / 177,7 cm**. Nur Körper, kein Modell (`domain/measurement/bodyReferences.ts`).
 
 Proportionen (ANSUR II, `ANSUR_II_FEMALE_Public.csv`, n = 1 986, mittlere Verhältnisse zur Körpergröße, selbst
 berechnet): Innenbeinlänge 0,480 (Männer 0,482), Hüfthöhe/Trochanter 0,519 (0,513), Darmbeinkamm 0,611 (0,604),
 Schulterbreite 0,224 (0,237), Hüftbreite 0,217 (0,197), Fußlänge 0,151 (0,154). Frauen haben im Verhältnis also kaum
 längere Innenbeine; Hüfte und Becken liegen höher und sind breiter, die Schultern schmaler.
+
+### Männer zum Größenvergleich (Mikrozensus 2025, ANSUR II, Veale et al. 2015)
+
+Drei konstruierte Männer **mit Modell** (`domain/measurement/examples.ts`, Kennungen `example:ref-male-p5`,
+`example:ref-male-mean`, `example:ref-male-p95`, Herkunft „Referenz“):
+
+- „Mann Ø“: Männer 18 bis unter 60 Jahre, nach Bevölkerung gewichtet **180,3 cm** (Tabelle oben).
+- „Mann, klein“/„Mann, groß“: Mittelwert ∓ 1,645 × 6,86 cm (SD der Männer in ANSUR II, Annahme; ≈ 5./95. Perzentil)
+  = **169,0 cm / 191,6 cm**.
+- Proportionen: mittlere Verhältnisse zur Körpergröße der Männer in ANSUR II (n = 4 082, selbst berechnet):
+  Innenbeinlänge 0,4815, Schulterbreite 0,2368, Hüftbreite 0,1970, Fußlänge 0,1544 (die Hüfthöhe ergibt sich aus dem
+  Körpermodell, sie ist bei gegebener Innenbeinlänge nicht unabhängig einstellbar). Gewicht nicht angegeben (Körperbau
+  Standard, Darstellungsannahme).
+- Penis: Mittelwerte nach Veale et al. 2015 – erigiert Länge 13,12 cm, Umfang 11,66 cm; schlaff 9,16 cm, 9,31 cm –
+  bei allen drei gleich, da Körper- und Genitalmaße unabhängig gewählt sind.
+
+### Einordnung der Körpergröße und Proportionen im Vergleich
+
+- **Einordnung** („Kai ist mit 186,0 cm größer als etwa 80 % der Männer in Deutschland“): Anteil der Gruppe mit
+  kleinerer Körpergröße unter der Normalverteilungs-Annahme oben (Mittelwert Mikrozensus 2025, SD ANSUR II). Gruppe:
+  Profile und Beispielpersonen bei den Männern, Referenzfrauen bei den Frauen; mit eigener Altersangabe (Altersbild im
+  Profil) die passende Altersgruppe, sonst 18–59 Jahre (Beispiel- und Referenzpersonen immer 18–59). Ohne angegebene
+  Körpergröße keine Einordnung. Rundung: ganze Prozent, ab 99 % eine Nachkommastelle, an den Rändern „über 99,9 %“.
+- **Proportionen** (`domain/comparison/proportions.ts`): Innenbein, Hüfthöhe, Schulterbreite, Hüftbreite und Fußlänge
+  im Verhältnis zur Körpergröße, gemessen an den angepassten Körpern; Werte ohne eigene Angabe stammen aus dem
+  Körpermodell und sind mit „≈“ gekennzeichnet. Bezugsstriche: ANSUR-II-Mittelwerte Männer 0,4815 / 0,5128 / 0,2368 /
+  0,1970 / 0,1544, Frauen 0,4802 / 0,5190 / 0,2244 / 0,2174 / 0,1513.
 
 ### Schuhgröße ↔ Fußlänge (Näherung, keine Datenquelle)
 

@@ -10,7 +10,8 @@
  *   Referenzstudie); Alltagsvergleiche folgen danach. Kein besser/schlechter, keine Sieger, keine Aussagen über
  *   Normalität, Leistung, Attraktivität, Männlichkeit oder Gesundheit, keine Witze auf Kosten kleinerer Maße.
  *   Bevölkerungsangaben nur als Einordnung in eine benannte Referenzstudie, die der Aufrufer bei kompatiblem
- *   Messprotokoll liefert (`CommentaryPenis.placement`), immer mit Quelle. Der Humor gilt der Situation
+ *   Messprotokoll liefert (`CommentaryPenis.placement`), bzw. – für die Körpergröße – in eine Bevölkerungsgruppe
+ *   (`CommentaryPerson.heightPlacement`, z. B. Mikrozensus 2025), immer mit Quelle. Der Humor gilt der Situation
  *   (Augenkontakt, Umarmung, Selfie, Schuhe tauschen, Maßband, Alltagsgegenstände).
  * - **Nur was die Daten tragen**: fehlende Werte → keine Zeile; Annahmen (Körpergröße, Schuhgröße,
  *   Modell) werden als Hinweis genannt; unterschiedliche Zustände werden nie als gleich verglichen.
@@ -94,6 +95,21 @@ export interface CommentaryPerson {
   footSource: 'measured' | 'shoeSize' | 'model' | null;
   /** Messpunkte (Höhen über dem Boden, mm) des angepassten Körpers dieser Person – für „reicht bis“. */
   levels?: readonly CommentaryLevel[];
+  /**
+   * Optional: Einordnung der Körpergröße (`heightMm`) in die Bevölkerung (z. B. Mikrozensus 2025). Nur bei
+   * angegebener Körpergröße; Werte außerhalb 0…1, ohne Quelle oder bei angenommener Größe → keine Zeile.
+   */
+  heightPlacement?: CommentaryHeightPlacement;
+}
+
+/** Einordnung der Körpergröße in eine Bevölkerungsgruppe. */
+export interface CommentaryHeightPlacement {
+  /** Anteil der Gruppe mit kleinerer Körpergröße (0…1). */
+  fractionBelow: number;
+  /** Quelle mit Annahmen, wird wörtlich angezeigt, z. B. „Mikrozensus 2025, 18–59 Jahre, Selbstauskunft; Streuung angenommen“. */
+  source: string;
+  /** Bezugsgruppe: Männer oder Frauen in Deutschland. */
+  group: 'men' | 'women';
 }
 
 export interface CommentaryInput {
@@ -377,6 +393,14 @@ interface PlaceP {
   state: string;
   len: string;
   /** Gerenderte Einordnung („länger als bei etwa 89 % der Männer in der Referenzgruppe“). */
+  cmp: string;
+  source: string;
+}
+interface HeightPlaceP {
+  a: string;
+  /** Körpergröße mit Einheit. */
+  h: string;
+  /** Gerenderte Einordnung („größer als etwa 85 % der Männer in Deutschland“). */
   cmp: string;
   source: string;
 }
@@ -724,6 +748,18 @@ const de = {
     ],
   },
 
+  heightPlacement: {
+    /** `over`: „über 99,9 %“ statt „etwa …“. */
+    cmp: (taller: boolean, over: boolean, pct: string, group: 'men' | 'women') =>
+      `${taller ? 'größer' : 'kleiner'} als ${over ? 'über' : 'etwa'} ${pct} der ${group === 'men' ? 'Männer' : 'Frauen'} in Deutschland`,
+    neutral: (p: HeightPlaceP) => `${p.a} ist mit ${p.h} ${p.cmp} (${p.source}).`,
+    playful: [
+      (p: HeightPlaceP) => `Einordnung mit Quelle: ${p.a} ist mit ${p.h} ${p.cmp} (${p.source}).`,
+      (p: HeightPlaceP) => `Blick in die Bevölkerungsstatistik: ${p.h} bei ${p.a} – ${p.cmp} (${p.source}).`,
+      (p: HeightPlaceP) => `Wenn ganz Deutschland in einer Reihe stünde: ${p.a} wäre mit ${p.h} ${p.cmp} (${p.source}).`,
+    ],
+  },
+
   growth: {
     neutral: (p: GrowP) => `${p.a}: schlaff ${p.flaccid}, erigiert ${p.erect} – plus ${p.pct} (${p.d} mehr).`,
     girth: (flaccid: string, erect: string, pct: string) => ` Umfang: schlaff ${flaccid}, erigiert ${erect} (plus ${pct}).`,
@@ -1059,6 +1095,16 @@ const en: CommentaryTexts = {
       (p) => `Context, with a source: ${p.a} comes in at ${p.len} ${p.state} – ${p.cmp} (${p.source}).`,
       (p) => `Stats corner: ${p.len} ${p.state} for ${p.a} – ${p.cmp} (${p.source}).`,
       (p) => `A look at the study: ${p.len} ${p.state} for ${p.a}, so ${p.cmp} (${p.source}).`,
+    ],
+  },
+
+  heightPlacement: {
+    cmp: (taller, over, pct, group) => `${taller ? 'taller' : 'shorter'} than ${over ? 'over' : 'about'} ${pct} of ${group === 'men' ? 'men' : 'women'} in Germany`,
+    neutral: (p) => `${p.a}, at ${p.h}, is ${p.cmp} (${p.source}).`,
+    playful: [
+      (p) => `Context, with a source: at ${p.h}, ${p.a} is ${p.cmp} (${p.source}).`,
+      (p) => `Population check: ${p.h} for ${p.a} – ${p.cmp} (${p.source}).`,
+      (p) => `If all of Germany stood in one line: ${p.a}, at ${p.h}, would be ${p.cmp} (${p.source}).`,
     ],
   },
 
@@ -1405,6 +1451,21 @@ const fr: CommentaryTexts = {
     ],
   },
 
+  heightPlacement: {
+    // Accord selon le groupe (hommes : « plus grand », femmes : « plus grande ») ; élision « qu’environ » par finishText
+    cmp: (taller, over, pct, group) => {
+      const w = group === 'women';
+      const adj = taller ? (w ? 'grande' : 'grand') : w ? 'petite' : 'petit';
+      return `plus ${adj} que ${over ? 'plus de' : 'environ'} ${pct} des ${w ? 'femmes' : 'hommes'} en Allemagne`;
+    },
+    neutral: (p) => `${p.a}, avec ${p.h}, est ${p.cmp} (${p.source}).`,
+    playful: [
+      (p) => `Mise en perspective, source à l’appui : avec ${p.h}, ${p.a} est ${p.cmp} (${p.source}).`,
+      (p) => `Le coin des stats : ${p.h} pour ${p.a} – ${p.cmp} (${p.source}).`,
+      (p) => `Si toute l’Allemagne se tenait en rang : ${p.a}, avec ${p.h}, serait ${p.cmp} (${p.source}).`,
+    ],
+  },
+
   growth: {
     neutral: (p) => `${p.a} : ${p.flaccid} au repos, ${p.erect} en érection – soit +${p.pct} (${p.d} de plus).`,
     girth: (flaccid, erect, pct) => ` Circonférence : ${flaccid} au repos, ${erect} en érection (+${pct}).`,
@@ -1748,15 +1809,44 @@ function growthPct(erectMm: number, flaccidMm: number): number {
   return Math.round((erectMm / flaccidMm - 1) * 100);
 }
 
-/** „länger als bei etwa 89 % der Männer in der Referenzgruppe“; null bei ungültigem Anteil. */
-function placementCmp(c: Ctx, fractionBelow: number): string | null {
+/**
+ * Richtung (größere Hälfte), „über 99,9 %“ an den Rändern und gerenderte Prozentangabe (ganze Prozent, ab 99 % eine
+ * Nachkommastelle); null bei ungültigem Anteil.
+ */
+function placementShare(c: Ctx, fractionBelow: number): { upper: boolean; over: boolean; pct: string } | null {
   if (!Number.isFinite(fractionBelow) || fractionBelow < 0 || fractionBelow > 1) return null;
-  const longer = fractionBelow >= 0.5;
-  const share = longer ? fractionBelow : 1 - fractionBelow;
+  const upper = fractionBelow >= 0.5;
+  const share = upper ? fractionBelow : 1 - fractionBelow;
   const over = share > 1 - PLACEMENT_EXTREME;
   const pct = share * 100;
   const n = over ? c.fmt(100 * (1 - PLACEMENT_EXTREME), 1) : pct < 99 ? c.fmt(Math.round(pct), 0) : c.fmt(Math.round(pct * 10) / 10, 1);
-  return c.t.placement.cmp(longer, over, c.t.pct(n));
+  return { upper, over, pct: c.t.pct(n) };
+}
+
+/** „länger als bei etwa 89 % der Männer in der Referenzgruppe“; null bei ungültigem Anteil. */
+function placementCmp(c: Ctx, fractionBelow: number): string | null {
+  const s = placementShare(c, fractionBelow);
+  return s ? c.t.placement.cmp(s.upper, s.over, s.pct) : null;
+}
+
+/**
+ * Einordnung der Körpergröße je Person („Kai ist mit 186,0 cm größer als etwa 85 % der Männer in Deutschland (…)“) –
+ * nur mit angegebener Körpergröße, gültigem Anteil, Quelle und Gruppe; Ränder wie beim Penis („über 99,9 %“).
+ */
+function heightPlacementLines(c: Ctx, persons: readonly CommentaryPerson[]): CommentaryLine[] {
+  const out: CommentaryLine[] = [];
+  const { t } = c;
+  for (const p of persons) {
+    const hp = p.heightPlacement;
+    if (!hp || !valid(p.heightMm) || p.heightAssumed || (hp.group !== 'men' && hp.group !== 'women')) continue;
+    const source = hp.source.trim();
+    const s = placementShare(c, hp.fractionBelow);
+    if (!s || !source) continue;
+    const id = `height-placement:${p.id}`;
+    const params = { a: p.alias, h: c.len(p.heightMm), cmp: t.heightPlacement.cmp(s.upper, s.over, s.pct, hp.group), source };
+    out.push({ id, kind: 'height', text: c.playful ? c.pick(t.heightPlacement.playful, id)(params) : t.heightPlacement.neutral(params), emoji: '📚', personIds: [p.id] });
+  }
+  return out;
 }
 
 /** Umfangssatz für ein Paar (mit führendem Leerzeichen) oder leer. */
@@ -2113,7 +2203,7 @@ function lengthCmpLong(c: Ctx, mm: number): string {
 
 /**
  * Sätze zum Vergleich in der gewählten Sprache und Tonlage. Reihenfolge: Körpergröße, „reicht bis“,
- * Penis (Maße je Person, paarweise zur Bezugsperson, Einordnung in die Referenzstudie, Zuwachs schlaff →
+ * Einordnung der Körpergröße je Person, Penis (Maße je Person, paarweise zur Bezugsperson, Einordnung in die Referenzstudie, Zuwachs schlaff →
  * erigiert, Reihenfolgewechsel, zuletzt Alltagsvergleiche), Füße, Gruppen-Fakten (Reihenfolge in der Runde
  * vor Summen). Liefert nur Zeilen, die die Daten tragen; ohne Personen eine leere Liste.
  */
@@ -2136,6 +2226,7 @@ export function commentary(input: CommentaryInput): CommentaryLine[] {
   const lines = [
     ...heightLines(c, base, others),
     ...reachLines(c, base, others),
+    ...heightPlacementLines(c, persons),
     ...penisLines(c, base, persons),
     ...feetLines(c, base, others),
     ...groupLines(c, persons, base.id),

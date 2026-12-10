@@ -7,7 +7,7 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { MAX_COMPARE } from '@/domain/comparison/lineup';
-import { EXAMPLE_PEOPLE, exampleAlias } from '@/domain/measurement/examples';
+import { EXAMPLE_PEOPLE, exampleAlias, REFERENCE_MEN, referenceMenTexts } from '@/domain/measurement/examples';
 import { BODY_REFERENCES, bodyRefAlias, bodyRefTexts } from '@/domain/measurement/bodyReferences';
 import type { Locale } from '@/domain/i18n/locale';
 import type { Profile } from '@/domain/measurement/schema';
@@ -88,7 +88,7 @@ export function PersonList({
   );
 }
 
-/** Auswahl zum Hinzufügen: Studio-Entwurf, gespeicherte Profile, Beispielpersonen. */
+/** Auswahl zum Hinzufügen: Studio-Entwurf, gespeicherte Profile, Beispielpersonen, Männer und Frauen zum Größenvergleich. */
 export function PersonSources({
   profiles,
   ids,
@@ -162,6 +162,16 @@ export function PersonSources({
             <span>{exampleAlias(e, locale)}</span>
           </label>
         ))}
+      </details>
+      <details className="examples-select" data-testid="compare-refmen" open={REFERENCE_MEN.some((r) => ids.includes(r.id))}>
+        <summary className="small">{referenceMenTexts(locale).group}</summary>
+        {REFERENCE_MEN.map((r) => (
+          <label key={r.id} className="check-row">
+            <input type="checkbox" checked={ids.includes(r.id)} disabled={!ids.includes(r.id) && full} onChange={() => onToggle(r.id)} />
+            <span>{exampleAlias(r, locale)}</span>
+          </label>
+        ))}
+        <p className="small muted">{referenceMenTexts(locale).note}</p>
       </details>
       <details className="examples-select" data-testid="compare-bodyrefs" open={BODY_REFERENCES.some((r) => ids.includes(r.id))}>
         <summary className="small">{bodyRefTexts(locale).group}</summary>
