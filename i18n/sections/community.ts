@@ -3,8 +3,11 @@
  * Deutsch = Quellsprache; en/fr müssen denselben Aufbau haben (Typprüfung).
  */
 import type { Locale } from '@/domain/i18n/locale';
+import { communityVerification } from './communityVerification';
 
 const de = {
+  // Altersbestätigung und Verifizierung von Messwerten (ADR-0019)
+  verification: communityVerification.de,
   title: 'Community',
   subtitle: 'Optional und online: Forum, Gruppen, verschlüsselte Nachrichten, Modellkarten',
   tabs: {
@@ -281,7 +284,7 @@ const de = {
   },
   gallery: {
     heading: 'Galerie',
-    intro: 'Modellkarten sind strukturierte Modelldaten, die die App synthetisch darstellt – keine Fotos. Alle Werte sind Selbstauskünfte und unverifiziert.',
+    intro: 'Modellkarten sind strukturierte Modelldaten, die die App synthetisch darstellt – keine Fotos. Werte sind Selbstauskünfte, außer sie sind als „verifiziert“ gekennzeichnet.',
     sort: 'Sortierung',
     sortOptions: { new: 'neueste', length: 'Länge', circumference: 'Umfang' },
     empty: 'Noch keine sichtbaren Modellkarten.',
@@ -359,7 +362,7 @@ const de = {
     value: 'Wert',
     card: 'Karte',
     status: 'Status',
-    note: 'Gelistet werden nur Karten mit vergleichbarem Messprotokoll (gleicher Zustand und Längenbezug), deren Eigentümer/innen der Aufnahme ausdrücklich zugestimmt haben. Alle Werte sind Selbstauskünfte und unverifiziert. Ranglisten sind keine Bewertung von Personen.',
+    note: 'Gelistet werden nur Karten mit vergleichbarem Messprotokoll (gleicher Zustand und Längenbezug), deren Eigentümer/innen der Aufnahme ausdrücklich zugestimmt haben. Werte sind Selbstauskünfte – außer sie sind als „verifiziert“ gekennzeichnet (von der Moderation anhand eines Fotos bestätigt). Ranglisten sind keine Bewertung von Personen.',
     empty: 'Keine Einträge für diese Auswahl.',
     tableCaption: (metric: string) => `Rangliste: ${metric}`,
   },
@@ -506,6 +509,7 @@ const de = {
 type Section = typeof de;
 
 const en: Section = {
+  verification: communityVerification.en,
   title: 'Community',
   subtitle: 'Optional and online: forum, groups, encrypted messages, model cards',
   tabs: {
@@ -782,7 +786,7 @@ const en: Section = {
   },
   gallery: {
     heading: 'Gallery',
-    intro: 'Model cards are structured model data that the app renders synthetically – no photos. All values are self-reported and unverified.',
+    intro: 'Model cards are structured model data that the app renders synthetically – no photos. Values are self-reported unless marked “verified”.',
     sort: 'Sort by',
     sortOptions: { new: 'newest', length: 'length', circumference: 'girth' },
     empty: 'No visible model cards yet.',
@@ -860,7 +864,7 @@ const en: Section = {
     value: 'Value',
     card: 'Card',
     status: 'Status',
-    note: 'Only cards with a comparable measurement protocol (same state and length reference) whose owners explicitly agreed to be listed are shown. All values are self-reported and unverified. Rankings are not a rating of people.',
+    note: 'Only cards with a comparable measurement protocol (same state and length reference) whose owners explicitly agreed to be listed are shown. Values are self-reported – unless marked “verified” (confirmed by the moderators from a photo). Rankings are not a rating of people.',
     empty: 'No entries for this selection.',
     tableCaption: (metric) => `Ranking: ${metric}`,
   },
@@ -1005,6 +1009,7 @@ const en: Section = {
 };
 
 const fr: Section = {
+  verification: communityVerification.fr,
   title: 'Communauté',
   subtitle: 'Optionnel et en ligne : forum, groupes, messages chiffrés, fiches de modèle',
   tabs: {
@@ -1281,7 +1286,7 @@ const fr: Section = {
   },
   gallery: {
     heading: 'Galerie',
-    intro: 'Les fiches de modèle sont des données de modèle structurées que l’application affiche de façon synthétique – aucune photo. Toutes les valeurs sont déclaratives et non vérifiées.',
+    intro: 'Les fiches de modèle sont des données de modèle structurées que l’application affiche de façon synthétique – aucune photo. Les valeurs sont déclaratives, sauf si elles sont marquées « vérifié ».',
     sort: 'Tri',
     sortOptions: { new: 'les plus récentes', length: 'longueur', circumference: 'circonférence' },
     empty: 'Aucune fiche de modèle visible pour l’instant.',
@@ -1359,7 +1364,7 @@ const fr: Section = {
     value: 'Valeur',
     card: 'Fiche',
     status: 'Statut',
-    note: 'Seules les fiches au protocole de mesure comparable (même état et même référence de longueur) dont les propriétaires ont explicitement accepté d’y figurer sont listées. Toutes les valeurs sont déclaratives et non vérifiées. Les classements ne sont pas une évaluation des personnes.',
+    note: 'Seules les fiches au protocole de mesure comparable (même état et même référence de longueur) dont les propriétaires ont explicitement accepté d’y figurer sont listées. Les valeurs sont déclaratives – sauf si elles sont marquées « vérifié » (confirmées par la modération à partir d’une photo). Les classements ne sont pas une évaluation des personnes.',
     empty: 'Aucune entrée pour cette sélection.',
     tableCaption: (metric) => `Classement : ${metric}`,
   },

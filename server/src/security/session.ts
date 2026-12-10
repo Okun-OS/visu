@@ -14,6 +14,7 @@ interface SessionUserRow {
   role: Viewer['role'];
   premium_until: string | null;
   suspended_until: string | null;
+  age_verified_at: string | null;
 }
 
 export function setSessionCookie(app: AppContext, reply: FastifyReply, token: string): void {
@@ -70,7 +71,7 @@ export function sessionResolver(app: AppContext) {
     const hash = token.length <= 128 ? sha256Hex(token) : null;
     const row = hash
       ? app.db.get<SessionUserRow>(
-          `SELECT s.expires_at, u.id, u.pseudonym, u.role, u.premium_until, u.suspended_until
+          `SELECT s.expires_at, u.id, u.pseudonym, u.role, u.premium_until, u.suspended_until, u.age_verified_at
            FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
           hash,
         )
@@ -93,6 +94,7 @@ export function sessionResolver(app: AppContext) {
       premiumUntil: row.premium_until,
       suspendedUntil: row.suspended_until,
       sessionHash: hash,
+      ageVerified: row.age_verified_at !== null,
     };
   };
 }

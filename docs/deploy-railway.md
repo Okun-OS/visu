@@ -33,7 +33,7 @@ Pflicht:
 | `VISU_SERVER_SECRET` | 64 zufällige Hex-Zeichen, z. B. `openssl rand -hex 32` | Schein-Salze bleiben über Neustarts gleich (keine Kontoaufzählung) |
 | `VISU_REGISTRATION_CODES` | ein oder mehrere Codes, kommagetrennt, je ≥ 12 Zeichen | **Geschlossene Beta**: Registrierung nur mit Code |
 | `VISU_BOOTSTRAP_ADMINS` | dein Pseudonym, z. B. `Chefin` (3–24 Zeichen, Beginn mit Buchstabe, nur Buchstaben/Ziffern/`._-`; reserviert und daher unzulässig: admin, moderator, visu, support, system, team …) | Dieses Konto wird bei der Registrierung Admin (nur solange es noch keinen Admin gibt) |
-| `VISU_ALLOW_SELF_AGE` | `1` | Nur für die geschlossene Beta: Alter per Selbstauskunft. Für den öffentlichen Betrieb stattdessen `AGE_VERIFICATION=external` + Dienst |
+| `VISU_ALLOW_SELF_AGE` | `1` | Nur für die geschlossene Beta: Alter per Selbstauskunft. Für den öffentlichen Betrieb stattdessen eine echte Altersbestätigung (`AGE_VERIFICATION=oidc`, Abschnitt 8) |
 
 Schon im Dockerfile gesetzt (nur bei Bedarf überschreiben):
 
@@ -88,6 +88,64 @@ npm run start:railway
 ```
 
 `COOKIE_SECURE=0` nur lokal (http); auf Railway läuft alles über https.
+
+## 8. Altersbestätigung und Foto-Verifizierung (optional, standardmäßig aus – ADR-0019)
+
+Für den öffentlichen Betrieb ersetzt eine **echte Altersbestätigung** die Selbstauskunft (`VISU_ALLOW_SELF_AGE` dann
+entfernen). Die Person registriert sich wie bisher und tippt danach in *Konto* auf **„Alter bestätigen (dauert ca. 1
+Minute)“**; der Browser wechselt zum Altersprüfdienst und kommt zurück. Gespeichert werden nur Zeitpunkt und Dienst.
+
+### Welche Verfahren? (neutral, keine Empfehlung)
+
+Für Nutzende am einfachsten sind vom Anbieter betriebene, automatisierte Verfahren:
+
+| Verfahren | Ablauf für Nutzende | Hinweise |
+|---|---|---|
+| **Selfie-basierte Altersschätzung** | Live-Kamerabild, wenige Sekunden, kein Dokument | Der Dienst schätzt das Alter mit Sicherheitsabstand (z. B. „deutlich über 18“); ist das Ergebnis nicht eindeutig, bietet er ein zweites Verfahren an. Visu erhält und speichert kein Bild. Die KJM hat solche Systeme positiv bewertet – maßgeblich ist das konkrete System. |
+| **Online-Ausweis (eID)** | Personalausweis/eID-Karte per NFC am Smartphone (z. B. mit der AusweisApp) und PIN | Rückfall, wenn die Schätzung nicht eindeutig ist. Angebunden über einen eID-Service-Anbieter (dieser benötigt ein Berechtigungszertifikat); es genügt die Altersbestätigung („über 18“), weitere Ausweisdaten sind nicht nötig. |
+| **Automatisierte Dokument- und Selfie-Prüfung** | Foto des Ausweises und Selfie, automatisch abgeglichen | Optional; ohne Menschen in der Prüfung. |
+
+Weitere automatisierte Verfahren sind möglich, sofern sie die Anforderungen erfüllen. Viele Anbieter bieten dafür einen
+**OpenID-Connect- oder Redirect-Ablauf** an; Visu bindet OIDC generisch an (unten). Für eine anbieterspezifische
+REST-/Redirect-Schnittstelle genügt ein kleines Modul mit `createAgeFlowProvider(env)` (`AGE_VERIFICATION=provider`,
+`AGE_FLOW_MODULE`, Schnittstelle in `server/src/age/flow.ts`).
+
+**Pflichten des Betreibers:** ein nach den Kriterien der **KJM positiv bewertetes Altersverifikationssystem** wählen,
+einen **Vertrag** mit dem Anbieter schließen (inkl. Datenschutz/Auftragsverarbeitung, Zertifikate/Zugangsdaten) und die
+Einbindung **rechtlich prüfen** lassen (JMStV, DSGVO). Visu nennt bewusst keine Anbieter.
+
+### Einrichtung (OIDC)
+
+1. Beim Anbieter eine Anwendung („Client“) anlegen, Rücksprung-Adresse **`https://<name>.up.railway.app/api/v1/age/callback`**
+   (bzw. die eigene Domain) eintragen; Client-ID und -Geheimnis notieren; erfragen, welcher Claim das Ergebnis trägt
+   (am datensparsamsten ein Wahrheitswert wie `age_over_18`; sonst `birthdate`) und welcher Scope ihn anfordert.
+2. Variablen setzen (Geheimnis als Railway-Secret):
+
+| Variable | Beispiel | Bedeutung |
+|---|---|---|
+| `AGE_VERIFICATION` | `oidc` | Anbieter-Ablauf über OpenID Connect (`provider` = eigenes Modul, `mock` = Testanbieter, nie im Produktionsbetrieb) |
+| `VISU_AGE_OIDC_ISSUER` | `https://login.anbieter.example` | Aussteller; Discovery über `/.well-known/openid-configuration`; exakt wie im Token (`iss`) |
+| `VISU_AGE_OIDC_CLIENT_ID` | `visu-prod` | Client-ID |
+| `VISU_AGE_OIDC_CLIENT_SECRET` | *(Secret)* | Client-Geheimnis; leer = öffentlicher Client nur mit PKCE |
+| `VISU_AGE_OIDC_TOKEN_AUTH` | `client_secret_basic` | oder `client_secret_post` / `none` (Standard: `basic` mit Geheimnis, sonst `none`) |
+| `VISU_AGE_OIDC_CLAIM` | `age_over_18` | Claim mit dem Ergebnis: Wahrheitswert, Alter (Zahl) oder Geburtsdatum (`birthdate`); verschachtelt mit Punkten |
+| `VISU_AGE_OIDC_SCOPES` | `openid age_over_18` | Angeforderte Scopes (`openid` wird ergänzt) |
+| `VISU_AGE_OIDC_MIN_AGE` | `18` | Mindestalter bei Geburtsdatum/Alter |
+| `VISU_AGE_REDIRECT_URI` | *(leer)* | Nur nötig, wenn die API nicht unter der ersten App-Adresse läuft; sonst `<App-Adresse>/api/v1/age/callback` |
+| `VISU_AGE_GATE` | `all` | `all` (Standard): Community erst nach Bestätigung · `verification`: nur für die Foto-Verifizierung (im Produktionsbetrieb nur mit `VISU_ALLOW_SELF_AGE=1`) |
+
+3. Neu deployen; `GET /api/v1/health` meldet dann `"ageVerification":"oidc","ageGate":"all"`. Mit einem Testkonto
+   den Ablauf einmal durchspielen (Konto → „Alter bestätigen“).
+
+### Foto-Verifizierung durch die Moderation
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `VISU_VERIFICATION` | `0` (aus) | `1` schaltet Einreichungen und die Prüfwarteschlange ein. Voraussetzungen: echte Altersbestätigung (s. o.), geschulte Moderation mit eigener Altersbestätigung, Checkliste in `docs/online/betrieb.md` |
+
+Fotos liegen auf dem Volume nur als Chiffretext (Ende-zu-Ende für die Moderation verschlüsselt) und werden mit der
+Entscheidung, spätestens nach 14 Tagen, gelöscht. Größe je Foto ≤ 3 MB; die Anfrage dafür ist größer als die übliche
+Grenze von 64 KB (nur dieser eine Endpunkt).
 
 ## Grenzen
 

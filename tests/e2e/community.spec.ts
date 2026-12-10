@@ -1,23 +1,25 @@
 /**
  * Online-Funktionen gegen den echten Server (Playwright startet ihn mit frischer In-Memory-Datenbank, siehe
  * playwright.config.ts). Zwei Konten in getrennten Browser-Kontexten: Forum, Ende-zu-Ende-Nachricht, Blockieren,
- * Modellkarte veröffentlichen und in der Galerie sehen.
+ * Modellkarte veröffentlichen und in der Galerie sehen. Zusätzlich (zweiter Server mit Test-Altersprüfdienst):
+ * Altersbestätigung über den Anbieter-Ablauf und der Bereich „Verifizierung“ (ADR-0019).
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { API_PORT } from '../../playwright.config';
+import { API_MOCK_AGE_PORT, API_PORT } from '../../playwright.config';
 import { confirmAgeBeforeLoad } from './helpers';
 
 const SERVER = `http://127.0.0.1:${API_PORT}`;
+const MOCK_AGE_SERVER = `http://127.0.0.1:${API_MOCK_AGE_PORT}`;
 const PASSWORD = 'e2e-passwort-sehr-lang-42';
 
 // Netzwerk, Schlüsselableitung (PBKDF2, 310 000 Runden) und Software-WebGL: großzügige Zeitgrenzen
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(240_000);
 
-async function enableOnline(page: Page): Promise<void> {
+async function enableOnline(page: Page, server = SERVER): Promise<void> {
   await page.goto('/settings/');
   const url = page.getByTestId('online-server-url');
-  await url.fill(SERVER);
+  await url.fill(server);
   await url.blur();
   await page.getByTestId('online-health-check').click();
   await expect(page.getByTestId('online-health-status')).toBeVisible();
@@ -120,4 +122,39 @@ test('Community: Forum, Ende-zu-Ende-Nachricht, Blockieren', async ({ browser })
   await alex.getByTestId('dm-send').click();
   await expect(alex.getByTestId('dm-blocked-other')).toBeVisible();
   await expect(alex.getByTestId('dm-log')).not.toContainText('Noch eine Frage');
+});
+
+test('Altersbestätigung über den Test-Anbieter, danach Bereich „Verifizierung“', async ({ browser }) => {
+  const suffix = Date.now().toString(36).slice(-5);
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await confirmAgeBeforeLoad(page);
+  await enableOnline(page, MOCK_AGE_SERVER);
+  await register(page, `Vera${suffix}`);
+
+  // Ohne Bestätigung: Hinweis oben; die Community verlangt die Altersbestätigung
+  await expect(page.getByTestId('community-age-required')).toBeVisible();
+  await page.goto('/community/?view=account');
+  const start = page.getByTestId('age-start');
+  await expect(start).toContainText('Alter bestätigen (dauert ca. 1 Minute)');
+  await start.click();
+
+  // Test-Anbieter (Seite des Servers) → „volljährig“ → zurück in die App
+  await expect(page.getByTestId('mock-age-adult')).toBeVisible();
+  await page.getByTestId('mock-age-adult').click();
+  await page.waitForURL(/\/community\/\?view=account/);
+  await expect(page.getByTestId('age-status')).toHaveAttribute('data-verified', 'true', { timeout: 30_000 });
+  await expect(page.getByTestId('community-age-required')).toHaveCount(0);
+  expect(page.url()).not.toContain('age=ok');
+
+  // Verifizierung unter „Meine Modellkarten“: nach dem Rücksprung (Neuladen) ist nur noch der Schlüssel gesperrt
+  await page.goto('/community/?view=mycards');
+  await expect(page.getByTestId('verification-section')).toBeVisible();
+  await expect(page.getByTestId('verification-blockers')).toHaveAttribute('data-blockers', 'locked');
+  await page.getByTestId('verification-blockers').getByTestId('unlock-password').fill(PASSWORD);
+  await page.getByTestId('verification-blockers').getByTestId('unlock-submit').click();
+  await expect(page.getByTestId('verification-blockers')).toHaveCount(0, { timeout: 60_000 });
+  // Ohne Foto-Messung in dieser Sitzung gibt es nichts einzureichen
+  await expect(page.getByTestId('verification-session-empty')).toBeVisible();
+  await ctx.close();
 });

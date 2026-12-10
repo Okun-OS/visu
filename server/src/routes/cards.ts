@@ -8,6 +8,7 @@ import { ApiError, badRequest, forbidden, notFound } from '../http/errors';
 import type { Router } from '../http/route';
 import { CARD_SELECT, canViewCard, cardFromRow, checkCardContent, insertCard, loadCard, visibleCardsSql, type CardRow } from '../services/cards';
 import { entitlements, notBlockedBy } from '../services/users';
+import { rankingVerified, withVerifiedValues } from '../services/verification';
 
 const IdParams = z.object({ id: z.string().min(1).max(64) });
 
@@ -47,7 +48,7 @@ export function cardRoutes(route: Router, app: AppContext): void {
       const cond = where.join(' AND ');
       const total = app.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM cards c JOIN users u ON u.id = c.owner_id WHERE ${cond}`, ...params)!.n;
       const rows = app.db.all<CardRow & Row>(`${CARD_SELECT} WHERE ${cond} ORDER BY ${SORT[query.sort]} LIMIT ? OFFSET ?`, ...params, PAGE_SIZE, (query.page - 1) * PAGE_SIZE);
-      return { items: rows.map((r) => cardFromRow(r, now)), page: query.page, pageSize: PAGE_SIZE, total };
+      return { items: withVerifiedValues(app, rows.map((r) => cardFromRow(r, now))), page: query.page, pageSize: PAGE_SIZE, total };
     },
   });
 
@@ -59,7 +60,7 @@ export function cardRoutes(route: Router, app: AppContext): void {
     handler: ({ params, viewer, now }) => {
       const row = loadCard(app, params.id);
       if (!row || !canViewCard(viewer, row)) throw notFound('Karte nicht gefunden');
-      return cardFromRow(row, now);
+      return withVerifiedValues(app, [cardFromRow(row, now)])[0];
     },
   });
 
@@ -76,7 +77,7 @@ export function cardRoutes(route: Router, app: AppContext): void {
       const count = app.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM cards WHERE owner_id = ?', me.id)!.n;
       if (count >= limit) throw new ApiError('limit_reached', `Höchstzahl an Modellkarten erreicht (${limit})`);
       const id = insertCard(app, me.id, body);
-      return cardFromRow(loadCard(app, id)!, now);
+      return withVerifiedValues(app, [cardFromRow(loadCard(app, id)!, now)])[0];
     },
   });
 
@@ -114,7 +115,7 @@ export function cardRoutes(route: Router, app: AppContext): void {
         now.toISOString(),
         row.id,
       );
-      return cardFromRow(loadCard(app, row.id)!, now);
+      return withVerifiedValues(app, [cardFromRow(loadCard(app, row.id)!, now)])[0];
     },
   });
 
@@ -150,16 +151,34 @@ export function cardRoutes(route: Router, app: AppContext): void {
         viewer ? 1 : 0,
         ...blocked.params,
       );
+      // Filter „nur verifizierte“ (ADR-0019) vor der Rangbildung: Ränge zählen nur unter verifizierten Werten
+      let eligible = rows;
+      if (query.verified) {
+        const ok = new Set(
+          withVerifiedValues(
+            app,
+            rows.map((r) => cardFromRow(r, now)),
+          )
+            .filter((c) => rankingVerified(query.metric, c.verifiedValues))
+            .map((c) => c.id),
+        );
+        eligible = rows.filter((r) => ok.has(r.id));
+      }
       const ranked = rankItems(
-        rows,
+        eligible,
         (r) => ({ score: r[col] as number, time: Date.parse(r.created_at), id: r.id }),
         query.direction,
         'shared',
         metricResolution(RANK_METRIC[query.metric]),
       );
       const start = (query.page - 1) * PAGE_SIZE;
+      const pageRows = ranked.slice(start, start + PAGE_SIZE);
+      const cards = withVerifiedValues(
+        app,
+        pageRows.map((x) => cardFromRow(x.item, now)),
+      );
       return {
-        items: ranked.slice(start, start + PAGE_SIZE).map((x) => ({ rank: x.rank, card: cardFromRow(x.item, now), value: x.score })),
+        items: pageRows.map((x, i) => ({ rank: x.rank, card: cards[i]!, value: x.score })),
         page: query.page,
         pageSize: PAGE_SIZE,
         total: ranked.length,

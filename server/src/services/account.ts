@@ -12,6 +12,7 @@ import { groupFromRow, handOverOrDelete, type GroupRole, type GroupRow } from '.
 import { CHAT_SELECT, chatFromRow, dmFromRow, type ChatRow, type DmRow } from './messages';
 import { REPORT_SELECT, reportFromRow, type ReportRow } from './reports';
 import { summary, summaryFrom, userById, userCols, type UserRow } from './users';
+import { exportVerification } from './verification';
 
 export interface NewAccount {
   pseudonym: string;
@@ -24,6 +25,9 @@ export interface NewAccount {
   ageVerificationRef: string | null;
   role?: Role;
 }
+
+/** Sperrdatum „dauerhaft“ (z. B. bei Verdacht auf Minderjährige, ADR-0019); aufheben kann nur die Moderation. */
+export const PERMANENT_SUSPENSION = '9999-12-31T23:59:59.999Z';
 
 /** Pseudonyme, die Verwechslung mit Betrieb/Moderation nahelegen (nicht für Registrierungen). */
 const RESERVED = new Set(['admin', 'administrator', 'administration', 'mod', 'moderator', 'moderation', 'visu', 'support', 'system', 'team', 'deleted', 'geloescht', 'gelöscht', 'anonym', 'anonymous']);
@@ -44,8 +48,8 @@ export async function createAccount(app: AppContext, a: NewAccount): Promise<Use
   try {
     app.db.run(
       `INSERT INTO users (id, pseudonym, pseudonym_key, role, auth_hash, auth_salt, enc_salt, public_key, sealed_key,
-        age_verification, age_verification_ref, consents_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        age_verification, age_verification_ref, age_verified_at, age_method, consents_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       a.pseudonym.trim(),
       pseudonymKey(a.pseudonym),
@@ -57,6 +61,9 @@ export async function createAccount(app: AppContext, a: NewAccount): Promise<Use
       JSON.stringify(a.encryptedPrivateKey),
       a.ageVerification,
       a.ageVerificationRef,
+      // Nachweis eines Altersverifikationsdienstes bei der Registrierung = echte Bestätigung; Selbstauskunft nicht
+      a.ageVerification === 'external' ? now : null,
+      a.ageVerification === 'external' ? 'external' : null,
       now,
       now,
     );
@@ -105,6 +112,8 @@ export function exportAccount(app: AppContext, userId: string): AccountExport {
       createdAt: u.created_at,
       consentsAt: u.consents_at,
       ageVerification: u.age_verification,
+      ageVerifiedAt: u.age_verified_at,
+      ageMethod: u.age_method,
       premiumUntil: u.premium_until,
       suspendedUntil: u.suspended_until,
       keys: { publicKey: JSON.parse(u.public_key), encryptedPrivateKey: JSON.parse(u.sealed_key), encSalt: u.enc_salt },
@@ -128,5 +137,6 @@ export function exportAccount(app: AppContext, userId: string): AccountExport {
         userId,
       )
       .map((n) => ({ id: n.id, kind: n.kind, ref: n.ref, createdAt: n.created_at, readAt: n.read_at })),
+    verification: exportVerification(app, userId),
   };
 }

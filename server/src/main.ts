@@ -3,6 +3,7 @@
  * Ausführen mit `npm run server:dev` bzw. `npm run server:start` (siehe server/README.md).
  */
 import { createServer } from 'node:http';
+import { loadFlowProvider } from './age/flow';
 import { loadExternalVerifier } from './age/verifier';
 import { createStaticHandler } from './static';
 import { buildApp } from './app';
@@ -23,7 +24,9 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const ageVerifier = config.ageVerification === 'external' ? await loadExternalVerifier(process.env) : undefined;
-  const app = await buildApp(config, { ageVerifier });
+  // Eigene Anbindung eines Altersprüfdienstes (Anbieter-Ablauf, ADR-0019); `oidc` und `mock` sind eingebaut
+  const ageFlow = config.ageVerification === 'provider' ? await loadFlowProvider(process.env) : undefined;
+  const app = await buildApp(config, { ageVerifier, ...(ageFlow ? { ageFlow } : {}) });
 
   // Optional: statische App aus demselben Prozess ausliefern (eine Origin für App und API, z. B. auf Railway)
   const staticDir = process.env.VISU_STATIC_DIR?.trim();

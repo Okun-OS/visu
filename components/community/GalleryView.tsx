@@ -177,12 +177,21 @@ export function CardView({ id }: { id: string }) {
                 </div>
               )}
               <div className="row" style={{ gap: 6 }}>
-                <VerificationBadge verification={card.verification} />
+                <VerificationBadge verification={card.verification} verifiedValues={card.verifiedValues} />
                 <ProvenanceBadge provenance={card.content.provenance} />
                 <VisibilityBadge visibility={card.visibility} />
                 {hasBodyData(card.content) && <span className="badge">{tg.bodyIncluded}</span>}
                 {own && <span className="badge accent">{tg.own}</span>}
               </div>
+              {card.verifiedValues && card.verifiedValues.length > 0 && (
+                <ul className="plain-list small verified-values" data-testid="card-verified-values">
+                  {card.verifiedValues.map((v) => (
+                    <li key={v.kind}>
+                      <strong>{tc.verification.kinds[v.kind]}</strong>: {tc.verification.verify.verifiedBy(fmt(v.at, false), v.by ?? '')}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="small muted">
                 {tg.owner} <UserName user={card.owner} /> · {tg.updatedAt(fmt(card.updatedAt))}
               </div>

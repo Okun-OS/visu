@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import {
+  AgeStartResponseSchema,
   API_PREFIX,
   CardInputSchema,
   CardSchema,
@@ -27,8 +28,11 @@ import {
   JoinGroupRequestSchema,
   LoginRequestSchema,
   MeSchema,
+  ModeratorKeyListSchema,
   ModerateContentSchema,
   ModerateUserSchema,
+  ModVerificationDetailSchema,
+  MyVerificationsSchema,
   OnlineCompetitionInputSchema,
   OnlineEntryInputSchema,
   PeerKeySchema,
@@ -42,6 +46,10 @@ import {
   ResolveReportSchema,
   ThreadInputSchema,
   UpdateMeRequestSchema,
+  VerificationDecisionResultSchema,
+  VerificationDecisionSchema,
+  VerificationSubmissionSchema,
+  VerificationSubmitSchema,
   VisibilitySchema,
   type ErrorCode,
   type Me,
@@ -62,6 +70,7 @@ import {
   HealthSchema,
   InviteSchema,
   MaybeMeSchema,
+  ModVerificationPage,
   OnlineCompetitionDetailSchema,
   OnlineCompetitionSchema,
   RankingPage,
@@ -89,7 +98,7 @@ export const CLIENT_HEADER_VALUE = '1';
 
 /** Erlaubte Abfrageschlüssel (Paging, Sortierung, Filter-Aufzählungen, Suche). Keine Messwerte. */
 /** `before`/`after` sind Nachrichten-IDs (Cursor), `inviteCode` der Einladungscode eines Wettbewerbs. */
-export const QUERY_KEYS = ['page', 'sort', 'metric', 'state', 'lengthReference', 'direction', 'categoryId', 'groupId', 'q', 'owner', 'status', 'mine', 'before', 'after', 'limit', 'inviteCode'] as const;
+export const QUERY_KEYS = ['page', 'sort', 'metric', 'state', 'lengthReference', 'direction', 'categoryId', 'groupId', 'q', 'owner', 'status', 'mine', 'before', 'after', 'limit', 'inviteCode', 'verified'] as const;
 type QueryKey = (typeof QUERY_KEYS)[number];
 export type Query = Partial<Record<QueryKey, string | number | boolean | undefined>>;
 
@@ -295,6 +304,19 @@ export function createApi(opts: ApiOptions) {
     enter: (id: string, input: z.input<typeof OnlineEntryInputSchema>) => call('enter', { params: { id }, body: input, bodySchema: OnlineEntryInputSchema, schema: null }),
     withdraw: (id: string) => call('withdraw', { params: { id }, schema: null }),
     closeCompetition: (id: string) => call('closeCompetition', { params: { id }, body: {}, schema: null }),
+
+    // --------------------------------------------------------- Altersbestätigung und Verifizierung (ADR-0019) --
+    /** Startet die Altersbestätigung beim Anbieter; die App leitet danach auf `url` weiter. */
+    ageStart: () => call('ageStart', { body: {}, schema: AgeStartResponseSchema }),
+    verificationKeys: () => call('verificationKeys', { schema: ModeratorKeyListSchema }),
+    verificationMine: () => call('verificationMine', { schema: MyVerificationsSchema }),
+    verificationSubmit: (input: z.input<typeof VerificationSubmitSchema>) =>
+      call('verificationSubmit', { body: input, bodySchema: VerificationSubmitSchema, schema: VerificationSubmissionSchema }),
+    verificationWithdraw: (id: string) => call('verificationWithdraw', { params: { id }, schema: VerificationSubmissionSchema }),
+    modVerifications: (p?: number) => call('modVerifications', { query: page(p), schema: ModVerificationPage }),
+    modVerification: (id: string) => call('modVerification', { params: { id }, schema: ModVerificationDetailSchema }),
+    modVerificationDecide: (id: string, input: z.input<typeof VerificationDecisionSchema>) =>
+      call('modVerificationDecide', { params: { id }, body: input, bodySchema: VerificationDecisionSchema, schema: VerificationDecisionResultSchema }),
   };
 }
 

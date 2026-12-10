@@ -123,7 +123,7 @@ export function OnlineSettings() {
               <CheckCircle2 size={14} className="text-success" aria-hidden /> {ts.reachable}
               {check.health.version ? ` ${ts.version(check.health.version)}` : ''}
             </p>
-            {check.health.ageVerification === 'self' ? (
+            {check.health.ageVerification === 'self' || check.health.ageVerification === 'mock' ? (
               <div className="callout warning" role="status" data-testid="online-age-self-warning">
                 <AlertTriangle size={16} />
                 <div className="small">

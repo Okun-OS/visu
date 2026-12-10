@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import {
+  AgeModeSchema,
   AuditEntrySchema,
   CardSchema,
   ChatMessageSchema,
@@ -16,6 +17,7 @@ import {
   ForumCategorySchema,
   GroupSchema,
   MeSchema,
+  ModVerificationItemSchema,
   OnlineCompetitionInputSchema,
   PostSchema,
   RankingRowSchema,
@@ -65,9 +67,13 @@ export function pageOf<T extends z.ZodType>(item: T) {
 export const HealthSchema = z.object({
   ok: z.boolean().optional(),
   version: z.string().max(40).optional(),
-  ageVerification: z.enum(['self', 'external']),
+  ageVerification: AgeModeSchema,
   /** `code` = geschlossene Beta (Registrierung nur mit Einladungscode). */
   registration: z.enum(['open', 'code']).optional(),
+  /** Anbieter-Ablauf (ADR-0019): Altersbestätigung für die ganze Community (`all`) oder nur für die Foto-Verifizierung. */
+  ageGate: z.enum(['all', 'verification']).optional(),
+  /** Foto-Verifizierung durch die Moderation eingeschaltet. */
+  verification: z.boolean().optional(),
 });
 export type Health = z.infer<typeof HealthSchema>;
 
@@ -198,3 +204,4 @@ export const CategoryList = pageOf(ForumCategorySchema);
 export const ReportPage = pageOf(ReportSchema);
 export const AuditPage = pageOf(AuditEntrySchema);
 export const CompetitionPage = pageOf(OnlineCompetitionSchema);
+export const ModVerificationPage = pageOf(ModVerificationItemSchema);

@@ -1,5 +1,6 @@
 /** Gemeinsamer Anwendungskontext (Konfiguration, Datenbank, Ereignisbus, Dienste). */
 import type { Role } from '@/domain/online/contract';
+import type { AgeFlowProvider } from './age/flow';
 import type { AgeVerifier } from './age/verifier';
 import type { ServerConfig } from './config';
 import type { Db } from './db/database';
@@ -14,6 +15,8 @@ export interface Viewer {
   suspendedUntil: string | null;
   /** SHA-256 des Sitzungstokens dieser Anfrage. */
   sessionHash: string;
+  /** Alter echt bestätigt (Anbieter-Ablauf oder Nachweis bei der Registrierung; nie Selbstauskunft). */
+  ageVerified?: boolean;
 }
 
 export interface AppContext {
@@ -21,6 +24,8 @@ export interface AppContext {
   db: Db;
   bus: EventBus;
   ageVerifier: AgeVerifier;
+  /** Anbieter-Ablauf der Altersbestätigung (nur `oidc`/`provider`/`mock`, ADR-0019). */
+  ageFlow: AgeFlowProvider | null;
   throttle: LoginThrottle;
   /** Geheimnis für Schein-Salze (aus der Konfiguration oder in der Datenbank abgelegt). */
   secret: string;

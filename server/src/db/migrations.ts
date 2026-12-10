@@ -1,8 +1,8 @@
 /**
  * Schema-Migrationen (SQLite). Reihenfolge ist verbindlich; jede Migration läuft genau einmal (PRAGMA user_version).
  * Zeitstempel sind ISO-8601-Texte in UTC (`toISOString`), lexikografisch sortierbar. Wahrheitswerte als 0/1.
- * Messwerte stehen ausschließlich in `cards.content`/Kennzahlspalten und `competition_entries.value` –
- * nie in Protokollen, URLs oder dem Audit-Log.
+ * Messwerte stehen ausschließlich in `cards.content`/Kennzahlspalten, `competition_entries.value` sowie
+ * `verification_submissions`/`value_verifications` (ADR-0019) – nie in Protokollen, URLs oder dem Audit-Log.
  */
 export const MIGRATIONS: string[] = [
   `
@@ -243,5 +243,72 @@ export const MIGRATIONS: string[] = [
     ('cat-competitions', 'competitions', 4),
     ('cat-app', 'app', 5),
     ('cat-feedback', 'feedback', 6);
+  `,
+  // 2 – Altersbestätigung über einen Anbieter und Verifizierung von Messwerten (ADR-0019).
+  // Gespeichert wird nur, DASS und WANN das Alter bestätigt wurde und bei welchem Anbieter (Host) – kein Geburtsdatum,
+  // kein Name, keine Dokumentdaten. Fotos liegen nur als Chiffretext vor und werden mit der Entscheidung gelöscht.
+  `
+  ALTER TABLE users ADD COLUMN age_verified_at TEXT;
+  ALTER TABLE users ADD COLUMN age_method TEXT;
+  -- Nachweise eines Altersverifikationsdienstes bei der Registrierung zählen als echte Bestätigung
+  UPDATE users SET age_verified_at = created_at, age_method = 'external' WHERE age_verification = 'external';
+
+  -- Laufende Anbieter-Abläufe (höchstens 10 Minuten; einmalig verwendbar)
+  CREATE TABLE age_flows (
+    state_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    binding_hash TEXT NOT NULL,
+    data TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    return_to TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+  CREATE INDEX age_flows_user ON age_flows(user_id);
+
+  CREATE TABLE verification_submissions (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('bodyHeight', 'penisLength', 'penisGirth')),
+    value_mm REAL NOT NULL,
+    protocol TEXT,
+    measurement TEXT,
+    iv TEXT,
+    ct BLOB,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'expired', 'withdrawn')),
+    reason TEXT,
+    decided_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    decided_at TEXT,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    -- Foto (Chiffretext) und Messpunkte nur solange offen
+    CHECK (status = 'pending' OR (ct IS NULL AND iv IS NULL AND measurement IS NULL))
+  );
+  CREATE INDEX verification_owner ON verification_submissions(owner_id, status);
+  CREATE INDEX verification_pending ON verification_submissions(status, created_at);
+
+  -- Je Moderationsperson verpackter Inhaltsschlüssel (Einmal-ECDH-Schlüssel, IV, Chiffretext)
+  CREATE TABLE verification_keys (
+    submission_id TEXT NOT NULL REFERENCES verification_submissions(id) ON DELETE CASCADE,
+    moderator_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    epk TEXT NOT NULL,
+    iv TEXT NOT NULL,
+    wrapped TEXT NOT NULL,
+    PRIMARY KEY (submission_id, moderator_id)
+  );
+  CREATE INDEX verification_keys_moderator ON verification_keys(moderator_id);
+
+  -- Bestätigte Werte: je Konto und Art der jüngste
+  CREATE TABLE value_verifications (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('bodyHeight', 'penisLength', 'penisGirth')),
+    value_mm REAL NOT NULL,
+    protocol TEXT,
+    submission_id TEXT,
+    verified_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    verified_by_pseudonym TEXT NOT NULL,
+    verified_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, kind)
+  );
   `,
 ];
