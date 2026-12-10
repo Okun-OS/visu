@@ -4,19 +4,20 @@
  "units": "dm",
  "axes": "MakeHuman: +Y oben, +Z vorne, +X links (aus Sicht der Person)",
  "source": "MakeHuman hm08 (CC0)",
- "binSha256": "cdf0f814e762b37efdf7909e298d53f9ccbced63a775b716e72d21744db270a1",
- "vertexCount": 13572,
+ "sex": "male",
+ "binSha256": "564a0f14839aaab41d21a7d9f86ac491c0d1f89c22c601160f348341bf83ae86",
+ "vertexCount": 13796,
  "renderVertexCount": 13380,
  "triangleCount": 26756,
  "uv": {
   "renderVertexCount": 14517,
   "triangleCount": 26756,
-  "baseIndexOffset": 1823772,
-  "uvOffset": 1852808,
-  "indicesOffset": 1968944
+  "baseIndexOffset": 1843900,
+  "uvOffset": 1872936,
+  "indicesOffset": 1989072
  },
  "positionsOffset": 0,
- "indicesOffset": 162864,
+ "indicesOffset": 165552,
  "extras": {
   "helper-l-eye": {
    "start": 13380,
@@ -48,6 +49,86 @@
   },
   "joint:lowerleg01.R____head": {
    "start": 13564,
+   "count": 8
+  },
+  "joint:spine05____head": {
+   "start": 13572,
+   "count": 8
+  },
+  "joint:spine05____tail": {
+   "start": 13580,
+   "count": 8
+  },
+  "joint:spine03____tail": {
+   "start": 13588,
+   "count": 8
+  },
+  "joint:spine01____tail": {
+   "start": 13596,
+   "count": 8
+  },
+  "joint:neck03____tail": {
+   "start": 13604,
+   "count": 8
+  },
+  "joint:head____tail": {
+   "start": 13612,
+   "count": 8
+  },
+  "joint:clavicle.L____head": {
+   "start": 13620,
+   "count": 8
+  },
+  "joint:upperarm02.L____tail": {
+   "start": 13628,
+   "count": 8
+  },
+  "joint:finger3-3.L____tail": {
+   "start": 13636,
+   "count": 8
+  },
+  "joint:upperleg01.L____head": {
+   "start": 13644,
+   "count": 8
+  },
+  "joint:lowerleg02.L____tail": {
+   "start": 13652,
+   "count": 8
+  },
+  "joint:foot.L____tail": {
+   "start": 13660,
+   "count": 40
+  },
+  "joint:toe3-3.L____tail": {
+   "start": 13700,
+   "count": 8
+  },
+  "joint:clavicle.R____head": {
+   "start": 13708,
+   "count": 8
+  },
+  "joint:upperarm02.R____tail": {
+   "start": 13716,
+   "count": 8
+  },
+  "joint:finger3-3.R____tail": {
+   "start": 13724,
+   "count": 8
+  },
+  "joint:upperleg01.R____head": {
+   "start": 13732,
+   "count": 8
+  },
+  "joint:lowerleg02.R____tail": {
+   "start": 13740,
+   "count": 8
+  },
+  "joint:foot.R____tail": {
+   "start": 13748,
+   "count": 40
+  },
+  "joint:toe3-3.R____tail": {
+   "start": 13788,
    "count": 8
   }
  },
@@ -98,260 +179,394 @@
  "targets": [
   {
    "name": "age-old",
-   "count": 13572,
+   "count": 13796,
    "scale": 0.000014923551133762626,
-   "idxOffset": 323400,
-   "deltaOffset": 350544
+   "idxOffset": 326088,
+   "deltaOffset": 353680
   },
   {
    "name": "macrodetails/universal-male-young-minmuscle-minweight",
    "count": 4725,
    "scale": 0.00002023377178258614,
-   "idxOffset": 431976,
-   "deltaOffset": 441428
+   "idxOffset": 436456,
+   "deltaOffset": 445908
   },
   {
    "name": "macrodetails/universal-male-young-minmuscle-averageweight",
    "count": 3585,
    "scale": 0.000012939848017822809,
-   "idxOffset": 469780,
-   "deltaOffset": 476952
+   "idxOffset": 474260,
+   "deltaOffset": 481432
   },
   {
    "name": "macrodetails/universal-male-young-minmuscle-maxweight",
-   "count": 7275,
+   "count": 7315,
    "scale": 0.00003445539719840083,
-   "idxOffset": 498464,
-   "deltaOffset": 513016
+   "idxOffset": 502944,
+   "deltaOffset": 517576
   },
   {
    "name": "macrodetails/universal-male-young-averagemuscle-minweight",
    "count": 3627,
    "scale": 0.00000738547929319132,
-   "idxOffset": 556668,
-   "deltaOffset": 563924
+   "idxOffset": 561468,
+   "deltaOffset": 568724
   },
   {
    "name": "macrodetails/universal-male-young-averagemuscle-averageweight",
    "count": 0,
    "scale": 3.0518509475997196e-14,
-   "idxOffset": 585688,
-   "deltaOffset": 585688
+   "idxOffset": 590488,
+   "deltaOffset": 590488
   },
   {
    "name": "macrodetails/universal-male-young-averagemuscle-maxweight",
    "count": 3707,
    "scale": 0.00000717184972685934,
-   "idxOffset": 585688,
-   "deltaOffset": 593104
+   "idxOffset": 590488,
+   "deltaOffset": 597904
   },
   {
    "name": "macrodetails/universal-male-young-maxmuscle-minweight",
-   "count": 4045,
+   "count": 4101,
    "scale": 0.000012359996337778863,
-   "idxOffset": 615348,
-   "deltaOffset": 623440
+   "idxOffset": 620148,
+   "deltaOffset": 628352
   },
   {
    "name": "macrodetails/universal-male-young-maxmuscle-averageweight",
    "count": 3911,
    "scale": 0.000012207403790398877,
-   "idxOffset": 647712,
-   "deltaOffset": 655536
+   "idxOffset": 652960,
+   "deltaOffset": 660784
   },
   {
    "name": "macrodetails/universal-male-young-maxmuscle-maxweight",
    "count": 4667,
    "scale": 0.000020813623462630086,
-   "idxOffset": 679004,
-   "deltaOffset": 688340
+   "idxOffset": 684252,
+   "deltaOffset": 693588
   },
   {
    "name": "macrodetails/universal-male-old-minmuscle-minweight",
    "count": 4727,
    "scale": 0.00002023377178258614,
-   "idxOffset": 716344,
-   "deltaOffset": 725800
+   "idxOffset": 721592,
+   "deltaOffset": 731048
   },
   {
    "name": "macrodetails/universal-male-old-minmuscle-averageweight",
    "count": 3535,
    "scale": 0.0000059205908383434555,
-   "idxOffset": 754164,
-   "deltaOffset": 761236
+   "idxOffset": 759412,
+   "deltaOffset": 766484
   },
   {
    "name": "macrodetails/universal-male-old-minmuscle-maxweight",
-   "count": 7275,
+   "count": 7315,
    "scale": 0.00003445539719840083,
-   "idxOffset": 782448,
-   "deltaOffset": 797000
+   "idxOffset": 787696,
+   "deltaOffset": 802328
   },
   {
    "name": "macrodetails/universal-male-old-averagemuscle-minweight",
    "count": 3647,
    "scale": 0.00000738547929319132,
-   "idxOffset": 840652,
-   "deltaOffset": 847948
+   "idxOffset": 846220,
+   "deltaOffset": 853516
   },
   {
    "name": "macrodetails/universal-male-old-averagemuscle-averageweight",
    "count": 0,
    "scale": 3.0518509475997196e-14,
-   "idxOffset": 869832,
-   "deltaOffset": 869832
+   "idxOffset": 875400,
+   "deltaOffset": 875400
   },
   {
    "name": "macrodetails/universal-male-old-averagemuscle-maxweight",
    "count": 3705,
    "scale": 0.000005035554063539537,
-   "idxOffset": 869832,
-   "deltaOffset": 877244
+   "idxOffset": 875400,
+   "deltaOffset": 882812
   },
   {
    "name": "macrodetails/universal-male-old-maxmuscle-minweight",
-   "count": 4023,
+   "count": 4079,
    "scale": 0.000012359996337778863,
-   "idxOffset": 899476,
-   "deltaOffset": 907524
+   "idxOffset": 905044,
+   "deltaOffset": 913204
   },
   {
    "name": "macrodetails/universal-male-old-maxmuscle-averageweight",
-   "count": 3945,
+   "count": 4001,
    "scale": 0.00001281777397991882,
-   "idxOffset": 931664,
-   "deltaOffset": 939556
+   "idxOffset": 937680,
+   "deltaOffset": 945684
   },
   {
    "name": "macrodetails/universal-male-old-maxmuscle-maxweight",
    "count": 4671,
    "scale": 0.00002044740134891812,
-   "idxOffset": 963228,
-   "deltaOffset": 972572
+   "idxOffset": 969692,
+   "deltaOffset": 979036
   },
   {
    "name": "macrodetails/height/male-young-averagemuscle-averageweight-minheight",
-   "count": 13572,
+   "count": 13796,
    "scale": 0.0001119724112674337,
-   "idxOffset": 1000600,
-   "deltaOffset": 1027744
+   "idxOffset": 1007064,
+   "deltaOffset": 1034656
   },
   {
    "name": "macrodetails/height/male-young-averagemuscle-averageweight-maxheight",
-   "count": 13572,
+   "count": 13796,
    "scale": 0.00021979430524613177,
-   "idxOffset": 1109176,
-   "deltaOffset": 1136320
+   "idxOffset": 1117432,
+   "deltaOffset": 1145024
   },
   {
    "name": "macrodetails/height/male-old-averagemuscle-averageweight-minheight",
-   "count": 13572,
+   "count": 13796,
    "scale": 0.0001119724112674337,
-   "idxOffset": 1217752,
-   "deltaOffset": 1244896
+   "idxOffset": 1227800,
+   "deltaOffset": 1255392
   },
   {
    "name": "macrodetails/height/male-old-averagemuscle-averageweight-maxheight",
-   "count": 13572,
+   "count": 13796,
    "scale": 0.00021979430524613177,
-   "idxOffset": 1326328,
-   "deltaOffset": 1353472
+   "idxOffset": 1338168,
+   "deltaOffset": 1365760
   },
   {
    "name": "macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions",
-   "count": 6532,
+   "count": 6596,
    "scale": 0.000011597033600878933,
-   "idxOffset": 1434904,
-   "deltaOffset": 1447968
+   "idxOffset": 1448536,
+   "deltaOffset": 1461728
   },
   {
    "name": "macrodetails/proportions/male-young-averagemuscle-averageweight-uncommonproportions",
-   "count": 6686,
+   "count": 6772,
    "scale": 0.000009491256447035127,
-   "idxOffset": 1487160,
-   "deltaOffset": 1500532
+   "idxOffset": 1501304,
+   "deltaOffset": 1514848
   },
   {
    "name": "macrodetails/proportions/male-old-averagemuscle-averageweight-idealproportions",
-   "count": 6353,
+   "count": 6417,
    "scale": 0.000010528885769219031,
-   "idxOffset": 1540648,
-   "deltaOffset": 1553356
+   "idxOffset": 1555480,
+   "deltaOffset": 1568316
   },
   {
    "name": "macrodetails/proportions/male-old-averagemuscle-averageweight-uncommonproportions",
-   "count": 6708,
+   "count": 6794,
    "scale": 0.000009491256447035127,
-   "idxOffset": 1591476,
-   "deltaOffset": 1604892
+   "idxOffset": 1606820,
+   "deltaOffset": 1620408
   },
   {
    "name": "measure/measure-shoulder-dist-decr",
-   "count": 4722,
+   "count": 4754,
    "scale": 0.000004119998779259621,
-   "idxOffset": 1645140,
-   "deltaOffset": 1654584
+   "idxOffset": 1661172,
+   "deltaOffset": 1670680
   },
   {
    "name": "measure/measure-shoulder-dist-incr",
-   "count": 4548,
+   "count": 4580,
    "scale": 0.000007599108859523301,
-   "idxOffset": 1682916,
-   "deltaOffset": 1692012
+   "idxOffset": 1699204,
+   "deltaOffset": 1708364
   },
   {
    "name": "measure/measure-upperleg-height-decr",
-   "count": 3325,
+   "count": 3437,
    "scale": 0.000022888882106997894,
-   "idxOffset": 1719300,
-   "deltaOffset": 1725952
+   "idxOffset": 1735844,
+   "deltaOffset": 1742720
   },
   {
    "name": "measure/measure-upperleg-height-incr",
-   "count": 3178,
+   "count": 3290,
    "scale": 0.00003164769432660908,
-   "idxOffset": 1745904,
-   "deltaOffset": 1752260
+   "idxOffset": 1763344,
+   "deltaOffset": 1769924
   },
   {
    "name": "measure/measure-lowerleg-height-decr",
-   "count": 2602,
+   "count": 2714,
    "scale": 0.000018005920590838343,
-   "idxOffset": 1771328,
-   "deltaOffset": 1776532
+   "idxOffset": 1789664,
+   "deltaOffset": 1795092
   },
   {
    "name": "measure/measure-lowerleg-height-incr",
-   "count": 2554,
+   "count": 2666,
    "scale": 0.000024719992675557726,
-   "idxOffset": 1792144,
-   "deltaOffset": 1797252
+   "idxOffset": 1811376,
+   "deltaOffset": 1816708
   },
   {
    "name": "measure/measure-hips-circ-decr",
    "count": 692,
    "scale": 0.000005310220648823511,
-   "idxOffset": 1812576,
-   "deltaOffset": 1813960
+   "idxOffset": 1832704,
+   "deltaOffset": 1834088
   },
   {
    "name": "measure/measure-hips-circ-incr",
    "count": 707,
    "scale": 0.00001065095980712302,
-   "idxOffset": 1818112,
-   "deltaOffset": 1819528
+   "idxOffset": 1838240,
+   "deltaOffset": 1839656
   }
  ],
  "arms": {
   "L": {
    "count": 2423,
-   "idxOffset": 2129480,
-   "wOffset": 2134328
+   "idxOffset": 2149608,
+   "wOffset": 2154456
   },
   "R": {
    "count": 2423,
-   "idxOffset": 2136752,
-   "wOffset": 2141600
+   "idxOffset": 2156880,
+   "wOffset": 2161728
   }
+ },
+ "rig": {
+  "source": "rigs/default.mhskel + rigs/default_weights.mhw (CC0), vereinfacht",
+  "influences": 4,
+  "bones": [
+   {
+    "name": "root",
+    "parent": null,
+    "head": "joint:spine05____head",
+    "tail": "joint:spine05____tail"
+   },
+   {
+    "name": "spine",
+    "parent": "root",
+    "head": "joint:spine05____tail",
+    "tail": "joint:spine03____tail"
+   },
+   {
+    "name": "chest",
+    "parent": "spine",
+    "head": "joint:spine03____tail",
+    "tail": "joint:spine01____tail"
+   },
+   {
+    "name": "neck",
+    "parent": "chest",
+    "head": "joint:spine01____tail",
+    "tail": "joint:neck03____tail"
+   },
+   {
+    "name": "head",
+    "parent": "neck",
+    "head": "joint:neck03____tail",
+    "tail": "joint:head____tail"
+   },
+   {
+    "name": "shoulder.L",
+    "parent": "chest",
+    "head": "joint:clavicle.L____head",
+    "tail": "joint:upperarm01.L____head"
+   },
+   {
+    "name": "upperarm.L",
+    "parent": "shoulder.L",
+    "head": "joint:upperarm01.L____head",
+    "tail": "joint:upperarm02.L____tail"
+   },
+   {
+    "name": "lowerarm.L",
+    "parent": "upperarm.L",
+    "head": "joint:upperarm02.L____tail",
+    "tail": "joint:wrist.L____head"
+   },
+   {
+    "name": "hand.L",
+    "parent": "lowerarm.L",
+    "head": "joint:wrist.L____head",
+    "tail": "joint:finger3-3.L____tail"
+   },
+   {
+    "name": "upperleg.L",
+    "parent": "root",
+    "head": "joint:upperleg01.L____head",
+    "tail": "joint:lowerleg01.L____head"
+   },
+   {
+    "name": "lowerleg.L",
+    "parent": "upperleg.L",
+    "head": "joint:lowerleg01.L____head",
+    "tail": "joint:lowerleg02.L____tail"
+   },
+   {
+    "name": "foot.L",
+    "parent": "lowerleg.L",
+    "head": "joint:lowerleg02.L____tail",
+    "tail": "joint:foot.L____tail"
+   },
+   {
+    "name": "toes.L",
+    "parent": "foot.L",
+    "head": "joint:foot.L____tail",
+    "tail": "joint:toe3-3.L____tail"
+   },
+   {
+    "name": "shoulder.R",
+    "parent": "chest",
+    "head": "joint:clavicle.R____head",
+    "tail": "joint:upperarm01.R____head"
+   },
+   {
+    "name": "upperarm.R",
+    "parent": "shoulder.R",
+    "head": "joint:upperarm01.R____head",
+    "tail": "joint:upperarm02.R____tail"
+   },
+   {
+    "name": "lowerarm.R",
+    "parent": "upperarm.R",
+    "head": "joint:upperarm02.R____tail",
+    "tail": "joint:wrist.R____head"
+   },
+   {
+    "name": "hand.R",
+    "parent": "lowerarm.R",
+    "head": "joint:wrist.R____head",
+    "tail": "joint:finger3-3.R____tail"
+   },
+   {
+    "name": "upperleg.R",
+    "parent": "root",
+    "head": "joint:upperleg01.R____head",
+    "tail": "joint:lowerleg01.R____head"
+   },
+   {
+    "name": "lowerleg.R",
+    "parent": "upperleg.R",
+    "head": "joint:lowerleg01.R____head",
+    "tail": "joint:lowerleg02.R____tail"
+   },
+   {
+    "name": "foot.R",
+    "parent": "lowerleg.R",
+    "head": "joint:lowerleg02.R____tail",
+    "tail": "joint:foot.R____tail"
+   },
+   {
+    "name": "toes.R",
+    "parent": "foot.R",
+    "head": "joint:foot.R____tail",
+    "tail": "joint:toe3-3.R____tail"
+   }
+  ],
+  "skinIndexOffset": 2164152,
+  "skinWeightOffset": 2219336
  }
 }

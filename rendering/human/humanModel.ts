@@ -48,6 +48,35 @@ export interface HumanManifest {
   arms?: Record<'L' | 'R', { count: number; idxOffset: number; wOffset: number }>;
   /** Texturkoordinaten (optional): Render-Vertices je (Vertex, UV), Dreiecke darauf. */
   uv?: { renderVertexCount: number; triangleCount: number; baseIndexOffset: number; uvOffset: number; indicesOffset: number };
+  /** Vereinfachtes Skelett für Posen/Animation (optional, siehe `rig.ts`). */
+  rig?: HumanRigManifest;
+}
+
+/**
+ * Vereinfachtes Skelett im Manifest: Knochen (Eltern vor Kindern) mit Kopf-/End-Gelenkpunkt als Name eines
+ * `extras`-Eintrags (Mittel dieser Vertices), Skinning je Vertex (alle `vertexCount`) mit 4 Einflüssen.
+ */
+export interface HumanRigManifest {
+  source: string;
+  influences: number;
+  bones: { name: string; parent: string | null; head: string; tail: string }[];
+  /** Uint8 × vertexCount × 4: Knochennummern. */
+  skinIndexOffset: number;
+  /** Uint8 × vertexCount × 4: Gewichte, Summe je Vertex genau 255. */
+  skinWeightOffset: number;
+}
+
+/** Bereich von Zusatz-Vertices (Gelenkpunkt = Mittel dieser Vertices). */
+export interface ExtraRange {
+  start: number;
+  count: number;
+}
+
+/** Skelettdaten des Assets (geparst); Gelenkpositionen ergeben sich erst aus den angepassten Vertices. */
+export interface HumanRigData {
+  bones: { name: string; parent: number; head: ExtraRange; tail: ExtraRange }[];
+  skinIndex: Uint8Array;
+  skinWeight: Uint8Array;
 }
 
 export interface ArmWeights {
@@ -68,6 +97,27 @@ export interface HumanAsset {
   targets: Map<string, SparseTarget>;
   arms: Partial<Record<'L' | 'R', ArmWeights>>;
   uv: HumanUV | null;
+  rig: HumanRigData | null;
+}
+
+function parseRig(manifest: HumanManifest, buf: ArrayBuffer): HumanRigData | null {
+  const r = manifest.rig;
+  if (!r || r.influences !== 4) return null;
+  const names = r.bones.map((b) => b.name);
+  const bones: HumanRigData['bones'] = [];
+  for (const b of r.bones) {
+    const head = manifest.extras[b.head];
+    const tail = manifest.extras[b.tail];
+    const parent = b.parent === null ? -1 : names.indexOf(b.parent);
+    // Eltern müssen vor dem Kind stehen (Vorwärtsrechnung in einem Durchlauf)
+    if (!head || !tail || (b.parent !== null && (parent < 0 || parent >= bones.length))) return null;
+    bones.push({ name: b.name, parent, head, tail });
+  }
+  return {
+    bones,
+    skinIndex: new Uint8Array(buf, r.skinIndexOffset, manifest.vertexCount * 4),
+    skinWeight: new Uint8Array(buf, r.skinWeightOffset, manifest.vertexCount * 4),
+  };
 }
 
 export function parseHumanAsset(manifest: HumanManifest, buf: ArrayBuffer): HumanAsset {
@@ -95,7 +145,7 @@ export function parseHumanAsset(manifest: HumanManifest, buf: ArrayBuffer): Huma
         indices: new Uint16Array(buf, u.indicesOffset, u.triangleCount * 3),
       }
     : null;
-  return { manifest, base, indices, targets, arms, uv };
+  return { manifest, base, indices, targets, arms, uv, rig: parseRig(manifest, buf) };
 }
 
 // ------------------------------------------------------------------------------------ Makros --
@@ -255,6 +305,11 @@ export interface FittedHuman {
   renderVertexCount: number;
   /** Texturkoordinaten, falls im Asset vorhanden. */
   uv: HumanUV | null;
+  /**
+   * Skelett des Assets (falls vorhanden) für Posen/Animation: `humanRig(fitted)` in `rig.ts` berechnet daraus die
+   * Gelenke dieses Körpers (Ruhepose = entspannte Haltung nach `relaxArms`).
+   */
+  rig: HumanRigData | null;
   achieved: Achieved;
   notes: FitNote[];
   fit: FitWeights;
@@ -397,6 +452,7 @@ export function fitHuman(asset: HumanAsset, spec: HumanSpec): FittedHuman {
     indices: asset.indices,
     renderVertexCount: asset.manifest.renderVertexCount,
     uv: asset.uv,
+    rig: asset.rig,
     achieved,
     notes,
     fit,
@@ -543,6 +599,27 @@ function extraCenter(asset: HumanAsset, p: Float32Array, name: string): [number,
   return c;
 }
 
+/**
+ * Gelenkpunkte, die starr mit dem ganzen Arm bewegt werden: Handgelenk und – mit Skelett – Ellbogen und
+ * Fingerspitze (nicht das Schultergelenk selbst, es ist der Drehpunkt). Ohne diese Mitbewegung lägen die Gelenke
+ * des Skeletts nach dem Absenken der Arme noch in der A-Pose.
+ */
+function armJointExtras(asset: HumanAsset, side: 'L' | 'R'): ExtraRange[] {
+  const names = new Set([`joint:wrist.${side}____head`]);
+  for (const b of asset.manifest.rig?.bones ?? []) {
+    if (b.name === `upperarm.${side}`) names.add(b.tail);
+    if (b.name === `lowerarm.${side}` || b.name === `hand.${side}`) {
+      names.add(b.head);
+      names.add(b.tail);
+    }
+  }
+  names.delete(`joint:upperarm01.${side}____head`);
+  return [...names].flatMap((n) => {
+    const e = asset.manifest.extras[n];
+    return e ? [e] : [];
+  });
+}
+
 /** Abduktionswinkel des Arms (rad) gegenüber der Senkrechten, in der Frontalebene (Y-Z). */
 export function armAbduction(asset: HumanAsset, p: Float32Array, side: 'L' | 'R'): number | null {
   const j = extraCenter(asset, p, `joint:upperarm01.${side}____head`);
@@ -598,9 +675,8 @@ export function relaxArms(asset: HumanAsset, p: Float32Array, hipWidthMm: number
       p[i * 3 + 2] = p[i * 3 + 2]! + wt * (j[2] + nz - p[i * 3 + 2]!);
     };
     for (let k = 0; k < wts.idx.length; k++) rot(wts.idx[k]!, wts.w[k]! / 255);
-    // Gelenk-Hilfspunkte des Arms vollständig mitbewegen
-    const we = asset.manifest.extras[`joint:wrist.${side}____head`];
-    if (we) for (let i = we.start; i < we.start + we.count; i++) rot(i, 1);
+    // Gelenk-Hilfspunkte des Arms (Handgelenk, Ellbogen, Fingerspitze) vollständig mitbewegen
+    for (const e of armJointExtras(asset, side)) for (let i = e.start; i < e.start + e.count; i++) rot(i, 1);
   }
   // Sagittal: Arme seitlich hängen lassen (Handgelenk unter die Schulter)
   for (const side of ['L', 'R'] as const) {
@@ -622,8 +698,7 @@ export function relaxArms(asset: HumanAsset, p: Float32Array, hipWidthMm: number
       p[i * 3 + 1] = p[i * 3 + 1]! + wt * (j[1] + ny - p[i * 3 + 1]!);
     };
     for (let k = 0; k < wts.idx.length; k++) rot(wts.idx[k]!, wts.w[k]! / 255);
-    const we = asset.manifest.extras[`joint:wrist.${side}____head`];
-    if (we) for (let i = we.start; i < we.start + we.count; i++) rot(i, 1);
+    for (const e of armJointExtras(asset, side)) for (let i = e.start; i < e.start + e.count; i++) rot(i, 1);
   }
   keepHandsBehindPubis(asset, p);
 }
@@ -666,8 +741,7 @@ function keepHandsBehindPubis(asset: HumanAsset, p: Float32Array): void {
         p[i * 3 + 1] = p[i * 3 + 1]! + wt * (j[1] + x * sn + y * c - p[i * 3 + 1]!);
       };
       for (let k = 0; k < wts.idx.length; k++) rot(wts.idx[k]!, wts.w[k]! / 255);
-      const we = asset.manifest.extras[`joint:wrist.${side}____head`];
-      if (we) for (let i = we.start; i < we.start + we.count; i++) rot(i, 1);
+      for (const e of armJointExtras(asset, side)) for (let i = e.start; i < e.start + e.count; i++) rot(i, 1);
     }
   }
 }

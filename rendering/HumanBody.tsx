@@ -3,14 +3,20 @@
  * Realistischer Körper (MakeHuman hm08, CC0) mit Hauttextur (MakeHuman-Community, CC0; ADR-0015), Augen
  * und optionalem Kopfhaar. Ohne Textur (Laden fehlgeschlagen) prozedurale Haut.
  * Geometrie kommt vollständig aus `fitHuman` (Maße exakt), das Material verändert keine Maße.
+ *
+ * Posen (ADR-0010 Nachtrag): Mit `pose` oder `poseRef` wird der Körper als `THREE.SkinnedMesh` mit dem Skelett aus
+ * `human/rig.ts` gerendert (GPU-Skinning, Normalen mitgeskinnt). Ohne beide Angaben bleibt alles wie bisher (normales
+ * Mesh, keine Skinning-Kosten). Konventionen der Pose: siehe `human/rig.ts`.
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { expandForUV, type FittedHuman } from './human/humanModel';
+import { humanRig, renderSkin, type Pose } from './human/rig';
 import { pickSkinTexture } from './human/skinTextures';
 import { useBodySkinSet, useSkinManifest } from './bodySkinTextures';
 import { createSkinMaterial, setBodySkinLandmarks } from './materials/skin';
+import { applyPose, bindSkinnedMesh, createHumanSkeleton, HumanSkeletonContext, type HumanSkeleton3D } from './humanSkeleton';
 
 export interface HumanBodyProps {
   human: FittedHuman;
@@ -27,6 +33,23 @@ export interface HumanBodyProps {
   showEyes?: boolean;
   /** Hauttextur verwenden (Standard: ja); sonst prozedurale Haut. */
   textured?: boolean;
+  /**
+   * Pose (z. B. aus `human/poses.ts`). Mit Angabe – auch `null` (= Ruhe) – wird der Körper geskinnt gerendert;
+   * Wechsel der Pose ändern nur die Knochen (kein Neuaufbau).
+   */
+  pose?: Pose | null;
+  /**
+   * Pose je Frame ohne React-Neurendern (Animation): wird in `useFrame` gelesen und auf das Skelett übertragen.
+   * Schreibt der Aufrufer die Pose ebenfalls in `useFrame`, sollte er eine kleinere Priorität verwenden
+   * (z. B. `useFrame(cb, -1)`), sonst erscheint sie ein Bild später. Bei `frameloop="demand"` muss der Aufrufer
+   * während der Animation `invalidate()` aufrufen. Hat Vorrang vor `pose`.
+   */
+  poseRef?: RefObject<Pose | null>;
+  /**
+   * Inhalte im Koordinatensystem des Körpers (folgen `offset`/`yaw` der Pose). Mit Pose können sie über
+   * `useHumanSkeleton()` Knochen folgen – z. B. `<HumanHair/>` folgt dem Kopf.
+   */
+  children?: ReactNode;
 }
 
 let eyeTexture: THREE.Texture | null = null;
@@ -69,7 +92,26 @@ function getEyeTexture(): THREE.Texture {
   return eyeTexture;
 }
 
-export function HumanBody({ human, skinColor, areolaColor, hairDensity, headHair, medical, clippingPlanes, crop, showEyes = true, textured = true }: HumanBodyProps) {
+export function HumanBody({
+  human,
+  skinColor,
+  areolaColor,
+  hairDensity,
+  headHair,
+  medical,
+  clippingPlanes,
+  crop,
+  showEyes = true,
+  textured = true,
+  pose,
+  poseRef,
+  children,
+}: HumanBodyProps) {
+  // Skelett nur, wenn eine Pose verlangt ist (sonst exakt die bisherige Darstellung ohne Skinning)
+  const wantsPose = pose !== undefined || poseRef !== undefined;
+  const rig = useMemo(() => (wantsPose ? humanRig(human) : null), [wantsPose, human]);
+  const skel = useMemo(() => (rig ? createHumanSkeleton(rig) : null), [rig]);
+
   const geometry = useMemo(() => {
     const g = new THREE.BufferGeometry();
     const uv = expandForUV(human);
@@ -84,9 +126,14 @@ export function HumanBody({ human, skinColor, areolaColor, hairDensity, headHair
       g.setIndex(new THREE.BufferAttribute(human.indices, 1));
       g.computeVertexNormals();
     }
+    if (rig) {
+      const skin = renderSkin(human, rig);
+      g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(skin.skinIndex, 4));
+      g.setAttribute('skinWeight', new THREE.Uint8BufferAttribute(skin.skinWeight, 4, true));
+    }
     g.computeBoundingSphere();
     return g;
-  }, [human]);
+  }, [human, rig]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   const useTex = textured && !medical && !!human.uv;
@@ -137,6 +184,13 @@ export function HumanBody({ human, skinColor, areolaColor, hairDensity, headHair
   );
   useEffect(() => () => eyeMaterial.dispose(), [eyeMaterial]);
 
+  if (skel) {
+    return (
+      <SkinnedHuman human={human} skel={skel} geometry={geometry} material={material} eyeMaterial={eyeMaterial} showEyes={showEyes} pose={pose ?? null} poseRef={poseRef}>
+        {children}
+      </SkinnedHuman>
+    );
+  }
   return (
     <group>
       <mesh geometry={geometry} material={material} castShadow receiveShadow />
@@ -145,6 +199,89 @@ export function HumanBody({ human, skinColor, areolaColor, hairDensity, headHair
           <sphereGeometry args={[e.radius * 0.86, 40, 28]} />
         </mesh>
       ))}
+      {children}
     </group>
+  );
+}
+
+/**
+ * Geskinnter Körper: SkinnedMesh mit Skelett (Wurzelknochen als Kind des Meshes), Augen am Kopfknochen,
+ * Lage des ganzen Körpers (`offset`, `yaw`) über die Gruppe `poseRoot`.
+ */
+function SkinnedHuman({
+  human,
+  skel,
+  geometry,
+  material,
+  eyeMaterial,
+  showEyes,
+  pose,
+  poseRef,
+  children,
+}: {
+  human: FittedHuman;
+  skel: HumanSkeleton3D;
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+  eyeMaterial: THREE.Material;
+  showEyes: boolean;
+  pose: Pose | null;
+  poseRef: RefObject<Pose | null> | undefined;
+  children?: ReactNode;
+}) {
+  const poseRoot = useRef<THREE.Group>(null);
+  const invalidate = useThree((st) => st.invalidate);
+  const mesh = useMemo(() => {
+    const m = new THREE.SkinnedMesh(geometry, material);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    bindSkinnedMesh(m, skel);
+    return m;
+  }, [geometry, material, skel]);
+  // Knochenbaum unter das Mesh hängen (vor dem ersten Bild; bei Neuaufbau wandert er samt Augen ins neue Mesh)
+  useLayoutEffect(() => {
+    mesh.add(skel.root);
+    invalidate();
+    return () => {
+      mesh.remove(skel.root);
+    };
+  }, [mesh, skel, invalidate]);
+
+  // Augen hängen starr am Kopfknochen (Ruhelage relativ zum Kopfgelenk)
+  useLayoutEffect(() => {
+    if (!showEyes) return;
+    const head = skel.byName.head;
+    const h = skel.rig.byName.head.head;
+    const eyes = human.landmarks.eyes.map((e) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(e.radius * 0.86, 40, 28), eyeMaterial);
+      m.position.set(e.center[0] - h[0], e.center[1] - h[1], e.center[2] - h[2]);
+      head.add(m);
+      return m;
+    });
+    invalidate();
+    return () => {
+      for (const m of eyes) {
+        head.remove(m);
+        m.geometry.dispose();
+      }
+    };
+  }, [skel, human, eyeMaterial, showEyes, invalidate]);
+
+  useLayoutEffect(() => {
+    if (poseRef) return;
+    applyPose(skel, pose, poseRoot.current);
+    invalidate();
+  }, [skel, pose, poseRef, invalidate]);
+  useFrame(() => {
+    if (poseRef) applyPose(skel, poseRef.current, poseRoot.current);
+  });
+
+  return (
+    <HumanSkeletonContext.Provider value={skel}>
+      <group ref={poseRoot}>
+        <primitive object={mesh} />
+        {children}
+      </group>
+    </HumanSkeletonContext.Provider>
   );
 }

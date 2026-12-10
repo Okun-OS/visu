@@ -4,7 +4,9 @@
 // https://static.makehumancommunity.org/about/license.html – siehe docs/adr/0010-realistischer-koerper-makehuman.md
 //
 // Ablauf: Download (Cache .cache/makehuman) → Körpergruppe filtern → männliche Ausgangsform (Ethnien je 1/3, jung)
-// backen → Targets auf Körper-Vertices reduzieren, int16-quantisieren → Binärdatei + Manifest + Lizenzhinweis.
+// backen → Targets auf Körper-Vertices reduzieren, int16-quantisieren → vereinfachtes Skelett (Gelenkpunkte,
+// Skinning-Gewichte der Standard-Rig) → Binärdatei + Manifest + Lizenzhinweis.
+// Nach `female` die Frisur neu erzeugen (python3 scripts/build-human-hair.py), damit die Vertex-Nummern passen.
 // Aufruf: node scripts/build-human-assets.mjs [male|female]   (Standard: male; weiblich für Referenzpersonen im Vergleich)
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -121,6 +123,57 @@ for (const j of JOINTS) {
   extras[`joint:${j}`] = { start: keep.length, count: vs.length };
   keep.push(...vs);
 }
+
+// Vereinfachtes Skelett für Posen und Animation (21 Knochen). Jeder Knochen der Standard-Rig wird dem nächsten
+// Vorfahren unter den Anker-Knochen zugeordnet, die Gewichte werden summiert. Kopf/Ende eines Knochens sind
+// Gelenkpunkte der Standard-Rig (Mittel von Hilfs-Vertices, wie die Kniepunkte; mehrere Joints → Mittel aller) –
+// zur Laufzeit aus den angepassten Positionen berechnet. Reihenfolge: Eltern vor Kindern.
+const TOES = (s) => [1, 2, 3, 4, 5].map((k) => `toe${k}-1.${s}`);
+const RIG_BONES = [
+  // [Name, Anker-Knochen der Standard-Rig, Eltern, Kopf-Joint(s), End-Joint(s)]
+  ['root', ['root'], null, ['spine05____head'], ['spine05____tail']],
+  ['spine', ['spine04'], 'root', ['spine04____head'], ['spine03____tail']],
+  ['chest', ['spine02'], 'spine', ['spine02____head'], ['spine01____tail']],
+  ['neck', ['neck01'], 'chest', ['neck01____head'], ['neck03____tail']],
+  ['head', ['head'], 'neck', ['head____head'], ['head____tail']],
+  ...['L', 'R'].flatMap((s) => [
+    [`shoulder.${s}`, [`clavicle.${s}`], 'chest', [`clavicle.${s}____head`], [`shoulder01.${s}____tail`]],
+    [`upperarm.${s}`, [`upperarm01.${s}`], `shoulder.${s}`, [`upperarm01.${s}____head`], [`upperarm02.${s}____tail`]],
+    [`lowerarm.${s}`, [`lowerarm01.${s}`], `upperarm.${s}`, [`lowerarm01.${s}____head`], [`lowerarm02.${s}____tail`]],
+    [`hand.${s}`, [`wrist.${s}`], `lowerarm.${s}`, [`wrist.${s}____head`], [`finger3-3.${s}____tail`]],
+    [`upperleg.${s}`, [`upperleg01.${s}`], 'root', [`upperleg01.${s}____head`], [`upperleg02.${s}____tail`]],
+    [`lowerleg.${s}`, [`lowerleg01.${s}`], `upperleg.${s}`, [`lowerleg01.${s}____head`], [`lowerleg02.${s}____tail`]],
+    // Fuß: Knöchel → Ballen (Mittel der fünf Zehengrundgelenke); Zehen: Ballen → Spitze der Mittelzehe
+    [`foot.${s}`, [`foot.${s}`], `lowerleg.${s}`, [`foot.${s}____head`], TOES(s).map((t) => `${t}____head`)],
+    [`toes.${s}`, TOES(s), `foot.${s}`, TOES(s).map((t) => `${t}____head`), [`toe3-3.${s}____tail`]],
+  ]),
+];
+// Gelenkpunkte als Zusatz-Vertices (mitgemorpht). Gleiche Vertex-Liste → derselbe Eintrag (z. B. Ellbogen =
+// Ende Oberarm = Kopf Unterarm); bereits vorhandene Einträge (Schulter, Handgelenk, Knie) werden wiederverwendet.
+const jointKey = (vs) => [...vs].sort((a, b) => a - b).join(',');
+const jointExtra = new Map(Object.entries(extras).filter(([k]) => k.startsWith('joint:')).map(([k, e]) => [jointKey(keep.slice(e.start, e.start + e.count)), k]));
+const rigJoint = (joints, name) => {
+  const vs = joints.flatMap((j) => {
+    if (!skel.joints[j]) throw new Error(`Joint fehlt: ${j}`);
+    return skel.joints[j];
+  });
+  const key = jointKey(vs);
+  const known = jointExtra.get(key);
+  if (known) return known;
+  const kept = new Set(keep);
+  if (new Set(vs).size !== vs.length || vs.some((v) => kept.has(v))) throw new Error(`Joint überschneidet vorhandene Vertices: ${name}`);
+  extras[name] = { start: keep.length, count: vs.length };
+  keep.push(...vs);
+  jointExtra.set(key, name);
+  return name;
+};
+const rigBones = RIG_BONES.map(([name, anchors, parent, head, tail]) => {
+  for (const a of anchors) if (!skel.bones[a]) throw new Error(`Knochen fehlt: ${a}`);
+  const jointName = (js, end) => (js.length === 1 ? `joint:${js[0]}` : `joint:${name}____${end}`);
+  return { name, anchors, parent, head: rigJoint(head, jointName(head, 'head')), tail: rigJoint(tail, jointName(tail, 'tail')) };
+});
+if (new Set(keep).size !== keep.length) throw new Error('Doppelte Vertices in der Auswahl (Targets wären falsch zugeordnet)');
+
 const remap = new Map(keep.map((orig, i) => [orig, i]));
 const N = keep.length;
 if (N > 65535) throw new Error('Zu viele Vertices für Uint16');
@@ -196,6 +249,43 @@ for (const side of ['L', 'R']) {
   const entries = [...acc.entries()].filter(([, w]) => w > 0.002).sort((a, b) => a[0] - b[0]);
   armWeights[side] = { idx: new Uint16Array(entries.map((e) => e[0])), w: new Uint8Array(entries.map((e) => Math.round(e[1] * 255))) };
 }
+
+// Skinning des vereinfachten Skeletts: Knochen der Standard-Rig → nächster Vorfahre im Satz (Gewichte summiert),
+// je Vertex (alle Vertices inkl. Hilfsformen) die 4 stärksten Einflüsse, normiert, Uint8 mit Summe genau 255.
+const rigIndex = new Map(rigBones.flatMap((b, i) => b.anchors.map((a) => [a, i])));
+const toRig = new Map();
+for (const name of Object.keys(skel.bones)) {
+  let b = name;
+  while (b && !rigIndex.has(b)) b = skel.bones[b].parent;
+  if (!b) throw new Error(`Knochen ohne Zuordnung: ${name}`);
+  toRig.set(name, rigIndex.get(b));
+}
+const skinAcc = Array.from({ length: N }, () => new Map());
+for (const [bone, list] of Object.entries(rigWeights)) {
+  const ri = toRig.get(bone);
+  if (ri === undefined) throw new Error(`Gewichte für unbekannten Knochen: ${bone}`);
+  for (const [vi, wt] of list) {
+    const k = remap.get(vi);
+    if (k === undefined) continue;
+    skinAcc[k].set(ri, (skinAcc[k].get(ri) ?? 0) + wt);
+  }
+}
+const skinIndex = new Uint8Array(N * 4);
+const skinWeight = new Uint8Array(N * 4);
+skinAcc.forEach((m, k) => {
+  const top = [...m.entries()]
+    .filter(([, w]) => w > 0)
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+    .slice(0, 4);
+  if (!top.length) throw new Error(`Vertex ohne Skinning-Gewicht: ${keep[k]}`);
+  const sum = top.reduce((s, [, w]) => s + w, 0);
+  const q = top.map(([, w]) => Math.round((w / sum) * 255));
+  q[0] += 255 - q.reduce((s, x) => s + x, 0);
+  top.forEach(([ri], j) => {
+    skinIndex[k * 4 + j] = ri;
+    skinWeight[k * 4 + j] = q[j];
+  });
+});
 
 // Dreiecke (Quads geteilt)
 const tris = [];
@@ -291,6 +381,13 @@ const uvMeta = {
 const armMeta = Object.fromEntries(
   Object.entries(armWeights).map(([side, a]) => [side, { count: a.idx.length, idxOffset: push(a.idx), wOffset: push(a.w) }]),
 );
+const rigMeta = {
+  source: 'rigs/default.mhskel + rigs/default_weights.mhw (CC0), vereinfacht',
+  influences: 4,
+  bones: rigBones.map(({ name, parent, head, tail }) => ({ name, parent, head, tail })),
+  skinIndexOffset: push(skinIndex),
+  skinWeightOffset: push(skinWeight),
+};
 const bin = Buffer.concat(chunks.map((c) => Buffer.from(c)));
 
 await mkdir(OUT, { recursive: true });
@@ -313,6 +410,7 @@ const manifest = {
   landmarks,
   targets: targetsMeta,
   arms: armMeta,
+  rig: rigMeta,
 };
 await writeFile(join(OUT, `hm08-${SEX}.json`), JSON.stringify(manifest, null, 1));
 // Weibliche Variante: Quellen als eigener Abschnitt an LICENSE.md anhängen (männliche Angaben bleiben unverändert)
@@ -347,7 +445,8 @@ Namensnennung ist nicht erforderlich; sie erfolgt hier freiwillig.
 Copyright-Inhaber zum Zeitpunkt der Freigabe: Data Collection AB, Joel Palmius, Jonas Hauquier.
 
 Zusätzlich: Standard-Skelett \`default.mhskel\` und Gewichte \`default_weights.mhw\` (beide „license“: „CC0“) –
-nur Arm-Gewichte, Schulter-/Handgelenkspunkte für eine entspannte Armhaltung und Kniegelenkpunkte (Größenvergleich).
+Arm-Gewichte, Schulter-/Handgelenkspunkte für eine entspannte Armhaltung, Kniegelenkpunkte (Größenvergleich) und ein
+vereinfachtes Skelett (21 Knochen, Gelenkpunkte und Skinning-Gewichte, je Vertex 4 Einflüsse) für Posen/Animation.
 
 Bearbeitung: Körpergruppe gefiltert, männliche Ausgangsform (Ethnien je 1/3, jung) eingebacken,
 Targets auf Körper-Vertices reduziert und int16-quantisiert (scripts/build-human-assets.mjs).
