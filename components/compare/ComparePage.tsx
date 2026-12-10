@@ -24,6 +24,7 @@ import { FeetBodies, FeetCard, useFeetScene } from './FeetScene';
 import { PersonList, PersonSources } from './PersonPicker';
 import { LineupControls, type LineupOrder } from './LineupControls';
 import { CommentaryCard } from './CommentaryCard';
+import { VerificationPromo } from '@/components/verification/VerificationPromo';
 import { BodyInsightsCard, type InsightPerson } from './BodyInsightsCard';
 import { RoomReferences3D } from './RoomReferences';
 import { EyeLevelControl, RoomRefPicker, type EyePerson } from './StandControls';
@@ -1069,6 +1070,7 @@ export function ComparePage() {
             )}
             {scene === 'feet' && <FeetCard persons={feet.persons} items={allPeople} baselineId={baselineId} unit={unit} unitSystem={unitSystem} />}
             {!masked && items.length > 0 && <CommentaryCard persons={commentaryAll} baselineId={baselineId} />}
+            <VerificationPromo variant="inline" place="compare" />
             {scene === 'models' && refItems.length > 0 && (
               <p className="small muted" data-testid="bodyref-models-note">
                 {tc.bodyRefOnlyBodies(refItems.map((r) => r.alias).join(', '))}

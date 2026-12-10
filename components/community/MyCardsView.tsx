@@ -1,7 +1,7 @@
 'use client';
 /**
  * Meine Modellkarten: veröffentlichen, Sichtbarkeit/Ranglisten ändern, löschen; Grenzen (Basis/Premium).
- * Darunter: Verifizierung von Messwerten (ADR-0019).
+ * Darunter: Stand der eigenen Verifizierung (Banner) und Verifizierung von Messwerten (ADR-0019).
  */
 import { CloudUpload, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -13,6 +13,7 @@ import { CardTile, ConfirmDialog, LoadState, useAction, useTC } from './common';
 import { PublishCardDialog } from './PublishCardDialog';
 import { useMyCards } from './useCommunityData';
 import { VerificationSection } from './VerificationSection';
+import { VerificationPromo } from '@/components/verification/VerificationPromo';
 
 export function MyCardsView() {
   const t = useT();
@@ -137,6 +138,8 @@ export function MyCardsView() {
           <p>{toDelete ? tm.deleteConfirm(toDelete.title) : ''}</p>
         </ConfirmDialog>
       </section>
+      {/* Stand der eigenen Verifizierung (immer sichtbar) und nächster Schritt – darunter der Bereich selbst */}
+      <VerificationPromo variant="banner" place="mycards" level={2} />
       {/* Verifizierung von Messwerten durch die Moderation (ADR-0019) */}
       <VerificationSection />
     </div>

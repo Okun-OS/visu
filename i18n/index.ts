@@ -23,6 +23,7 @@ import { statistics } from './sections/statistics';
 import { studio } from './sections/studio';
 import { sync } from './sections/sync';
 import { verification } from './sections/verification';
+import { verificationPromo } from './sections/verificationPromo';
 import { account } from './sections/account';
 
 const CORE: Record<Locale, CoreMessages> = { de, en, fr };
@@ -36,6 +37,7 @@ type SectionCatalogs = {
   settings: typeof settings;
   community: typeof community;
   verification: typeof verification;
+  verificationPromo: typeof verificationPromo;
   sync: typeof sync;
   account: typeof account;
 };
@@ -55,6 +57,7 @@ function build(l: Locale): Messages {
     settings: settings[l],
     community: community[l],
     verification: verification[l],
+    verificationPromo: verificationPromo[l],
     sync: sync[l],
     account: account[l],
   };

@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import { logout } from '@/online/actions';
 import { HOSTED } from '@/online/serverInfo';
 import { useOnline } from '@/online/session';
+import { VerificationPromo } from '@/components/verification/VerificationPromo';
 import { useAuthUi } from './authUi';
 
 export function AccountControls() {
@@ -81,7 +82,7 @@ function AccountMenu({ pseudonym }: { pseudonym: string }) {
           <Link href="/community/?view=account" className="btn btn-sm btn-ghost" onClick={() => setOpen(false)} data-testid="account-menu-account">
             <UserRound size={15} aria-hidden /> {tb.account}
           </Link>
-          <AccountMenuExtras />
+          <AccountMenuExtras onNavigate={() => setOpen(false)} />
           {/* Abmelden mit Rückfrage: ausstehende Änderungen hochladen, lokale Daten optional löschen */}
           <DeviceSignOut onDone={() => setOpen(false)} />
         </div>
@@ -93,12 +94,16 @@ function AccountMenu({ pseudonym }: { pseudonym: string }) {
 /**
  * Erweiterungspunkt des Kontomenüs (zwischen „Konto verwalten“ und „Abmelden“), z. B. für den Stand der Synchronisierung
  * oder „Auf diesem Gerät abmelden“. Bewusst eine eigene Komponente: Ergänzungen kommen nur hierher.
+ * Dazu der Stand der Verifizierung je Art mit „Verifizieren“ (nur, wenn der Server sie anbietet).
  */
-function AccountMenuExtras() {
+function AccountMenuExtras({ onNavigate }: { onNavigate: () => void }) {
   return (
-    <div className="account-menu-sync" data-testid="account-menu-sync">
-      <SyncStatus compact />
-    </div>
+    <>
+      <div className="account-menu-sync" data-testid="account-menu-sync">
+        <SyncStatus compact />
+      </div>
+      <VerificationPromo variant="chip" place="account" onNavigate={onNavigate} />
+    </>
   );
 }
 

@@ -1,5 +1,28 @@
 # Changelog
 
+## Unveröffentlicht (Werbung für die Verifizierung)
+
+### Hinzugefügt
+- **Hinweise „Werte verifizieren lassen“** an mehreren Stellen – einladend, ohne Bewertung: glaubwürdige Werte,
+  Abzeichen „verifiziert“ auf Modellkarten, Ranglisten „nur verifizierte“, Vergleiche mit geprüften Werten. Nur online,
+  angemeldet und wenn der Server die Verifizierung anbietet (`verification: true` in `GET /health`)
+  - **Community-Übersicht**: Banner mit drei Schritten („Mit Foto und Zollstock messen · Einreichen · Abzeichen“), solange
+    kein Wert bestätigt ist; bei offener Einreichung „wird geprüft“
+  - **Meine Modellkarten**: Banner über dem Bereich „Verifizierung“ mit dem eigenen Stand (immer sichtbar)
+  - **Studio** (bei der Messübersicht): „Körpergröße/Penislänge per Foto messen“ startet die vorhandene Foto-Messung;
+    nach einer Foto-Messung „Foto-Messung fertig – jetzt zur Verifizierung einreichen“
+  - **Vergleich**, **Statistik** (bei „Du“), **Ranglisten** (beim Filter „nur verifizierte“) und **Bibliothek**: je eine
+    Hinweiszeile
+  - **Kontomenü**: Stand je Art („Körpergröße ✓ · Penis –“) mit „Verifizieren“
+- „Später“ blendet einen Hinweis 14 Tage lang aus (je Ort, `visu-promo-verify-<ort>` in localStorage; „Alle lokalen
+  Daten löschen“ entfernt es mit). Kontomenü und „Meine Modellkarten“ zeigen immer den Stand
+- Der eigene Stand (`GET /verification/mine`) wird einmal geladen und von allen Hinweisen geteilt (höchstens einmal pro
+  Minute neu); Foto-Messungen dieser Sitzung, die noch nicht eingereicht sind, werden erkannt
+
+### Geändert
+- Teaser vor der Registrierung: Kachel und Vorteil „verifiziert“ erklären jetzt Ablauf und Nutzen (Foto mit Zollstock,
+  Bestätigung durch die Moderation, Abzeichen, Ranglisten „nur verifizierte“)
+
 ## 0.16.0 – 2026-12-10 (Körpergröße verifizieren mit Selbstauskunft)
 
 ### Geändert

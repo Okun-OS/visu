@@ -9,6 +9,7 @@ import './styles/statistics-dashboard.css';
 import './styles/verification.css';
 import './styles/community-verification.css';
 import './styles/account.css';
+import './styles/verification-promo.css';
 
 export const metadata: Metadata = {
   title: { default: 'Visu', template: '%s · Visu' },

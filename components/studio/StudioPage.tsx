@@ -33,6 +33,7 @@ import { BodySections } from './BodySections';
 import { BodySummary } from './BodySummary';
 import { PersonBar } from './PersonBar';
 import { useStudioBody } from './useStudioBody';
+import { VerificationPromo } from '@/components/verification/VerificationPromo';
 
 const HAIR = { none: 0, light: 0.35, medium: 0.65, dense: 1 } as const;
 
@@ -422,6 +423,8 @@ export function StudioPage() {
             }
           />
           <div className="summary stack">
+            {/* Werbung für die Verifizierung: startet die vorhandene Foto-Messung bzw. erinnert ans Einreichen */}
+            <VerificationPromo variant="inline" place="studio" startKind={bodyView ? 'bodyHeight' : 'penisLength'} />
             {bodyView && <BodySummary content={editor.content} human={body.human} unit={lengthUnitFor(unitSystem)} />}
             {summary}
             {!bodyView && <BodySummary content={editor.content} human={body.human} unit={lengthUnitFor(unitSystem)} />}

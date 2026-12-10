@@ -17,6 +17,7 @@ import { useSettings } from '@/state/settings';
 import { formatMetricValue } from '@/components/competitions/metricInput';
 import { LoadState, Pager, UserName, VerificationBadge, useTC } from './common';
 import { go } from './route';
+import { VerificationPromo } from '@/components/verification/VerificationPromo';
 
 type Metric = z.infer<typeof RankingMetricSchema>;
 
@@ -89,6 +90,7 @@ export function RankingsView() {
             }}
           />
         </div>
+        <VerificationPromo variant="inline" place="rankings" />
         <div className="callout info small" data-testid="ranking-note">
           <Info size={16} />
           <span>{tr.note}</span>

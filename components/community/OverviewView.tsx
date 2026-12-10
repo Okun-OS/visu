@@ -8,6 +8,7 @@ import { LoadState, useDateFormat, useTC } from './common';
 import { rememberUsers } from './knownUsers';
 import { go, type View } from './route';
 import { UnlockPrompt } from './UnlockPrompt';
+import { VerificationPromo } from '@/components/verification/VerificationPromo';
 
 export function OverviewView() {
   const tc = useTC();
@@ -39,6 +40,8 @@ export function OverviewView() {
       <h2 className="sr-only">{tc.tabs.overview}</h2>
       <p className="lead">{to.welcome(me.user.pseudonym)}</p>
       {!unlocked && <UnlockPrompt compact />}
+      {/* Für Angemeldete ohne bestätigte Werte: Verifizierung in drei Schritten */}
+      <VerificationPromo variant="banner" place="overview" level={3} />
       <div className="grid-3 overview-grid">
         <section className="card" aria-labelledby="ov-unread">
           <div className="card-head">

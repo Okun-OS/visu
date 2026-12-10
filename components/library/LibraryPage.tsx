@@ -13,6 +13,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { ProvenanceBadge } from '@/components/ui/ProvenanceBadge';
 import { toast } from '@/components/ui/toast';
 import { DataTransfer } from '@/components/data/DataTransfer';
+import { VerificationPromo } from '@/components/verification/VerificationPromo';
 import { useLocale, useT } from '@/i18n';
 import { formatDate } from '@/i18n/format';
 import { useEditor } from '@/state/editor';
@@ -110,6 +111,7 @@ export function LibraryPage() {
               <DataTransfer kind="profiles" {...(selected.length ? { profileIds: selected } : {})} />
             </div>
             <div className="card-body">
+              <VerificationPromo variant="inline" place="library" />
               <div className="row filters">
                 <div className="search">
                   <Search size={15} aria-hidden />

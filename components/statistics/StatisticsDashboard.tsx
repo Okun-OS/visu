@@ -37,6 +37,7 @@ import { formatLength, formatNumber, type UnitSystem } from '@/domain/units';
 import { Segmented } from '@/components/ui/Segmented';
 import { Switch } from '@/components/ui/Switch';
 import { SelectField } from '@/components/ui/SelectField';
+import { VerificationPromo } from '@/components/verification/VerificationPromo';
 import { useLocale, useT, type Messages } from '@/i18n';
 import { useEditor } from '@/state/editor';
 import { useSettings } from '@/state/settings';
@@ -295,6 +296,8 @@ export function StatisticsDashboard({ profiles }: { profiles: readonly Profile[]
           {persons.length === 1 && <p className="small muted">{t.noSaved}</p>}
         </div>
       </section>
+      {/* Neben „Du“: verifizierte Werte zählen in den Ranglisten „nur verifizierte“ */}
+      <VerificationPromo variant="inline" place="statistics" />
 
       <section className="sd-section" aria-labelledby="sd-penis">
         <div className="sd-section-head">
