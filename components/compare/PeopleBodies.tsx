@@ -2,6 +2,8 @@
 /**
  * Ganzkörper-Vergleich: Körper der Personen (platziert) mit Namens-/Größenbeschriftung über dem Kopf,
  * und die Auswertung „reicht bis“ (Scheitel, Augenhöhe, Penisansatz der einen Person am Körper der anderen).
+ * Schuhe und Podest heben eine Person an (`placement.y`); Sohlen und Podest stehen darunter am Boden, die
+ * Beschriftung zeigt „Körpergröße + Zuschlag = wirksame Höhe“, „reicht bis“ rechnet mit Höhen ab Boden.
  *
  * Verschieben: Körper mit der Maus/dem Finger greifen und über den Boden ziehen (Kamerasteuerung ist währenddessen
  * pausiert). Ein Klick ohne Bewegung bleibt der Zoom auf das Becken.
@@ -10,6 +12,7 @@ import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { placePoint } from '@/domain/comparison/arrangement';
+import { formatStandAdd, podiumBlock, standParts } from '@/domain/comparison/stand';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { formatLength, formatPercent, type LengthUnit } from '@/domain/units';
 import { HumanBody } from '@/rendering/HumanBody';
@@ -19,6 +22,7 @@ import { Label } from '@/rendering/parts/Label';
 import { skinTone } from '@/rendering/skin';
 import { useT } from '@/i18n';
 import type { ScenePerson } from './usePeopleScene';
+import { StandProps } from './StandProps';
 import { estimateLabelSize, labelShift, useLabelLevels } from './useLabelLevels';
 
 const HAIR: Record<ProfileContent['appearance']['bodyHair'], number> = { none: 0, light: 0.35, medium: 0.65, dense: 1 };
@@ -43,10 +47,14 @@ function setCursor(c: string): void {
   document.body.style.cursor = c;
 }
 
-/** Zweizeilige Namensbeschriftung: Name (bei „Name · Zusatz“ der erste Teil) und Körpergröße mit Zusatz. */
-function labelLines(alias: string, height: string): [string, string] {
+/**
+ * Namensbeschriftung: Name (bei „Name · Zusatz“ der erste Teil) und Körpergröße mit Zusatz. Mit Schuhen/Podest
+ * steht die Höhe als Rechnung in einer eigenen Zeile („178,0 cm + 8 cm Absatz = 186,0 cm“), der Zusatz darunter.
+ */
+function labelLines(alias: string, height: string, standLine: string | null): string[] {
   const [name, ...rest] = alias.split(' · ');
-  return [name ?? alias, [height, ...rest].join(' · ')];
+  if (!standLine) return [name ?? alias, [height, ...rest].join(' · ')];
+  return [name ?? alias, standLine, ...(rest.length ? [rest.join(' · ')] : [])];
 }
 
 /** Höchstbreite der Beschriftung (px): bei vielen Personen schmaler, längere Namen werden gekürzt (…). */
@@ -90,15 +98,31 @@ export function PeopleBodies({
     if (d.moved) onMoveEnd?.(d.id, d.x, d.z);
   };
 
+  const tc = useT().compare;
   const labels = useMemo(
     () =>
       persons.map((p) => {
         const eyeX = (p.human.landmarks.eyes[0]!.center[0] + p.human.landmarks.eyes[1]!.center[0]) / 2;
-        const lines = labelLines(p.alias, formatLength(p.heightMm, unit));
+        const parts = standParts(p.stand);
+        // Umbruch nur zwischen den Gliedern der Rechnung (innerhalb geschützte Leerzeichen)
+        const keep = (t: string) => t.replace(/ /g, '\u00a0');
+        const standLine = parts.length
+          ? [
+              formatLength(p.heightMm, unit),
+              ...parts.map((x) => `+ ${formatStandAdd(x.mm, unit)} ${x.kind === 'podium' ? tc.podiumWord : tc.footwearWord[x.footwear]}`),
+              `= ${formatLength(p.heightMm + p.standMm, unit)}`,
+            ]
+              .map(keep)
+              .join(' ')
+          : null;
+        const lines = labelLines(p.alias, formatLength(p.heightMm, unit), standLine);
         const maxW = persons.length > 5 ? LABEL_MAX_W_CROWDED : LABEL_MAX_W;
-        return { anchor: placePoint(p.placement, [eyeX - 60, p.heightMm + 30, 0]), lines, maxW, size: estimateLabelSize(lines, maxW, false) };
+        // Podest-Beschriftung in der Mitte des Podests (in jeder Ansicht auf dem Podest)
+        const pod = podiumBlock(p.human.landmarks.feet, p.podiumMm);
+        const podiumAnchor = pod ? placePoint({ ...p.placement, y: 0 }, [(pod.min[0] + pod.max[0]) / 2, p.podiumMm / 2, (pod.min[2] + pod.max[2]) / 2]) : null;
+        return { anchor: placePoint(p.placement, [eyeX - 60, p.heightMm + 30, 0]), lines, maxW, size: estimateLabelSize(lines, maxW, !!standLine), podiumAnchor };
       }),
-    [persons, unit],
+    [persons, unit, tc],
   );
   const levels = useLabelLevels(
     labels.map((l) => l.anchor),
@@ -115,6 +139,7 @@ export function PeopleBodies({
         return (
           <group key={p.id}>
             <group
+              // Standort am Boden; der Körper ist darin um Schuhe + Podest angehoben (placement.y)
               position={[p.placement.x, 0, p.placement.z]}
               rotation={[0, p.placement.yaw, 0]}
               {...(onBodyClick
@@ -183,22 +208,34 @@ export function PeopleBodies({
                   }
                 : {})}
             >
-              <HumanBody
-                human={p.human}
-                skinColor={tone.body}
-                areolaColor={tone.glans}
-                hairDensity={HAIR[it.content.appearance.bodyHair]}
-                headHair={(it.content.appearance.headHair ?? 'buzz') === 'buzz'}
-                medical={false}
-              />
-              {p.hair && <HumanHair hair={p.hair.asset} positions={p.hair.positions} tint={p.hair.tint} />}
+              <group position={[0, p.placement.y ?? 0, 0]}>
+                <HumanBody
+                  human={p.human}
+                  skinColor={tone.body}
+                  areolaColor={tone.glans}
+                  hairDensity={HAIR[it.content.appearance.bodyHair]}
+                  headHair={(it.content.appearance.headHair ?? 'buzz') === 'buzz'}
+                  medical={false}
+                />
+                {p.hair && <HumanHair hair={p.hair.asset} positions={p.hair.positions} tint={p.hair.tint} />}
+              </group>
+              {p.standMm > 0 && <StandProps feet={p.human.landmarks.feet} stand={p.stand} podiumMm={p.podiumMm} footwearMm={p.footwearMm} />}
             </group>
             {showLabels && (
               <Label position={label.anchor} testId="person-label">
                 <div className="dim-label person" style={{ borderLeftColor: it.color, maxWidth: label.maxW, transform: labelShift(levels[idx] ?? 0, label.size) }}>
                   <b>{label.lines[0]}</b>
-                  <span>{label.lines[1]}</span>
+                  {label.lines.slice(1).map((l, i) => (
+                    <span key={i} className={i === 0 && p.standMm > 0 ? 'stand-line' : undefined}>
+                      {l}
+                    </span>
+                  ))}
                 </div>
+              </Label>
+            )}
+            {showLabels && label.podiumAnchor && (
+              <Label position={label.podiumAnchor} testId="podium-label">
+                <div className="dim-label podium-label">{tc.podiumLabel(formatLength(p.podiumMm, unit))}</div>
               </Label>
             )}
           </group>
@@ -215,14 +252,20 @@ function levelY(levels: readonly BodyLevel[], id: BodyLevelId): number | null {
 /** Abstand ≤ 15 mm gilt als „auf Höhe“. */
 const AT_LEVEL_MM = 15;
 
+/**
+ * „Reicht bis“: Höhen ab Boden – die Messpunkte einer Person liegen um ihre Anhebung (Schuhe + Podest) höher. Die Lage
+ * am Körper der anderen Person wird in deren Körperkoordinaten bestimmt (Welthöhe minus deren Anhebung); der Anteil
+ * bezieht sich auf deren Körpergröße.
+ */
 export function ReachList({ persons, unit, baselineId }: { persons: ScenePerson[]; unit: LengthUnit; baselineId: string }): ReactNode {
   const t = useT();
   const tc = t.compare;
   const base = persons.find((p) => p.id === baselineId) ?? persons[0];
   if (!base || persons.length < 2) return null;
   const fmtPct = (x: number) => formatPercent(x, 0);
-  const phrase = (levels: readonly BodyLevel[], heightMm: number, y: number) => {
-    const r = reachOn(levels, heightMm, y);
+  /** Wo liegt die Welthöhe `y` am Körper von `on`? */
+  const phrase = (on: ScenePerson, y: number) => {
+    const r = reachOn(on.levels, on.heightMm, y - on.standMm);
     const d = Math.abs(r.offsetMm);
     const where = d <= AT_LEVEL_MM ? tc.levelAt[r.nearest] : (r.offsetMm > 0 ? tc.above : tc.below)(formatLength(d, unit), tc.levelRel[r.nearest]);
     return { where, share: tc.reachShare(fmtPct(r.fractionOfHeight)) };
@@ -230,24 +273,37 @@ export function ReachList({ persons, unit, baselineId }: { persons: ScenePerson[
   const rows: { key: string; label: string; where: string; share: string }[] = [];
   const notes: string[] = [];
   for (const p of persons) if (p.heightAssumed) notes.push(tc.heightAssumed(p.alias, formatLength(p.heightMm, unit)));
+  /** Höhe des Scheitels ab Boden (Körpergröße + Schuhe + Podest). */
+  const top = (p: ScenePerson) => p.heightMm + p.standMm;
   for (const other of persons) {
     if (other.id === base.id) continue;
-    const [tall, short] = base.heightMm >= other.heightMm ? [base, other] : [other, base];
-    const diff = tall.heightMm - short.heightMm;
+    // Körpergrößen (ohne Schuhe/Podest)
+    const [bt, bs] = base.heightMm >= other.heightMm ? [base, other] : [other, base];
+    const diff = bt.heightMm - bs.heightMm;
     rows.push({
       key: `${other.id}-diff`,
-      label: diff < 5 ? tc.heightSame(tall.alias, short.alias) : tc.heightDiff(tall.alias, short.alias, formatLength(diff, unit), `−${fmtPct(diff / tall.heightMm)}`),
+      label: diff < 5 ? tc.heightSame(bt.alias, bs.alias) : tc.heightDiff(bt.alias, bs.alias, formatLength(diff, unit), `−${fmtPct(diff / bt.heightMm)}`),
       where: '',
       share: '',
     });
-    const crown = phrase(tall.levels, tall.heightMm, short.heightMm);
-    rows.push({ key: `${other.id}-crown`, label: tc.reachCrown(short.alias, tall.alias), ...crown });
+    // Ab hier Höhen ab Boden
+    const [tall, short] = top(base) >= top(other) ? [base, other] : [other, base];
+    if (base.standMm > 0 || other.standMm > 0) {
+      const d = top(tall) - top(short);
+      rows.push({
+        key: `${other.id}-eff`,
+        label: d < 5 ? tc.effSame(tall.alias, short.alias, formatLength(top(tall), unit)) : tc.effDiff(tall.alias, short.alias, formatLength(d, unit), formatLength(top(tall), unit), formatLength(top(short), unit)),
+        where: '',
+        share: '',
+      });
+    }
+    rows.push({ key: `${other.id}-crown`, label: tc.reachCrown(short.alias, tall.alias), ...phrase(tall, top(short)) });
     const eyes = levelY(short.levels, 'eyes');
-    if (eyes !== null) rows.push({ key: `${other.id}-eyes`, label: tc.reachEyes(short.alias, tall.alias), ...phrase(tall.levels, tall.heightMm, eyes) });
+    if (eyes !== null) rows.push({ key: `${other.id}-eyes`, label: tc.reachEyes(short.alias, tall.alias), ...phrase(tall, eyes + short.standMm) });
     const baseT = levelY(tall.levels, 'penisBase');
     const baseS = levelY(short.levels, 'penisBase');
-    if (baseT !== null) rows.push({ key: `${other.id}-baseT`, label: tc.reachBase(tall.alias, short.alias), ...phrase(short.levels, short.heightMm, baseT) });
-    if (baseS !== null) rows.push({ key: `${other.id}-baseS`, label: tc.reachBase(short.alias, tall.alias), ...phrase(tall.levels, tall.heightMm, baseS) });
+    if (baseT !== null) rows.push({ key: `${other.id}-baseT`, label: tc.reachBase(tall.alias, short.alias), ...phrase(short, baseT + tall.standMm) });
+    if (baseS !== null) rows.push({ key: `${other.id}-baseS`, label: tc.reachBase(short.alias, tall.alias), ...phrase(tall, baseS + short.standMm) });
   }
   return (
     <>
