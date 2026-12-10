@@ -5,9 +5,13 @@
  * Grundsätze:
  * - **Zahlen sind exakt** (aus den übergebenen Werten, formatiert vom Aufrufer); verspielte Sätze enthalten
  *   immer dieselben Zahlen wie sachliche.
- * - **Keine Wertung von Körpern**: kein besser/schlechter, keine Sieger, keine Aussagen über Normalität,
- *   Leistung, Attraktivität, Männlichkeit oder Gesundheit, keine Perzentile oder Bevölkerungsangaben.
- *   Der Humor gilt der Situation (Augenkontakt, Umarmung, Selfie, Schuhe tauschen, Alltagsgegenstände).
+ * - **Direkt, aber ohne Wertung von Körpern**: Beim Penis stehen die nackten Zahlen vorn (Maße je Person,
+ *   Unterschied zur Bezugsperson, Reihenfolge in der Runde, Zuwachs schlaff → erigiert, Einordnung in eine
+ *   Referenzstudie); Alltagsvergleiche folgen danach. Kein besser/schlechter, keine Sieger, keine Aussagen über
+ *   Normalität, Leistung, Attraktivität, Männlichkeit oder Gesundheit, keine Witze auf Kosten kleinerer Maße.
+ *   Bevölkerungsangaben nur als Einordnung in eine benannte Referenzstudie, die der Aufrufer bei kompatiblem
+ *   Messprotokoll liefert (`CommentaryPenis.placement`), immer mit Quelle. Der Humor gilt der Situation
+ *   (Augenkontakt, Umarmung, Selfie, Schuhe tauschen, Maßband, Alltagsgegenstände).
  * - **Nur was die Daten tragen**: fehlende Werte → keine Zeile; Annahmen (Körpergröße, Schuhgröße,
  *   Modell) werden als Hinweis genannt; unterschiedliche Zustände werden nie als gleich verglichen.
  * - **Deterministisch**: Die Formulierung wird aus `seed` und den Kennungen gewählt (stabil über
@@ -48,6 +52,33 @@ export interface CommentaryPenis {
   girthMm: number | null;
   /** Volumen in mm³; null, falls unbekannt. */
   volumeMm3: number | null;
+  /**
+   * Optional: der andere gespeicherte Zustand derselben Person (z. B. schlaff, wenn erigiert gezeigt wird) –
+   * für den Zuwachs schlaff → erigiert („Grower/Shower“) und den Reihenfolgewechsel im Paar. Gleicher Zustand
+   * wie `state` oder ungültige Länge → ignoriert.
+   */
+  other?: CommentaryPenisOther;
+  /**
+   * Optional: Einordnung der gezeigten Länge (`lengthMm` im Zustand `state`) in eine Referenzstudie. Nur vom
+   * Aufrufer zu setzen, wenn das Messprotokoll zur Studie passt; Werte außerhalb 0…1 oder ohne Quelle → keine Zeile.
+   */
+  placement?: CommentaryPlacement;
+}
+
+/** Zweiter gespeicherter Zustand einer Person (ohne Volumen). */
+export interface CommentaryPenisOther {
+  state: CommentaryPenisState;
+  lengthMm: number;
+  /** Umfang (Schaftmitte) in mm; null, falls unbekannt. */
+  girthMm: number | null;
+}
+
+/** Einordnung in eine Referenzstudie. */
+export interface CommentaryPlacement {
+  /** Anteil der Referenzgruppe mit kürzerer Länge im selben Zustand (0…1). */
+  fractionBelow: number;
+  /** Quelle mit Protokoll, wird wörtlich angezeigt (in der Sprache der Oberfläche), z. B. „Veale et al. 2015, klinisch gemessen“. */
+  source: string;
 }
 
 export interface CommentaryPerson {
@@ -105,6 +136,22 @@ export const NEAR_LEVEL_MM = 30;
 export const SAME_LENGTH_MM = 1;
 /** Unter 3 mm: „Fotofinish“. */
 export const PHOTO_FINISH_MM = 3;
+/** Volumen-Unterschied unter 1 ml (1000 mm³) gilt als „praktisch gleich“. */
+const SAME_VOLUME_MM3 = 1000;
+/**
+ * Zuwachs der Länge schlaff → erigiert (erigiert / schlaff − 1, auf ganze Prozent gerundet wie angezeigt):
+ * ab +60 % heißt es im verspielten Ton „Grower“, bis +25 % „Shower“, dazwischen steht nur die Zahl. Sachlich
+ * nie Umgangssprache. Bezugspunkt der Schwellen: Veale et al. 2015 (BJU Int 115:978–986, bis 15 521 Männer,
+ * klinisch gemessen) mit Mittelwerten 9,16 cm schlaff und 13,12 cm erigiert, also etwa +43 %; die Schwellen
+ * liegen deutlich darüber bzw. darunter.
+ */
+export const GROWER_MIN_PCT = 60;
+export const SHOWER_MAX_PCT = 25;
+/**
+ * Einordnung in eine Referenzstudie: unter 0,1 % bzw. über 99,9 % → „über 99,9 %“; sonst ganze Prozent,
+ * ab 99 % eine Nachkommastelle. Die Richtung („länger als“/„kürzer als“) folgt der größeren Hälfte.
+ */
+export const PLACEMENT_EXTREME = 0.001;
 /** Fußlängen-Unterschied unter 2 mm gilt als „gleich lang“. */
 export const SAME_FOOT_MM = 2;
 /** Eine EU-Schuhgröße (Pariser Stich) = 2/3 cm Leistenlänge. */
@@ -304,6 +351,8 @@ interface PenisP {
   n: string;
   /** Pointe passend zum Gegenstand (nur verspielt, darf leer sein). */
   suffix: string;
+  /** Maße als Aufzählung („18,5 cm lang, 12,4 cm Umfang, 226 ml Volumen“). */
+  facts: string;
 }
 interface PenisPairP {
   long: string;
@@ -314,6 +363,54 @@ interface PenisPairP {
   lenShort: string;
   /** Vergleichsgegenstand für den Unterschied (gerendert). */
   ref: string;
+  /** Angehängter Umfangssatz (mit führendem Leerzeichen) oder leer. */
+  extra: string;
+}
+interface TieGirthP {
+  state: string;
+  len: string;
+  thick: string;
+  dg: string;
+}
+interface PlaceP {
+  a: string;
+  state: string;
+  len: string;
+  /** Gerenderte Einordnung („länger als bei etwa 89 % der Männer in der Referenzgruppe“). */
+  cmp: string;
+  source: string;
+}
+interface GrowP {
+  a: string;
+  flaccid: string;
+  erect: string;
+  /** Zuwachs in Prozent mit Zeichen („78 %“). */
+  pct: string;
+  d: string;
+}
+interface FlipP {
+  /** Schlaff länger bei … */
+  fl: string;
+  /** Erigiert länger bei … */
+  er: string;
+  flHi: string;
+  flLo: string;
+  erHi: string;
+  erLo: string;
+}
+interface RankP {
+  /** Zustand (ggf. mit „3 von 5 Personen“). */
+  state: string;
+  /** Gerendert: wer mit welchem Wert (bei Gleichstand mehrere). */
+  top: string;
+  bottom: string;
+  /** Spanne zwischen größtem und kleinstem Wert. */
+  d: string;
+}
+interface RankSameP {
+  metric: string;
+  state: string;
+  val: string;
 }
 interface PhotoP {
   a: string;
@@ -403,10 +500,14 @@ function deDir(r: ReachPhrase, o: string): string {
   return `bei ${o} ${deDirBare(r)}`;
 }
 
+const deList = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`);
+
 const de = {
   state: { erect: 'erigiert', flaccid: 'schlaff', stretched: 'gestreckt' } as Record<CommentaryPenisState, string>,
   mixedStates: 'gemischte Zustände',
-  list: (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`),
+  list: deList,
+  /** Prozentangabe (geschütztes Leerzeichen setzt `finishText`). */
+  pct: (n: string) => `${n} %`,
   loc: deLoc,
   dir: deDir,
   np: {
@@ -552,7 +653,16 @@ const de = {
   },
 
   penis: {
-    neutral: (p: PenisP) => `${p.a}, ${p.state}: ${p.len} lang${p.girth ? `, ${p.girth} Umfang` : ''}${p.vol ? `, ${p.vol} Volumen` : ''}.`,
+    /** Maße als Aufzählung (Umfang und Volumen nur, wenn bekannt). */
+    facts: (len: string, girth: string, vol: string) => `${len} lang${girth ? `, ${girth} Umfang` : ''}${vol ? `, ${vol} Volumen` : ''}`,
+    neutral: (p: PenisP) => `${p.a}, ${p.state}: ${p.facts}.`,
+    playfulFacts: [
+      (p: PenisP) => `Klartext zu ${p.a} (${p.state}): ${p.facts}.`,
+      (p: PenisP) => `Die nackten Zahlen bei ${p.a}, ${p.state}: ${p.facts}.`,
+      (p: PenisP) => `Maßband angelegt bei ${p.a} (${p.state}): ${p.facts}.`,
+    ],
+    /** Sachlicher Alltagsvergleich als eigene, nachgeordnete Zeile. */
+    object: (a: string, state: string, cmpSentence: string) => `Alltagsvergleich bei ${a} (${state}) – ${cmpSentence}`,
     cmpLen: (cmp: string) => `Länge: ${cmp}.`,
     cmpDia: (dia: string, cmp: string) => `Dicke: rechnerisch ${dia} Durchmesser, ${cmp}.`,
     cmpVol: (cmp: string) => `Volumen: ${cmp}.`,
@@ -581,11 +691,17 @@ const de = {
     neutral: (p: PenisPairP) => `Bei ${p.long} ist der Penis ${p.state} ${p.d} länger als bei ${p.short} (${p.lenLong} gegenüber ${p.lenShort}).`,
     girthMore: (thick: string, d: string) => ` Beim Umfang hat ${thick} ${d} mehr.`,
     girthSame: (d: string) => ` Der Umfang ist praktisch gleich (${d} Unterschied).`,
+    volMore: (who: string, d: string) => ` Beim Volumen hat ${who} ${d} mehr.`,
+    volSame: (d: string) => ` Das Volumen ist praktisch gleich (${d} Unterschied).`,
     photo: [
       (p: PhotoP) => `Fotofinish: ${p.a} und ${p.b} trennen ${p.state} gerade mal ${p.d}${p.long ? ` (bei ${p.long} minimal länger)` : ''} – da braucht das Maßband eine Lupe.`,
     ],
+    /** Gleich lang (unter 1 mm), aber messbar unterschiedlicher Umfang. */
+    tieGirth: [(p: TieGirthP) => `Gleichstand bei der Länge (${p.state}, ${p.len}), aber ${p.thick} hat ${p.dg} mehr Umfang.`],
     withRef: [(p: PenisPairP) => `Bei ${p.long} ist der Penis ${p.state} ${p.d} länger als bei ${p.short} – ungefähr ${p.ref}.`],
     playful: [
+      (p: PenisPairP) => `${p.long} hat ${p.state} den Längeren: ${p.d} mehr (${p.lenLong} gegenüber ${p.lenShort}).${p.extra}`,
+      (p: PenisPairP) => `${p.short} fehlen ${p.state} ${p.d} bis zu ${p.long} (${p.lenShort} gegenüber ${p.lenLong}).${p.extra}`,
       (p: PenisPairP) => `Nebeneinander, ${p.state}: Bei ${p.long} ist der Penis ${p.d} länger als bei ${p.short}.`,
       (p: PenisPairP) => `Lineal raus: ${p.state} sind es bei ${p.long} ${p.lenLong}, bei ${p.short} ${p.lenShort} – ${p.d} Unterschied.`,
       (p: PenisPairP) => `${p.d} Unterschied, ${p.state} gemessen: Bei ${p.long} ist der Penis länger als bei ${p.short}. Kein Grund für Lineal-Diskussionen.`,
@@ -594,6 +710,69 @@ const de = {
     mismatch: [
       (p: MismatchP) => `Äpfel und Birnen: ${p.a} ist ${p.stA} dargestellt (${p.lenA}), ${p.b} ${p.stB} (${p.lenB}). Für einen fairen Vergleich oben denselben Zustand wählen.`,
       (p: MismatchP) => `Kleiner Hinweis vom Maßband: ${p.lenA} (${p.a}, ${p.stA}) und ${p.lenB} (${p.b}, ${p.stB}) lassen sich so nicht direkt vergleichen – erst im gleichen Zustand.`,
+    ],
+  },
+
+  placement: {
+    /** `over`: „über 99,9 %“ statt „etwa …“. */
+    cmp: (longer: boolean, over: boolean, pct: string) => `${longer ? 'länger' : 'kürzer'} als bei ${over ? 'über' : 'etwa'} ${pct} der Männer in der Referenzgruppe`,
+    neutral: (p: PlaceP) => `${p.a}, ${p.len} ${p.state}: ${p.cmp} (${p.source}).`,
+    playful: [
+      (p: PlaceP) => `Einordnung mit Quelle: Bei ${p.a} sind es ${p.len} ${p.state} – ${p.cmp} (${p.source}).`,
+      (p: PlaceP) => `Statistik-Ecke: ${p.a} kommt ${p.state} auf ${p.len} – ${p.cmp} (${p.source}).`,
+      (p: PlaceP) => `Blick in die Studie: ${p.len} ${p.state} bei ${p.a}, also ${p.cmp} (${p.source}).`,
+    ],
+  },
+
+  growth: {
+    neutral: (p: GrowP) => `${p.a}: schlaff ${p.flaccid}, erigiert ${p.erect} – plus ${p.pct} (${p.d} mehr).`,
+    girth: (flaccid: string, erect: string, pct: string) => ` Umfang: schlaff ${flaccid}, erigiert ${erect} (plus ${pct}).`,
+    grower: [
+      (p: GrowP) => `Grower, wie er im Buche steht: Bei ${p.a} geht es von ${p.flaccid} schlaff auf ${p.erect} erigiert – plus ${p.pct}.`,
+      (p: GrowP) => `Bei ${p.a} passiert viel beim Zustandswechsel: ${p.flaccid} schlaff, ${p.erect} erigiert, also plus ${p.pct}. Ein klassischer Grower.`,
+    ],
+    shower: [
+      (p: GrowP) => `Shower, wie er im Buche steht: Bei ${p.a} ist schlaff schon fast alles zu sehen – ${p.flaccid} schlaff, ${p.erect} erigiert, plus ${p.pct}.`,
+      (p: GrowP) => `What you see is what you get: Bei ${p.a} sind es ${p.flaccid} schlaff und ${p.erect} erigiert – plus ${p.pct}. Ein klassischer Shower.`,
+    ],
+    between: [
+      (p: GrowP) => `Vorher, nachher bei ${p.a}: ${p.flaccid} schlaff, ${p.erect} erigiert – plus ${p.pct}.`,
+      (p: GrowP) => `Zustandswechsel bei ${p.a}: von ${p.flaccid} schlaff auf ${p.erect} erigiert, ein Plus von ${p.pct}.`,
+    ],
+  },
+
+  flip: {
+    neutral: (p: FlipP) =>
+      `Die Reihenfolge dreht sich mit dem Zustand: Schlaff ist der Penis bei ${p.fl} länger (${p.flHi} gegenüber ${p.flLo}), erigiert bei ${p.er} (${p.erHi} gegenüber ${p.erLo}).`,
+    playful: [
+      (p: FlipP) => `Plot-Twist: schlaff vorne ${p.fl} (${p.flHi} gegenüber ${p.flLo}), erigiert vorne ${p.er} (${p.erHi} gegenüber ${p.erLo}).`,
+      (p: FlipP) => `Hängend hat ${p.fl} die Nase vorn (${p.flHi} gegenüber ${p.flLo}), erigiert ${p.er} (${p.erHi} gegenüber ${p.erLo}) – der Zustand macht den Unterschied.`,
+    ],
+  },
+
+  rank: {
+    /** Wer mit welchem Wert; mehrere Namen = gleichauf (gleicher angezeigter Wert). */
+    who: (names: string[], val: string) => (names.length === 1 ? `${names[0]} mit ${val}` : `${deList(names)} gleichauf mit je ${val}`),
+    /** Zustand, wenn nur ein Teil der Runde gereiht wird. */
+    subset: (state: string, n: number, total: number) => `${state}; ${n} von ${total} Personen`,
+    note: (state: string) => `Gereiht wird nur im Zustand ${state}; unterschiedliche Zustände werden nicht miteinander verglichen.`,
+    metric: { length: 'Länge', girth: 'Umfang', volume: 'Volumen' },
+    allSame: (p: RankSameP) => `${p.metric} (${p.state}): alle gleichauf mit je ${p.val}.`,
+    lengthNeutral: (p: RankP) => `Länge (${p.state}): am längsten ${p.top}, am kürzesten ${p.bottom} – ${p.d} Unterschied.`,
+    length: [
+      (p: RankP) => `Der Länge nach (${p.state}): am längsten ${p.top}, am kürzesten ${p.bottom}. Dazwischen liegen ${p.d}.`,
+      (p: RankP) => `Einmal mit dem Maßband durch die Runde (${p.state}): am längsten ${p.top}, am kürzesten ${p.bottom} – ${p.d} Spanne.`,
+      (p: RankP) => `Klare Verhältnisse (${p.state}): am längsten ${p.top}, am kürzesten ${p.bottom}.`,
+    ],
+    girthNeutral: (p: RankP) => `Größter Umfang (${p.state}): ${p.top} – Spanne in der Runde: ${p.d}.`,
+    girth: [
+      (p: RankP) => `Umfang-Check der Runde (${p.state}) – am meisten: ${p.top}; Spanne ${p.d}.`,
+      (p: RankP) => `Rundum gemessen (${p.state}), größter Umfang: ${p.top}.`,
+    ],
+    volumeNeutral: (p: RankP) => `Größtes Volumen (${p.state}): ${p.top} – Spanne in der Runde: ${p.d}.`,
+    volume: [
+      (p: RankP) => `Füllstand der Runde (${p.state}) – am meisten: ${p.top}; Spanne ${p.d}.`,
+      (p: RankP) => `Messbecher-Runde (${p.state}), größtes Volumen: ${p.top}.`,
     ],
   },
 
@@ -666,10 +845,14 @@ const enDir = (r: ReachPhrase, o: string) => {
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+const enList = (names: string[]) =>
+  names.length < 2 ? names.join('') : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+
 const en: CommentaryTexts = {
   state: { erect: 'erect', flaccid: 'flaccid', stretched: 'stretched' },
   mixedStates: 'mixed states',
-  list: (names) => (names.length < 2 ? names.join('') : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`),
+  list: enList,
+  pct: (n) => `${n}%`,
   loc: enLoc,
   dir: enDir,
   np: {
@@ -812,7 +995,14 @@ const en: CommentaryTexts = {
   },
 
   penis: {
-    neutral: (p) => `${p.a}, ${p.state}: ${p.len} long${p.girth ? `, ${p.girth} girth` : ''}${p.vol ? `, ${p.vol} volume` : ''}.`,
+    facts: (len, girth, vol) => `${len} long${girth ? `, ${girth} girth` : ''}${vol ? `, ${vol} volume` : ''}`,
+    neutral: (p) => `${p.a}, ${p.state}: ${p.facts}.`,
+    playfulFacts: [
+      (p) => `Straight talk on ${p.a} (${p.state}): ${p.facts}.`,
+      (p) => `The naked numbers for ${p.a}, ${p.state}: ${p.facts}.`,
+      (p) => `Tape measure on ${p.a} (${p.state}): ${p.facts}.`,
+    ],
+    object: (a, state, cmpSentence) => `Everyday comparison for ${a} (${state}) – ${cmpSentence}`,
     cmpLen: (cmp) => `Length: ${cmp}.`,
     cmpDia: (dia, cmp) => `Thickness: ${dia} diameter (calculated), ${cmp}.`,
     cmpVol: (cmp) => `Volume: ${cmp}.`,
@@ -841,11 +1031,16 @@ const en: CommentaryTexts = {
     neutral: (p) => `${cap(p.state)}, ${p.long}’s penis is ${p.d} longer than ${p.short}’s (${p.lenLong} vs. ${p.lenShort}).`,
     girthMore: (thick, d) => ` ${thick}’s girth is ${d} greater.`,
     girthSame: (d) => ` The girth is practically the same (${d} difference).`,
+    volMore: (who, d) => ` ${who}’s volume is ${d} greater.`,
+    volSame: (d) => ` The volume is practically the same (${d} difference).`,
     photo: [
       (p) => `Photo finish: ${p.state}, just ${p.d} separates ${p.a} and ${p.b}${p.long ? ` (${p.long}’s is a hair longer)` : ''} – the tape measure needs a magnifying glass.`,
     ],
+    tieGirth: [(p) => `Dead heat on length (${p.state}, ${p.len}), but ${p.thick} has ${p.dg} more girth.`],
     withRef: [(p) => `${cap(p.state)}, ${p.long}’s penis is ${p.d} longer than ${p.short}’s – roughly ${p.ref}.`],
     playful: [
+      (p) => `${cap(p.state)}, ${p.long} has the longer one: ${p.d} more (${p.lenLong} vs. ${p.lenShort}).${p.extra}`,
+      (p) => `${cap(p.state)}, ${p.short} is ${p.d} off ${p.long}’s length (${p.lenShort} vs. ${p.lenLong}).${p.extra}`,
       (p) => `Side by side, ${p.state}: ${p.long}’s penis is ${p.d} longer than ${p.short}’s.`,
       (p) => `Rulers out: ${p.state}, it’s ${p.lenLong} for ${p.long} and ${p.lenShort} for ${p.short} – ${p.d} apart.`,
       (p) => `${p.d} difference, measured ${p.state}: ${p.long}’s is the longer one. No need for a ruler debate.`,
@@ -854,6 +1049,65 @@ const en: CommentaryTexts = {
     mismatch: [
       (p) => `Apples and oranges: ${p.a} is shown ${p.stA} (${p.lenA}), ${p.b} ${p.stB} (${p.lenB}). For a fair comparison, pick the same state above.`,
       (p) => `A quick note from the tape measure: ${p.lenA} (${p.a}, ${p.stA}) and ${p.lenB} (${p.b}, ${p.stB}) can’t be compared directly – only in the same state.`,
+    ],
+  },
+
+  placement: {
+    cmp: (longer, over, pct) => `${longer ? 'longer' : 'shorter'} than ${over ? 'over' : 'about'} ${pct} of men in the reference group`,
+    neutral: (p) => `${p.a}, ${p.len} ${p.state}: ${p.cmp} (${p.source}).`,
+    playful: [
+      (p) => `Context, with a source: ${p.a} comes in at ${p.len} ${p.state} – ${p.cmp} (${p.source}).`,
+      (p) => `Stats corner: ${p.len} ${p.state} for ${p.a} – ${p.cmp} (${p.source}).`,
+      (p) => `A look at the study: ${p.len} ${p.state} for ${p.a}, so ${p.cmp} (${p.source}).`,
+    ],
+  },
+
+  growth: {
+    neutral: (p) => `${p.a}: ${p.flaccid} flaccid, ${p.erect} erect – plus ${p.pct} (${p.d} more).`,
+    girth: (flaccid, erect, pct) => ` Girth: ${flaccid} flaccid, ${erect} erect (plus ${pct}).`,
+    grower: [
+      (p) => `A textbook grower: ${p.a} goes from ${p.flaccid} flaccid to ${p.erect} erect – plus ${p.pct}.`,
+      (p) => `A lot happens in the switch for ${p.a}: ${p.flaccid} flaccid, ${p.erect} erect, so plus ${p.pct}. A classic grower.`,
+    ],
+    shower: [
+      (p) => `A textbook shower: with ${p.a}, flaccid already shows almost everything – ${p.flaccid} flaccid, ${p.erect} erect, plus ${p.pct}.`,
+      (p) => `What you see is what you get: ${p.flaccid} flaccid and ${p.erect} erect for ${p.a} – plus ${p.pct}. A classic shower.`,
+    ],
+    between: [
+      (p) => `Before and after for ${p.a}: ${p.flaccid} flaccid, ${p.erect} erect – plus ${p.pct}.`,
+      (p) => `State switch for ${p.a}: from ${p.flaccid} flaccid to ${p.erect} erect, a gain of ${p.pct}.`,
+    ],
+  },
+
+  flip: {
+    neutral: (p) => `The order flips with the state: flaccid, ${p.fl}’s penis is longer (${p.flHi} vs. ${p.flLo}); erect, ${p.er}’s is (${p.erHi} vs. ${p.erLo}).`,
+    playful: [
+      (p) => `Plot twist: flaccid, ${p.fl} is ahead (${p.flHi} vs. ${p.flLo}); erect, it’s ${p.er} (${p.erHi} vs. ${p.erLo}).`,
+      (p) => `Hanging, ${p.fl} has the edge (${p.flHi} vs. ${p.flLo}); erect, ${p.er} does (${p.erHi} vs. ${p.erLo}) – the state makes the difference.`,
+    ],
+  },
+
+  rank: {
+    who: (names, val) => (names.length === 1 ? `${names[0]} with ${val}` : `${enList(names)}, tied at ${val}`),
+    subset: (state, n, total) => `${state}; ${n} of ${total} people`,
+    note: (state) => `Ranked within the ${state} state only; different states are not compared with each other.`,
+    metric: { length: 'length', girth: 'girth', volume: 'volume' },
+    allSame: (p) => `${cap(p.metric)} (${p.state}): all tied at ${p.val}.`,
+    lengthNeutral: (p) => `Length (${p.state}): longest ${p.top}, shortest ${p.bottom} – ${p.d} difference.`,
+    length: [
+      (p) => `By length (${p.state}): longest ${p.top}, shortest ${p.bottom}. That’s ${p.d} between them.`,
+      (p) => `Once around the group with the tape measure (${p.state}): longest ${p.top}, shortest ${p.bottom} – a ${p.d} spread.`,
+      (p) => `Straight talk (${p.state}): longest ${p.top}, shortest ${p.bottom}.`,
+    ],
+    girthNeutral: (p) => `Largest girth (${p.state}): ${p.top} – spread across the group: ${p.d}.`,
+    girth: [
+      (p) => `Girth check for the group (${p.state}) – most: ${p.top}; spread ${p.d}.`,
+      (p) => `Measured all the way around (${p.state}), largest girth: ${p.top}.`,
+    ],
+    volumeNeutral: (p) => `Largest volume (${p.state}): ${p.top} – spread across the group: ${p.d}.`,
+    volume: [
+      (p) => `Fill level of the group (${p.state}) – most: ${p.top}; spread ${p.d}.`,
+      (p) => `Measuring-jug round (${p.state}), largest volume: ${p.top}.`,
     ],
   },
 
@@ -940,10 +1194,13 @@ const frRel: RelFn = (rel, np, d, size) => {
   }
 };
 
+const frList = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`);
+
 const fr: CommentaryTexts = {
   state: { erect: 'en érection', flaccid: 'au repos', stretched: 'étiré' },
   mixedStates: 'états mélangés',
-  list: (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`),
+  list: frList,
+  pct: (n) => `${n} %`,
   loc: frLoc,
   dir: frDir,
   np: {
@@ -1081,7 +1338,14 @@ const fr: CommentaryTexts = {
   },
 
   penis: {
-    neutral: (p) => `${p.a}, ${p.state} : ${p.len} de long${p.girth ? `, ${p.girth} de circonférence` : ''}${p.vol ? `, ${p.vol} de volume` : ''}.`,
+    facts: (len, girth, vol) => `${len} de long${girth ? `, ${girth} de circonférence` : ''}${vol ? `, ${vol} de volume` : ''}`,
+    neutral: (p) => `${p.a}, ${p.state} : ${p.facts}.`,
+    playfulFacts: [
+      (p) => `Sans détour, chez ${p.a} (${p.state}) : ${p.facts}.`,
+      (p) => `Les chiffres à nu chez ${p.a}, ${p.state} : ${p.facts}.`,
+      (p) => `Mètre ruban posé chez ${p.a} (${p.state}) : ${p.facts}.`,
+    ],
+    object: (a, state, cmpSentence) => `Point de repère chez ${a} (${state}) – ${cmpSentence}`,
     cmpLen: (cmp) => `Longueur : ${cmp}.`,
     cmpDia: (dia, cmp) => `Épaisseur : ${dia} de diamètre (calculé), ${cmp}.`,
     cmpVol: (cmp) => `Volume : ${cmp}.`,
@@ -1110,11 +1374,16 @@ const fr: CommentaryTexts = {
     neutral: (p) => `${cap(p.state)}, le pénis de ${p.long} mesure ${p.d} de plus que celui de ${p.short} (${p.lenLong} contre ${p.lenShort}).`,
     girthMore: (thick, d) => ` Côté circonférence, ${d} de plus chez ${thick}.`,
     girthSame: (d) => ` La circonférence est pratiquement identique (${d} d’écart).`,
+    volMore: (who, d) => ` Côté volume, ${d} de plus chez ${who}.`,
+    volSame: (d) => ` Le volume est pratiquement identique (${d} d’écart).`,
     photo: [
       (p) => `Photo-finish : ${p.state}, à peine ${p.d} entre ${p.a} et ${p.b}${p.long ? ` (un poil plus long chez ${p.long})` : ''} – le mètre ruban a besoin d’une loupe.`,
     ],
+    tieGirth: [(p) => `Égalité sur la longueur (${p.state}, ${p.len}), mais côté circonférence, ${p.dg} de plus chez ${p.thick}.`],
     withRef: [(p) => `${cap(p.state)}, le pénis de ${p.long} mesure ${p.d} de plus que celui de ${p.short} – à peu près ${p.ref}.`],
     playful: [
+      (p) => `${cap(p.state)}, c’est ${p.long} qui a le plus long : ${p.d} de plus (${p.lenLong} contre ${p.lenShort}).${p.extra}`,
+      (p) => `${cap(p.state)}, il manque ${p.d} à ${p.short} pour égaler ${p.long} (${p.lenShort} contre ${p.lenLong}).${p.extra}`,
       (p) => `Côte à côte, ${p.state} : le pénis de ${p.long} mesure ${p.d} de plus que celui de ${p.short}.`,
       (p) => `Sortez les règles : ${p.state}, c’est ${p.lenLong} chez ${p.long} et ${p.lenShort} chez ${p.short} – ${p.d} d’écart.`,
       (p) => `${p.d} d’écart, mesuré ${p.state} : c’est chez ${p.long} que c’est plus long. Pas de quoi lancer un débat de règles.`,
@@ -1123,6 +1392,66 @@ const fr: CommentaryTexts = {
     mismatch: [
       (p) => `Comparer des pommes et des poires : ${p.lenA} chez ${p.a} (${p.stA}), ${p.lenB} chez ${p.b} (${p.stB}). Pour une comparaison équitable, choisissez le même état ci-dessus.`,
       (p) => `Petite remarque du mètre ruban : ${p.lenA} (${p.a}, ${p.stA}) et ${p.lenB} (${p.b}, ${p.stB}) ne se comparent pas directement – seulement dans le même état.`,
+    ],
+  },
+
+  placement: {
+    cmp: (longer, over, pct) => `un pénis plus ${longer ? 'long' : 'court'} que celui ${over ? 'de plus de' : 'd’environ'} ${pct} des hommes du groupe de référence`,
+    neutral: (p) => `${p.a}, ${p.len} ${p.state} : ${p.cmp} (${p.source}).`,
+    playful: [
+      (p) => `Mise en perspective, source à l’appui : chez ${p.a}, ${p.len} ${p.state} – ${p.cmp} (${p.source}).`,
+      (p) => `Le coin des stats : ${p.a} affiche ${p.len} ${p.state} – ${p.cmp} (${p.source}).`,
+      (p) => `Coup d’œil à l’étude : ${p.len} ${p.state} chez ${p.a}, soit ${p.cmp} (${p.source}).`,
+    ],
+  },
+
+  growth: {
+    neutral: (p) => `${p.a} : ${p.flaccid} au repos, ${p.erect} en érection – soit +${p.pct} (${p.d} de plus).`,
+    girth: (flaccid, erect, pct) => ` Circonférence : ${flaccid} au repos, ${erect} en érection (+${pct}).`,
+    grower: [
+      (p) => `Un grower dans les règles de l’art : chez ${p.a}, on passe de ${p.flaccid} au repos à ${p.erect} en érection – soit +${p.pct}.`,
+      (p) => `Chez ${p.a}, le changement d’état fait beaucoup : ${p.flaccid} au repos, ${p.erect} en érection, soit +${p.pct}. Un grower classique.`,
+    ],
+    shower: [
+      (p) => `Un shower dans les règles de l’art : chez ${p.a}, presque tout est déjà visible au repos – ${p.flaccid} au repos, ${p.erect} en érection, soit +${p.pct}.`,
+      (p) => `Ce qu’on voit, c’est ce qu’on a : chez ${p.a}, ${p.flaccid} au repos et ${p.erect} en érection – soit +${p.pct}. Un shower classique.`,
+    ],
+    between: [
+      (p) => `Avant, après chez ${p.a} : ${p.flaccid} au repos, ${p.erect} en érection – soit +${p.pct}.`,
+      (p) => `Changement d’état chez ${p.a} : de ${p.flaccid} au repos à ${p.erect} en érection, soit +${p.pct}.`,
+    ],
+  },
+
+  flip: {
+    neutral: (p) =>
+      `L’ordre s’inverse selon l’état : au repos, le pénis de ${p.fl} est plus long (${p.flHi} contre ${p.flLo}) ; en érection, c’est celui de ${p.er} (${p.erHi} contre ${p.erLo}).`,
+    playful: [
+      (p) => `Coup de théâtre : au repos, ${p.fl} mène (${p.flHi} contre ${p.flLo}) ; en érection, c’est ${p.er} (${p.erHi} contre ${p.erLo}).`,
+      (p) => `Au repos, avantage ${p.fl} (${p.flHi} contre ${p.flLo}) ; en érection, avantage ${p.er} (${p.erHi} contre ${p.erLo}) – l’état change tout.`,
+    ],
+  },
+
+  rank: {
+    who: (names, val) => (names.length === 1 ? `${names[0]} avec ${val}` : `${frList(names)} ex æquo avec ${val}`),
+    subset: (state, n, total) => `${state} ; ${n} personnes sur ${total}`,
+    note: (state) => `Classement limité à l’état ${state} ; les états différents ne sont pas comparés entre eux.`,
+    metric: { length: 'longueur', girth: 'circonférence', volume: 'volume' },
+    allSame: (p) => `${cap(p.metric)} (${p.state}) : tout le groupe à égalité, avec ${p.val}.`,
+    lengthNeutral: (p) => `Longueur (${p.state}) : le plus long, ${p.top} ; le plus court, ${p.bottom} – ${p.d} d’écart.`,
+    length: [
+      (p) => `Par ordre de longueur (${p.state}) : le plus long, ${p.top} ; le plus court, ${p.bottom}. Entre les deux, ${p.d}.`,
+      (p) => `Un tour de mètre ruban dans le groupe (${p.state}) : le plus long, ${p.top} ; le plus court, ${p.bottom} – ${p.d} d’écart.`,
+      (p) => `Sans détour (${p.state}) : le plus long, ${p.top} ; le plus court, ${p.bottom}.`,
+    ],
+    girthNeutral: (p) => `Plus grande circonférence (${p.state}) : ${p.top} – écart dans le groupe : ${p.d}.`,
+    girth: [
+      (p) => `Contrôle de circonférence (${p.state}) – la plus grande : ${p.top} ; écart ${p.d}.`,
+      (p) => `Mesuré tout autour (${p.state}), plus grande circonférence : ${p.top}.`,
+    ],
+    volumeNeutral: (p) => `Plus grand volume (${p.state}) : ${p.top} – écart dans le groupe : ${p.d}.`,
+    volume: [
+      (p) => `Niveau de remplissage du groupe (${p.state}) – le plus élevé : ${p.top} ; écart ${p.d}.`,
+      (p) => `Tournée du verre doseur (${p.state}), plus grand volume : ${p.top}.`,
     ],
   },
 
@@ -1240,11 +1569,11 @@ const FR_VOWEL = 'aeiouyàâäæéèêëîïôöœùûüAEIOUYÀÂÄÆÉÈÊËÎ
 const FR_ELISION = new RegExp(`(^|[\\s(])(qu|d)e (?=[${FR_VOWEL}])`, 'g');
 
 /**
- * Typografie: geschütztes Leerzeichen zwischen Zahl und Einheit (alle Sprachen); Französisch zusätzlich
- * Elision („de Anna“ → „d’Anna“) und schmales geschütztes Leerzeichen vor ; ! ? bzw. geschütztes vor :.
+ * Typografie: geschütztes Leerzeichen zwischen Zahl und Einheit bzw. Prozentzeichen (alle Sprachen); Französisch
+ * zusätzlich Elision („de Anna“ → „d’Anna“) und schmales geschütztes Leerzeichen vor ; ! ? bzw. geschütztes vor :.
  */
 export function finishText(locale: Locale, s: string): string {
-  let out = s.replace(/(\d) (mm|cm|m|in³|in|ft|ml|cl|l)(?=$|[\s.,;:!?)–])/g, `$1${NBSP}$2`);
+  let out = s.replace(/(\d) (mm|cm|m|in³|in|ft|ml|cl|l|%)(?=$|[\s.,;:!?)–])/g, `$1${NBSP}$2`);
   if (locale === 'fr') {
     out = out
       .replace(FR_ELISION, '$1$2’')
@@ -1274,6 +1603,8 @@ interface Ctx {
   vol: (mm3: number) => string;
   /** Zahl mit einer Nachkommastelle in der Sprache der Oberfläche. */
   num: (n: number) => string;
+  /** Zahl mit `decimals` Nachkommastellen in der Sprache der Oberfläche. */
+  fmt: (n: number, decimals: number) => string;
   pick: <T>(list: readonly T[], key: string) => T;
 }
 
@@ -1398,9 +1729,65 @@ function lengthCmp(c: Ctx, mm: number, refs: readonly { key: LengthRefKey; v: nu
   return c.t.rel.len(cmp.rel, c.t.np.len[cmp.key], c.len(cmp.diff), ref.sized ? c.len(cmp.ref) : null);
 }
 
+/** Länge (und Umfang) für schlaff und erigiert aus gezeigtem und zweitem Zustand; null, wenn einer fehlt. */
+function erectFlaccid(pen: CommentaryPenis | null): { erect: StateMeasure; flaccid: StateMeasure } | null {
+  if (!pen || !valid(pen.lengthMm)) return null;
+  const by: Partial<Record<CommentaryPenisState, StateMeasure>> = { [pen.state]: { lengthMm: pen.lengthMm, girthMm: valid(pen.girthMm) ? pen.girthMm : null } };
+  const o = pen.other;
+  if (o && o.state !== pen.state && valid(o.lengthMm)) by[o.state] = { lengthMm: o.lengthMm, girthMm: valid(o.girthMm) ? o.girthMm : null };
+  return by.erect && by.flaccid ? { erect: by.erect, flaccid: by.flaccid } : null;
+}
+
+interface StateMeasure {
+  lengthMm: number;
+  girthMm: number | null;
+}
+
+/** Zuwachs erigiert gegenüber schlaff in ganzen Prozent (wie angezeigt). */
+function growthPct(erectMm: number, flaccidMm: number): number {
+  return Math.round((erectMm / flaccidMm - 1) * 100);
+}
+
+/** „länger als bei etwa 89 % der Männer in der Referenzgruppe“; null bei ungültigem Anteil. */
+function placementCmp(c: Ctx, fractionBelow: number): string | null {
+  if (!Number.isFinite(fractionBelow) || fractionBelow < 0 || fractionBelow > 1) return null;
+  const longer = fractionBelow >= 0.5;
+  const share = longer ? fractionBelow : 1 - fractionBelow;
+  const over = share > 1 - PLACEMENT_EXTREME;
+  const pct = share * 100;
+  const n = over ? c.fmt(100 * (1 - PLACEMENT_EXTREME), 1) : pct < 99 ? c.fmt(Math.round(pct), 0) : c.fmt(Math.round(pct * 10) / 10, 1);
+  return c.t.placement.cmp(longer, over, c.t.pct(n));
+}
+
+/** Umfangssatz für ein Paar (mit führendem Leerzeichen) oder leer. */
+function girthClause(c: Ctx, a: CommentaryPerson, b: CommentaryPerson): string {
+  const ga = a.penis?.girthMm;
+  const gb = b.penis?.girthMm;
+  if (!valid(ga) || !valid(gb)) return '';
+  const dg = Math.abs(gb - ga);
+  return dg < SAME_LENGTH_MM ? c.t.penisPair.girthSame(c.len(dg)) : c.t.penisPair.girthMore(gb > ga ? b.alias : a.alias, c.len(dg));
+}
+
+/** Volumensatz für ein Paar (mit führendem Leerzeichen) oder leer. */
+function volumeClause(c: Ctx, a: CommentaryPerson, b: CommentaryPerson): string {
+  const va = a.penis?.volumeMm3;
+  const vb = b.penis?.volumeMm3;
+  if (!valid(va) || !valid(vb)) return '';
+  const dv = Math.abs(vb - va);
+  return dv < SAME_VOLUME_MM3 ? c.t.penisPair.volSame(c.vol(dv)) : c.t.penisPair.volMore(vb > va ? b.alias : a.alias, c.vol(dv));
+}
+
+/**
+ * Penis-Zeilen, direkte Aussagen zuerst: Maße je Person, Unterschied zur Bezugsperson (gleicher Zustand),
+ * Einordnung in die Referenzstudie, Zuwachs schlaff → erigiert, Reihenfolgewechsel im Paar; danach je Person
+ * ein Alltagsvergleich.
+ */
 function penisLines(c: Ctx, base: CommentaryPerson, persons: readonly CommentaryPerson[]): CommentaryLine[] {
-  const out: CommentaryLine[] = [];
   const { t } = c;
+  const facts: CommentaryLine[] = [];
+  const places: CommentaryLine[] = [];
+  const growths: CommentaryLine[] = [];
+  const objects: CommentaryLine[] = [];
   const singleRefs = LENGTH_REFS.filter((r) => r.key !== 'a3' && r.key !== 'ruler-300');
   for (const p of persons) {
     const pen = p.penis;
@@ -1408,8 +1795,42 @@ function penisLines(c: Ctx, base: CommentaryPerson, persons: readonly Commentary
     const id = `penis:${p.id}`;
     const girth = valid(pen.girthMm) ? pen.girthMm : null;
     const vol = valid(pen.volumeMm3) ? pen.volumeMm3 : null;
-    const params = { a: p.alias, state: t.state[pen.state], len: c.len(pen.lengthMm), girth: girth ? c.len(girth) : '', vol: vol ? c.vol(vol) : '', cmp: '', dia: '', n: '', suffix: '' };
-    // Vergleichsarten, die die Daten hergeben
+    const state = t.state[pen.state];
+    const len = c.len(pen.lengthMm);
+    const params = { a: p.alias, state, len, girth: girth ? c.len(girth) : '', vol: vol ? c.vol(vol) : '', cmp: '', dia: '', n: '', suffix: '', facts: '' };
+    params.facts = t.penis.facts(params.len, params.girth, params.vol);
+    // 1. Die nackten Zahlen
+    facts.push({ id, kind: 'penis', text: c.playful ? c.pick(t.penis.playfulFacts, `${id}:facts`)(params) : t.penis.neutral(params), emoji: '📏', personIds: [p.id] });
+
+    // 2. Einordnung in die Referenzstudie (nur, wenn der Aufrufer sie liefert)
+    const pl = pen.placement;
+    const source = pl?.source.trim();
+    const cmp = pl && source ? placementCmp(c, pl.fractionBelow) : null;
+    if (cmp && source) {
+      const pid = `penis-placement:${p.id}`;
+      const pp = { a: p.alias, state, len, cmp, source };
+      places.push({ id: pid, kind: 'penis', text: c.playful ? c.pick(t.placement.playful, pid)(pp) : t.placement.neutral(pp), emoji: '📚', personIds: [p.id] });
+    }
+
+    // 3. Zuwachs schlaff → erigiert
+    const ef = erectFlaccid(pen);
+    if (ef && ef.erect.lengthMm > ef.flaccid.lengthMm) {
+      const gid = `penis-growth:${p.id}`;
+      const pct = growthPct(ef.erect.lengthMm, ef.flaccid.lengthMm);
+      const gp = { a: p.alias, flaccid: c.len(ef.flaccid.lengthMm), erect: c.len(ef.erect.lengthMm), pct: t.pct(c.fmt(pct, 0)), d: c.len(ef.erect.lengthMm - ef.flaccid.lengthMm) };
+      let text: string;
+      if (c.playful) {
+        text = c.pick(pct >= GROWER_MIN_PCT ? t.growth.grower : pct <= SHOWER_MAX_PCT ? t.growth.shower : t.growth.between, gid)(gp);
+      } else {
+        text = t.growth.neutral(gp);
+        const gf = ef.flaccid.girthMm;
+        const ge = ef.erect.girthMm;
+        if (gf !== null && ge !== null && ge > gf) text += t.growth.girth(c.len(gf), c.len(ge), t.pct(c.fmt(growthPct(ge, gf), 0)));
+      }
+      growths.push({ id: gid, kind: 'penis', text, emoji: '📈', personIds: [p.id] });
+    }
+
+    // 4. Alltagsvergleich (nachgeordnet, einer je Person)
     type Kind = 'len' | 'aa' | 'dia' | 'vol' | 'shots';
     const kinds: Kind[] = ['len'];
     if (girth) kinds.push('dia');
@@ -1423,71 +1844,98 @@ function penisLines(c: Ctx, base: CommentaryPerson, persons: readonly Commentary
       cmpSentence = t.penis.cmpLen(params.cmp);
     } else if (kind === 'dia' && girth) {
       const dia = girth / Math.PI;
-      const cmp = compareTo(dia, DIAMETER_REFS, diameterTol);
+      const dc = compareTo(dia, DIAMETER_REFS, diameterTol);
       params.dia = c.len(dia);
-      params.cmp = t.rel.dia(cmp.rel, t.np.dia[cmp.key], c.len(cmp.diff), c.len(cmp.ref));
-      params.suffix = cmp.rel === 'about' || cmp.rel.startsWith('slightly') ? t.diaSuffix[cmp.key] : '';
+      params.cmp = t.rel.dia(dc.rel, t.np.dia[dc.key], c.len(dc.diff), c.len(dc.ref));
+      params.suffix = dc.rel === 'about' || dc.rel.startsWith('slightly') ? t.diaSuffix[dc.key] : '';
       cmpSentence = t.penis.cmpDia(params.dia, params.cmp);
     } else if (kind === 'vol' && vol) {
-      const cmp = compareTo(vol, VOLUME_REFS, volumeTol);
-      params.cmp = t.rel.vol(cmp.rel, t.np.vol[cmp.key], c.vol(cmp.diff), null);
+      const vc = compareTo(vol, VOLUME_REFS, volumeTol);
+      params.cmp = t.rel.vol(vc.rel, t.np.vol[vc.key], c.vol(vc.diff), null);
       cmpSentence = t.penis.cmpVol(params.cmp);
     } else if (kind === 'aa') {
       params.n = t.count.aa(c.num(pen.lengthMm / refDim('battery-aa', 1)));
     } else if (kind === 'shots' && vol) {
       params.n = t.count.shots(c.num(vol / 20_000));
     }
-    const text = c.playful ? c.pick(t.penis[kind], id)(params) : `${t.penis.neutral(params)} ${cmpSentence}`;
-    out.push({ id, kind: 'penis', text, emoji: '🍆', personIds: [p.id] });
+    const oid = `penis-object:${p.id}`;
+    const text = c.playful ? c.pick(t.penis[kind], id)(params) : t.penis.object(p.alias, state, cmpSentence);
+    objects.push({ id: oid, kind: 'penis', text, emoji: '🍆', personIds: [p.id] });
   }
 
   // Paarweise gegenüber der Bezugsperson
+  const pairs: CommentaryLine[] = [];
+  const flips: CommentaryLine[] = [];
   const bp = base.penis;
-  if (!bp || !valid(bp.lengthMm)) return out;
-  for (const o of persons) {
-    const op = o.penis;
-    if (o.id === base.id || !op || !valid(op.lengthMm)) continue;
-    const id = `penis-pair:${base.id}:${o.id}`;
-    const ids = [base.id, o.id];
-    if (op.state !== bp.state) {
-      const p = { a: base.alias, b: o.alias, stA: t.state[bp.state], stB: t.state[op.state], lenA: c.len(bp.lengthMm), lenB: c.len(op.lengthMm) };
-      out.push({ id, kind: 'penis', text: c.playful ? c.pick(t.penisPair.mismatch, id)(p) : t.penisPair.mismatchNeutral(p), emoji: '🍐', personIds: ids });
-      continue;
-    }
-    const state = t.state[bp.state];
-    const diff = Math.abs(op.lengthMm - bp.lengthMm);
-    const [long, short] = ordered(o, base, op.lengthMm > bp.lengthMm);
-    const d = c.len(diff);
-    if (c.playful && diff < PHOTO_FINISH_MM) {
-      const p = { a: base.alias, b: o.alias, state, d, long: diff >= SAME_LENGTH_MM ? long.alias : null };
-      out.push({ id, kind: 'penis', text: c.pick(t.penisPair.photo, id)(p), emoji: '⏱️', personIds: ids });
-      continue;
-    }
-    if (!c.playful && diff < SAME_LENGTH_MM) {
-      out.push({ id, kind: 'penis', text: t.penisPair.sameNeutral({ a: base.alias, b: o.alias, d: c.len(bp.lengthMm), state }), personIds: ids });
-      continue;
-    }
-    const p = { long: long.alias, short: short.alias, state, d, lenLong: c.len(long.penis!.lengthMm), lenShort: c.len(short.penis!.lengthMm), ref: '' };
-    if (c.playful) {
-      let pool = t.penisPair.playful;
-      const ref = compareTo(diff, DIFF_REFS, () => 0);
-      if (Math.abs(diff - ref.ref) <= DIFF_REF_TOLERANCE * ref.ref) {
-        p.ref = `${t.np.diff[ref.key]} (${c.len(ref.ref)})`;
-        pool = [...pool, ...t.penisPair.withRef, ...t.penisPair.withRef];
+  if (bp && valid(bp.lengthMm)) {
+    const bef = erectFlaccid(bp);
+    for (const o of persons) {
+      const op = o.penis;
+      if (o.id === base.id || !op || !valid(op.lengthMm)) continue;
+      const ids = [base.id, o.id];
+      pairs.push(pairLine(c, base, bp, o, op));
+      // Reihenfolge dreht sich zwischen schlaff und erigiert?
+      const oef = erectFlaccid(op);
+      if (bef && oef) {
+        const dFl = oef.flaccid.lengthMm - bef.flaccid.lengthMm;
+        const dEr = oef.erect.lengthMm - bef.erect.lengthMm;
+        if (Math.abs(dFl) >= SAME_LENGTH_MM && Math.abs(dEr) >= SAME_LENGTH_MM && dFl > 0 !== dEr > 0) {
+          const fid = `penis-flip:${base.id}:${o.id}`;
+          const [flHi, flLo] = ordered(oef.flaccid.lengthMm, bef.flaccid.lengthMm, dFl > 0);
+          const [erHi, erLo] = ordered(oef.erect.lengthMm, bef.erect.lengthMm, dEr > 0);
+          const fp = {
+            fl: (dFl > 0 ? o : base).alias,
+            er: (dEr > 0 ? o : base).alias,
+            flHi: c.len(flHi),
+            flLo: c.len(flLo),
+            erHi: c.len(erHi),
+            erLo: c.len(erLo),
+          };
+          flips.push({ id: fid, kind: 'penis', text: c.playful ? c.pick(t.flip.playful, fid)(fp) : t.flip.neutral(fp), emoji: '🔄', personIds: ids });
+        }
       }
-      out.push({ id, kind: 'penis', text: c.pick(pool, id)(p), emoji: '↔️', personIds: ids });
-    } else {
-      let text = t.penisPair.neutral(p);
-      const gb = bp.girthMm;
-      const go = op.girthMm;
-      if (valid(gb) && valid(go)) {
-        const dg = Math.abs(go - gb);
-        text += dg < SAME_LENGTH_MM ? t.penisPair.girthSame(c.len(dg)) : t.penisPair.girthMore(go > gb ? o.alias : base.alias, c.len(dg));
-      }
-      out.push({ id, kind: 'penis', text, personIds: ids });
     }
   }
-  return out;
+  return [...facts, ...pairs, ...places, ...growths, ...flips, ...objects];
+}
+
+/** Ein Paar Bezugsperson ↔ andere Person: nur im gleichen Zustand als Längenvergleich. */
+function pairLine(c: Ctx, base: CommentaryPerson, bp: CommentaryPenis, o: CommentaryPerson, op: CommentaryPenis): CommentaryLine {
+  const { t } = c;
+  const id = `penis-pair:${base.id}:${o.id}`;
+  const ids = [base.id, o.id];
+  if (op.state !== bp.state) {
+    const p = { a: base.alias, b: o.alias, stA: t.state[bp.state], stB: t.state[op.state], lenA: c.len(bp.lengthMm), lenB: c.len(op.lengthMm) };
+    return { id, kind: 'penis', text: c.playful ? c.pick(t.penisPair.mismatch, id)(p) : t.penisPair.mismatchNeutral(p), emoji: '🍐', personIds: ids };
+  }
+  const state = t.state[bp.state];
+  const diff = Math.abs(op.lengthMm - bp.lengthMm);
+  const [long, short] = ordered(o, base, op.lengthMm > bp.lengthMm);
+  const d = c.len(diff);
+  const girth = girthClause(c, base, o);
+  if (diff < SAME_LENGTH_MM) {
+    if (!c.playful) return { id, kind: 'penis', text: t.penisPair.sameNeutral({ a: base.alias, b: o.alias, d: c.len(bp.lengthMm), state }) + girth + volumeClause(c, base, o), personIds: ids };
+    // Gleich lang, aber messbar anderer Umfang
+    const gb = bp.girthMm;
+    const go = op.girthMm;
+    if (valid(gb) && valid(go) && Math.abs(go - gb) >= SAME_LENGTH_MM) {
+      const p = { state, len: c.len(bp.lengthMm), thick: (go > gb ? o : base).alias, dg: c.len(Math.abs(go - gb)) };
+      return { id, kind: 'penis', text: c.pick(t.penisPair.tieGirth, id)(p), emoji: '🟰', personIds: ids };
+    }
+  }
+  if (c.playful && diff < PHOTO_FINISH_MM) {
+    const p = { a: base.alias, b: o.alias, state, d, long: diff >= SAME_LENGTH_MM ? long.alias : null };
+    return { id, kind: 'penis', text: c.pick(t.penisPair.photo, id)(p), emoji: '⏱️', personIds: ids };
+  }
+  const p = { long: long.alias, short: short.alias, state, d, lenLong: c.len(long.penis!.lengthMm), lenShort: c.len(short.penis!.lengthMm), ref: '', extra: girth };
+  if (!c.playful) return { id, kind: 'penis', text: t.penisPair.neutral(p) + girth + volumeClause(c, base, o), personIds: ids };
+  let pool = t.penisPair.playful;
+  const ref = compareTo(diff, DIFF_REFS, () => 0);
+  if (Math.abs(diff - ref.ref) <= DIFF_REF_TOLERANCE * ref.ref) {
+    p.ref = `${t.np.diff[ref.key]} (${c.len(ref.ref)})`;
+    pool = [...pool, ...t.penisPair.withRef];
+  }
+  return { id, kind: 'penis', text: c.pick(pool, id)(p), emoji: '↔️', personIds: ids };
 }
 
 function feetLines(c: Ctx, base: CommentaryPerson, others: CommentaryPerson[]): CommentaryLine[] {
@@ -1548,8 +1996,9 @@ function groupLines(c: Ctx, persons: readonly CommentaryPerson[], baseId: string
     };
     out.push({ id, kind: 'group', text: c.pick(t.group.tower, id)(p), emoji: '🗼', personIds: tall.map((x) => x.id) });
   }
-  // Penis: Summe der Längen, Gesamtvolumen, knappstes Paar
+  // Penis: Reihenfolge (längster/kürzester, größter Umfang, größtes Volumen), Summe der Längen, Gesamtvolumen, knappstes Paar
   const withPenis = persons.filter((p) => p.penis && valid(p.penis.lengthMm));
+  out.push(...rankLines(c, withPenis, baseId));
   if (withPenis.length >= 2) {
     const id = 'group-sum';
     const sum = withPenis.reduce((s, x) => s + x.penis!.lengthMm, 0);
@@ -1596,6 +2045,63 @@ function groupLines(c: Ctx, persons: readonly CommentaryPerson[], baseId: string
   return out;
 }
 
+/** Zustände in fester Reihenfolge (Gleichstand bei der Häufigkeit ohne Bezugsperson: erigiert zuerst). */
+const STATE_ORDER: readonly CommentaryPenisState[] = ['erect', 'flaccid', 'stretched'];
+/** Mindestens so viele Personen im selben Zustand, damit eine Reihenfolge genannt wird. */
+const RANK_MIN = 3;
+
+/**
+ * Reihenfolge in der Runde, nur innerhalb eines Zustands: dem häufigsten (bei Gleichstand der Zustand der
+ * Bezugsperson, sonst erigiert → schlaff → gestreckt), ab drei Personen. Länge: längster und kürzester Wert;
+ * Umfang und Volumen: größter Wert mit Spanne. Gleichauf ist, wer denselben angezeigten Wert hat.
+ */
+function rankLines(c: Ctx, withPenis: readonly CommentaryPerson[], baseId: string): CommentaryLine[] {
+  const { t } = c;
+  const byState = new Map<CommentaryPenisState, CommentaryPerson[]>();
+  for (const p of withPenis) byState.set(p.penis!.state, [...(byState.get(p.penis!.state) ?? []), p]);
+  const max = Math.max(0, ...[...byState.values()].map((g) => g.length));
+  if (max < RANK_MIN) return [];
+  const tied = STATE_ORDER.filter((s) => byState.get(s)?.length === max);
+  const baseState = withPenis.find((p) => p.id === baseId)?.penis?.state;
+  const state = baseState && tied.includes(baseState) ? baseState : tied[0]!;
+  const group = byState.get(state)!;
+  const label = t.state[state];
+  const mixed = group.length < withPenis.length;
+
+  const metrics = [
+    { key: 'length', get: (p: CommentaryPerson) => p.penis!.lengthMm, fmt: c.len },
+    { key: 'girth', get: (p: CommentaryPerson) => p.penis!.girthMm, fmt: c.len },
+    { key: 'volume', get: (p: CommentaryPerson) => p.penis!.volumeMm3, fmt: c.vol },
+  ] as const;
+  const out: CommentaryLine[] = [];
+  for (const m of metrics) {
+    const items = group.flatMap((p) => {
+      const v = m.get(p);
+      return valid(v) ? [{ p, v }] : [];
+    });
+    if (items.length < RANK_MIN) continue;
+    const id = `group-rank-${m.key}`;
+    const hi = Math.max(...items.map((x) => x.v));
+    const lo = Math.min(...items.map((x) => x.v));
+    const hiVal = m.fmt(hi);
+    const loVal = m.fmt(lo);
+    const stateDesc = items.length < withPenis.length ? t.rank.subset(label, items.length, withPenis.length) : label;
+    let text: string;
+    if (hiVal === loVal) {
+      text = t.rank.allSame({ metric: t.rank.metric[m.key], state: stateDesc, val: hiVal });
+    } else {
+      const names = (val: string) => items.filter((x) => m.fmt(x.v) === val).map((x) => x.p.alias);
+      const p = { state: stateDesc, top: t.rank.who(names(hiVal), hiVal), bottom: t.rank.who(names(loVal), loVal), d: m.fmt(hi - lo) };
+      const [neutral, playful] =
+        m.key === 'length' ? [t.rank.lengthNeutral, t.rank.length] : m.key === 'girth' ? [t.rank.girthNeutral, t.rank.girth] : [t.rank.volumeNeutral, t.rank.volume];
+      text = c.playful ? c.pick(playful, id)(p) : neutral(p);
+    }
+    // Hinweis auf andere Zustände nur einmal (an der ersten Reihenfolge-Zeile)
+    out.push({ id, kind: 'group', text, emoji: '📊', note: mixed && out.length === 0 ? t.rank.note(label) : undefined, personIds: items.map((x) => x.p.id) });
+  }
+  return out;
+}
+
 function lengthCmpLong(c: Ctx, mm: number): string {
   const refs = LENGTH_REFS.filter((r) => r.v >= 150);
   const cmp = compareTo(mm, refs, lengthTol);
@@ -1607,8 +2113,9 @@ function lengthCmpLong(c: Ctx, mm: number): string {
 
 /**
  * Sätze zum Vergleich in der gewählten Sprache und Tonlage. Reihenfolge: Körpergröße, „reicht bis“,
- * Penis (je Person, dann paarweise zur Bezugsperson), Füße, Gruppen-Fakten. Liefert nur Zeilen, die die Daten
- * tragen; ohne Personen eine leere Liste.
+ * Penis (Maße je Person, paarweise zur Bezugsperson, Einordnung in die Referenzstudie, Zuwachs schlaff →
+ * erigiert, Reihenfolgewechsel, zuletzt Alltagsvergleiche), Füße, Gruppen-Fakten (Reihenfolge in der Runde
+ * vor Summen). Liefert nur Zeilen, die die Daten tragen; ohne Personen eine leere Liste.
  */
 export function commentary(input: CommentaryInput): CommentaryLine[] {
   const persons = input.persons;
@@ -1623,6 +2130,7 @@ export function commentary(input: CommentaryInput): CommentaryLine[] {
     long: input.formatLongLength ?? input.formatLength,
     vol: input.formatVolume,
     num: (n) => formatNumber(n, 1, tag),
+    fmt: (n, decimals) => formatNumber(n, decimals, tag),
     pick: (list, key) => list[hash(`${input.seed}|${input.tone}|${key}`) % list.length]!,
   };
   const lines = [
