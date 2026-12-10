@@ -119,6 +119,7 @@ export function accountRoutes(route: Router, app: AppContext): void {
         ageVerificationRef: age.reference ?? null,
         ...(bootstrap ? { role: 'admin' as const } : {}),
         ...(body.recovery ? { recovery: body.recovery } : {}),
+        ...(body.consents.ageDeclaration ? { ageDeclaration: body.consents.ageDeclaration } : {}),
       });
       const old = requestTokenHash(req);
       if (old) endSession(app, old);

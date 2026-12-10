@@ -1,17 +1,45 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { confirmAgeBeforeLoad, lengthInput, saveDraftAs, setLength, summaryText } from './helpers';
+import { confirmAgeBeforeLoad, lengthInput, passAgeGate, saveDraftAs, setLength, summaryText } from './helpers';
 
 test.describe('Erststart', () => {
   test('Altersabfrage blockiert den Inhalt bis zur Bestätigung @mobile', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Nur für Erwachsene' })).toBeVisible();
     await expect(page.getByTestId('age-confirm')).toBeDisabled();
+    // Ohne Geburtsdatum reicht das Häkchen nicht; unmögliche Daten werden erklärt
     await page.getByTestId('age-checkbox').check();
+    await expect(page.getByTestId('age-confirm')).toBeDisabled();
+    await page.getByTestId('age-birth-day').fill('31');
+    await page.getByTestId('age-birth-month').fill('2');
+    await page.getByTestId('age-birth-year').fill('1990');
+    await expect(page.getByTestId('age-birth-error')).toContainText('gibt es nicht');
+    await expect(page.getByTestId('age-confirm')).toBeDisabled();
+    await page.getByTestId('age-birth-day').fill('1');
+    await page.getByTestId('age-birth-month').fill('1');
     await page.getByTestId('age-confirm').click();
     await expect(page.getByTestId('measurement-summary')).toBeVisible();
     await page.reload();
     await expect(page.getByTestId('measurement-summary')).toBeVisible();
+    // Das Geburtsdatum bleibt nur lokal (für die Registrierung vorausgefüllt)
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('visu-settings') ?? '{}').state?.birthDate);
+    expect(stored).toBe('1990-01-01');
+  });
+
+  test('Altersabfrage: unter 18 → Hinweis und 24 Stunden Sperre auf dem Gerät', async ({ page }) => {
+    await page.goto('/');
+    const year = String(new Date().getFullYear() - 15);
+    await page.getByTestId('age-birth-day').fill('1');
+    await page.getByTestId('age-birth-month').fill('1');
+    await page.getByTestId('age-birth-year').fill(year);
+    await page.getByTestId('age-checkbox').check();
+    await page.getByTestId('age-confirm').click();
+    await expect(page.getByTestId('age-minor')).toBeVisible();
+    await expect(page.getByTestId('measurement-summary')).toHaveCount(0);
+    // Neu laden hilft nicht – kein schnelles Umtippen
+    await page.reload();
+    await expect(page.getByTestId('age-minor')).toBeVisible();
+    await expect(page.getByTestId('age-birth-day')).toHaveCount(0);
   });
 });
 
@@ -369,8 +397,7 @@ test.describe('Module', () => {
     await page.getByTestId('btn-delete-confirm').click();
     // Altersbestätigung wurde mit gelöscht → Altersabfrage erscheint sofort
     await expect(page.getByRole('heading', { name: 'Nur für Erwachsene' })).toBeVisible();
-    await page.getByTestId('age-checkbox').check();
-    await page.getByTestId('age-confirm').click();
+    await passAgeGate(page);
     await expect(page.getByTestId('storage-counts')).toContainText('0');
 
     await page.getByTestId('import-file').setInputFiles(file);

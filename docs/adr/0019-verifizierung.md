@@ -78,3 +78,22 @@ möglich sein (wenige Sekunden bis etwa eine Minute), sonst macht sie niemand.
 - Die Moderation sieht intime Bilder – Vier-Augen-Prinzip und Vertraulichkeitsverpflichtung sind organisatorisch
   festzulegen. Bildschirmfotos lassen sich technisch nicht verhindern (Wasserzeichen benennt die prüfende Person).
 - Wer mit der Moderation zusammenwirkt, kann einen falschen Wert bestätigen lassen – das Audit-Log macht es nachvollziehbar.
+
+## Ergänzung (0.15.0): Selbstauskunft mit Geburtsdatum als Altersprüfung der App
+
+**Entscheidung des Betreibers:** Ohne Drittanbieter und ohne Ausweisprüfung gilt für App und Community die
+Selbstauskunft (`AGE_VERIFICATION=self`, `VISU_ALLOW_SELF_AGE=1`):
+
+1. Erster Start: Geburtsdatum (drei beschriftete Zahlenfelder) + Versicherung „stimmt, mindestens 18“. Geprüft wird auf
+   dem Gerät (`domain/age/declaration.ts`, auch Schalttage und der Tag des 18. Geburtstags). Das Datum bleibt lokal.
+2. Zweite Stufe (Plausibilität) bei der Registrierung: Alter in Jahren muss zum Geburtsdatum passen.
+3. Unter 18: 24 Stunden Sperre auf dem Gerät (gegen schnelles Umtippen).
+4. Dokumentation: Der Server speichert die Kennung der versicherten Textfassung (`users.age_declaration`, Migration 5)
+   neben `consents_at`; im Datenexport enthalten. Kein Geburtsdatum auf dem Server (Datenminimierung).
+
+**Grenze:** `age_verified_at` bleibt bei der Selbstauskunft leer. Die Foto-Verifizierung intimer Maße setzt weiterhin
+eine echte Altersbestätigung voraus. Begründung: Penisgröße beschäftigt viele Jugendliche; mit bloßer Selbstauskunft
+würde die Moderation früher oder später Nacktfotos Minderjähriger ansehen. Das wäre strafbar (§ 184c StGB), und
+sofortiges Löschen danach ändert daran nichts. Ein Hinweis „bei Verdacht wird gemeldet“ schreckt ab, verhindert aber
+nicht, dass das Foto zuerst angesehen wird.
+

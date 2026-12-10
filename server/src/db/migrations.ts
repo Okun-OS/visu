@@ -337,4 +337,9 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE users ADD COLUMN recovery_sealed_key TEXT;
   ALTER TABLE users ADD COLUMN recovery_set_at TEXT;
   `,
+  // 5 – Selbstauskunft mit Geburtsdatum
+  `
+  -- Selbstauskunft mit Geburtsdatum: Kennung der versicherten Textfassung (kein Geburtsdatum)
+  ALTER TABLE users ADD COLUMN age_declaration TEXT;
+  `,
 ];

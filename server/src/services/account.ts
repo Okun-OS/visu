@@ -27,6 +27,8 @@ export interface NewAccount {
   role?: Role;
   /** Wiederherstellungsdaten (Kontomodus); ohne Angabe kein Wiederherstellungsschlüssel. */
   recovery?: RecoveryData;
+  /** Versicherte Textfassung der Selbstauskunft (z. B. `geburtsdatum-v1`); ohne Angabe `checkbox` (altes Häkchen). */
+  ageDeclaration?: string;
 }
 
 /** Sperrdatum „dauerhaft“ (z. B. bei Verdacht auf Minderjährige, ADR-0019); aufheben kann nur die Moderation. */
@@ -53,8 +55,8 @@ export async function createAccount(app: AppContext, a: NewAccount): Promise<Use
     app.db.run(
       `INSERT INTO users (id, pseudonym, pseudonym_key, role, auth_hash, auth_salt, enc_salt, public_key, sealed_key,
         age_verification, age_verification_ref, age_verified_at, age_method, recovery_hash, recovery_sealed_key, recovery_set_at,
-        consents_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        age_declaration, consents_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       a.pseudonym.trim(),
       pseudonymKey(a.pseudonym),
@@ -72,6 +74,8 @@ export async function createAccount(app: AppContext, a: NewAccount): Promise<Use
       recoveryHash,
       a.recovery ? JSON.stringify(a.recovery.encryptedPrivateKey) : null,
       a.recovery ? now : null,
+      // Dokumentation der Selbstauskunft: welche Versicherung wann (consents_at) abgegeben wurde – kein Geburtsdatum
+      a.ageDeclaration ?? 'checkbox',
       now,
       now,
     );
@@ -123,6 +127,7 @@ export function exportAccount(app: AppContext, userId: string): AccountExport {
       ageVerification: u.age_verification,
       ageVerifiedAt: u.age_verified_at,
       ageMethod: u.age_method,
+      ageDeclaration: u.age_declaration,
       recoverySetAt: u.recovery_set_at,
       premiumUntil: u.premium_until,
       suspendedUntil: u.suspended_until,

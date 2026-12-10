@@ -56,7 +56,7 @@ export function effectiveIterations(serverIterations: number | undefined): numbe
 export interface RegisterInput {
   pseudonym: string;
   password: string;
-  consents: { terms: true; sensitiveData: true; adult: true };
+  consents: { terms: true; sensitiveData: true; adult: true; ageDeclaration?: string };
   ageVerificationToken?: string;
   /** Einladungscode der geschlossenen Beta (nur wenn der Server ihn verlangt). */
   registrationCode?: string;

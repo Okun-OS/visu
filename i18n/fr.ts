@@ -76,7 +76,23 @@ const ageGate: Messages['ageGate'] = {
   privacy:
     ' toutes les saisies sont enregistrées sur cet appareil (IndexedDB). Ni suivi, ni publicité. Avec un compte, vos données ne sont sauvegardées que chiffrées de bout en bout – le serveur ne peut pas les lire. Seul ce que vous publiez ou exportez vous-même quitte l’appareil en clair.',
   noMedical: 'Aucun conseil ni diagnostic médical. Les modèles sont synthétiques et ne reconstituent aucune personne réelle.',
-  confirm18: 'J’ai au moins 18 ans.',
+  birthLegend: 'Date de naissance',
+  day: 'Jour',
+  month: 'Mois',
+  year: 'Année',
+  dayPlaceholder: 'JJ',
+  monthPlaceholder: 'MM',
+  yearPlaceholder: 'AAAA',
+  birthHint: 'Reste sur cet appareil et n’est pas transmise.',
+  declare: 'J’affirme que cette date de naissance est exacte et que j’ai au moins 18 ans.',
+  errors: {
+    incomplete: 'Veuillez indiquer le jour, le mois et l’année.',
+    invalid: 'Cette date n’existe pas.',
+    future: 'Cette date est dans le futur.',
+    implausible: 'Veuillez indiquer une vraie date de naissance.',
+  },
+  minorTitle: 'Visu est réservé aux adultes',
+  minorText: 'D’après votre date de naissance, vous n’avez pas encore 18 ans. Revenez volontiers une fois majeur·e.',
   continue: 'Accéder à l’application',
 };
 

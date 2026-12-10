@@ -6,7 +6,7 @@
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_MOCK_AGE_PORT, API_PORT } from '../../playwright.config';
-import { confirmAgeBeforeLoad } from './helpers';
+import { confirmAgeBeforeLoad, fillAdultDeclaration } from './helpers';
 
 const SERVER = `http://127.0.0.1:${API_PORT}`;
 const MOCK_AGE_SERVER = `http://127.0.0.1:${API_MOCK_AGE_PORT}`;
@@ -38,7 +38,7 @@ async function register(page: Page, pseudonym: string): Promise<void> {
   await page.getByTestId('register-password2').fill(PASSWORD);
   await page.getByTestId('register-consent-terms').check();
   await page.getByTestId('register-consent-sensitive').check();
-  await page.getByTestId('register-consent-adult').check();
+  await fillAdultDeclaration(page);
   await page.getByTestId('register-submit').click();
   // Wiederherstellungsschlüssel wird einmal angezeigt (modal) – als gespeichert bestätigen
   const recovery = page.locator('[data-testid="recovery-key-dialog"][open]');

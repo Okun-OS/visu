@@ -11,6 +11,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_ACCOUNT_PORT } from '../../playwright.config';
+import { fillAdultDeclaration } from './helpers';
 
 const SERVER = `http://127.0.0.1:${API_ACCOUNT_PORT}`;
 const PASSWORD = 'e2e-konto-passwort-lang-1';
@@ -121,7 +122,14 @@ test('registrieren (Wiederherstellungsschlüssel) → Modell übernehmen → gan
   await dialog.getByTestId('register-pseudonym').fill(name);
   await dialog.getByTestId('register-password').fill(PASSWORD);
   await dialog.getByTestId('register-password2').fill(PASSWORD);
-  await dialog.getByTestId('register-consent-adult').check();
+  // Zweite Stufe der Selbstauskunft: Das Alter in Jahren muss zum Geburtsdatum passen
+  await dialog.getByTestId('register-birth-day').fill('1');
+  await dialog.getByTestId('register-birth-month').fill('1');
+  await dialog.getByTestId('register-birth-year').fill('1990');
+  await dialog.getByTestId('register-age-years').fill('19');
+  await expect(dialog.getByTestId('register-age-mismatch')).toBeVisible();
+  await fillAdultDeclaration(dialog);
+  await expect(dialog.getByTestId('register-age-mismatch')).toHaveCount(0);
   await dialog.getByTestId('register-consent-terms').check();
   await dialog.getByTestId('register-consent-sensitive').check();
   // Kontomodus: die Einwilligung zur Verbindung gibt es im Formular

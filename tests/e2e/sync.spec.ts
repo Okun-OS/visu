@@ -9,7 +9,7 @@
  */
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { API_PORT } from '../../playwright.config';
-import { confirmAgeBeforeLoad, saveDraftAs } from './helpers';
+import { confirmAgeBeforeLoad, fillAdultDeclaration, saveDraftAs } from './helpers';
 
 const SERVER = `http://127.0.0.1:${API_PORT}`;
 const PASSWORD = 'e2e-sync-passwort-sehr-lang-7';
@@ -40,7 +40,7 @@ async function register(page: Page, pseudonym: string): Promise<void> {
   await page.getByTestId('register-password2').fill(PASSWORD);
   await page.getByTestId('register-consent-terms').check();
   await page.getByTestId('register-consent-sensitive').check();
-  await page.getByTestId('register-consent-adult').check();
+  await fillAdultDeclaration(page);
   await page.getByTestId('register-submit').click();
   // Wiederherstellungsschlüssel wird einmal angezeigt (modal) – als gespeichert bestätigen
   const recovery = page.locator('[data-testid="recovery-key-dialog"][open]');

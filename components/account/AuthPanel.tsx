@@ -6,6 +6,7 @@
  */
 import { KeyRound, LogIn, UserPlus } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { AGE_DECLARATION_VERSION, ageMatches, isAdult, splitBirthDate } from '@/domain/age/declaration';
 import { PseudonymSchema } from '@/domain/online/contract';
 import { errorText, useAction, useTC } from '@/components/community/common';
 import { isFlowMode, useServerInfo } from '@/components/community/useServerInfo';
@@ -17,6 +18,9 @@ import { ApiError } from '@/online/api';
 import { CryptoFailure, MIN_PASSWORD_LENGTH, passwordStrength } from '@/online/crypto';
 import { useApi } from '@/online/hooks';
 import { useOnline } from '@/online/session';
+import { BirthDateFields, checkBirthDate } from '@/components/shell/BirthDateFields';
+import { lockMinor, minorLocked } from '@/state/ageLock';
+import { useSettings } from '@/state/settings';
 import { applySession, type AuthMode, type AuthReason } from './authUi';
 import { useAccess } from './useAccess';
 
@@ -185,6 +189,19 @@ function RegisterForm({ onDone }: { onDone: AuthPanelProps['onDone'] }) {
   const [terms, setTerms] = useState(false);
   const [sensitive, setSensitive] = useState(false);
   const [adult, setAdult] = useState(false);
+  // Geburtsdatum aus der Altersabfrage vorausfüllen (bleibt auf dem Gerät; übertragen wird nur die Versicherung)
+  const [birth, setBirth] = useState(() => splitBirthDate(useSettings.getState().birthDate));
+  const birthParsed = checkBirthDate(birth);
+  const birthAdult = birthParsed.ok && isAdult(birthParsed.iso);
+  // Zweite Stufe: „Wie alt bist du?“ muss zum Geburtsdatum passen
+  const [ageYears, setAgeYears] = useState('');
+  const ageOk = birthParsed.ok ? ageMatches(birthParsed.iso, ageYears) : null;
+  const [minorLock, setMinorLock] = useState(() => minorLocked());
+  const birthMinor = birthParsed.ok && !birthAdult;
+  if (birthMinor && !minorLock) {
+    lockMinor();
+    setMinorLock(true);
+  }
   const [online, setOnline] = useState(false);
   const [token, setToken] = useState('');
   const [inviteCode, setInviteCode] = useState('');
@@ -201,6 +218,9 @@ function RegisterForm({ onDone }: { onDone: AuthPanelProps['onDone'] }) {
     terms &&
     sensitive &&
     adult &&
+    birthAdult &&
+    ageOk === true &&
+    !minorLock &&
     (!needsOnlineConsent || online) &&
     (!external || token.trim().length > 0) &&
     (!needsCode || inviteCode.trim().length > 0);
@@ -217,7 +237,7 @@ function RegisterForm({ onDone }: { onDone: AuthPanelProps['onDone'] }) {
           account.register(api, {
             pseudonym: name,
             password,
-            consents: { terms: true, sensitiveData: true, adult: true },
+            consents: { terms: true, sensitiveData: true, adult: true, ageDeclaration: AGE_DECLARATION_VERSION },
             ...(token.trim() ? { ageVerificationToken: token.trim() } : {}),
             ...(needsCode ? { registrationCode: inviteCode.trim() } : {}),
           }),
@@ -225,6 +245,7 @@ function RegisterForm({ onDone }: { onDone: AuthPanelProps['onDone'] }) {
         if (r.ok) {
           setPassword('');
           setPassword2('');
+          if (birthParsed.ok) useSettings.setState({ birthDate: birthParsed.iso });
           if (needsOnlineConsent) useOnline.setState({ consentAt: new Date().toISOString() });
           applySession(r.value, 'register');
           toast.success(ta.registered(r.value.me.user.pseudonym));
@@ -233,11 +254,6 @@ function RegisterForm({ onDone }: { onDone: AuthPanelProps['onDone'] }) {
       }}
     >
       <p className="small muted">{tp.registerIntro}</p>
-      {health?.ageVerification === 'self' && (
-        <div className="callout warning small" data-testid="register-age-self">
-          {ta.selfModeNote}
-        </div>
-      )}
       {isFlowMode(health?.ageVerification) && (
         <div className="callout info small" data-testid="register-age-flow">
           {tc.verification.age.afterRegister}
@@ -290,6 +306,34 @@ function RegisterForm({ onDone }: { onDone: AuthPanelProps['onDone'] }) {
       <p className="small faint">{ta.passwordHint}</p>
       <fieldset className="consents">
         <legend className="field-label">{ta.consentsHeading}</legend>
+        <BirthDateFields value={birth} onChange={setBirth} testIdPrefix="register-birth" hint={ta.birthHint} />
+        {(birthMinor || minorLock) && (
+          <p className="field-msg warning small" role="alert" style={{ margin: 0 }} data-testid="register-birth-minor">
+            {ta.birthMinor}
+          </p>
+        )}
+        <div className="field" style={{ maxWidth: '16rem' }}>
+          <label className="field-label" htmlFor={`${id}-age-years`}>
+            {ta.ageYears}
+          </label>
+          <input
+            id={`${id}-age-years`}
+            className="input"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={3}
+            autoComplete="off"
+            value={ageYears}
+            aria-invalid={ageOk === false ? true : undefined}
+            onChange={(e) => setAgeYears(e.target.value.replace(/[^0-9]/g, ''))}
+            data-testid="register-age-years"
+          />
+          {ageOk === false && !birthMinor && (
+            <span className="field-msg warning small" role="alert" data-testid="register-age-mismatch">
+              {ta.ageMismatch}
+            </span>
+          )}
+        </div>
         <label className="check-row wrap">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} data-testid="register-consent-adult" required />
           <span>{ta.consentAdult}</span>

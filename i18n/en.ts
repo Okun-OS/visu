@@ -76,7 +76,23 @@ const ageGate: Messages['ageGate'] = {
   privacy:
     ' All input is stored on this device (IndexedDB). No tracking, no ads. With an account your data is only backed up end-to-end encrypted – the server cannot read it. Only what you publish or export yourself leaves the device readable.',
   noMedical: 'No medical advice or diagnosis. Models are synthetic and not a reconstruction of real persons.',
-  confirm18: 'I am at least 18 years old.',
+  birthLegend: 'Date of birth',
+  day: 'Day',
+  month: 'Month',
+  year: 'Year',
+  dayPlaceholder: 'DD',
+  monthPlaceholder: 'MM',
+  yearPlaceholder: 'YYYY',
+  birthHint: 'Stays on this device and is not sent anywhere.',
+  declare: 'I confirm that this date of birth is correct and that I am at least 18 years old.',
+  errors: {
+    incomplete: 'Please enter day, month and year.',
+    invalid: 'This date does not exist.',
+    future: 'This date is in the future.',
+    implausible: 'Please enter a real date of birth.',
+  },
+  minorTitle: 'Visu is for adults only',
+  minorText: 'According to your date of birth you are not 18 yet. You are welcome back once you are an adult.',
   continue: 'Continue to the application',
 };
 

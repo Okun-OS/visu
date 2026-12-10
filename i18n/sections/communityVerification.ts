@@ -56,7 +56,7 @@ const de = {
     state: 'Zustand',
     reference: 'Längenbezug',
     consent:
-      'Ich willige ausdrücklich ein (Art. 9 Abs. 2 lit. a DSGVO), dass dieses Foto Ende-zu-Ende verschlüsselt an die Moderation übermittelt und dort angesehen wird. Es wird nach der Entscheidung, spätestens nach 14 Tagen, gelöscht. Das Foto zeigt nur mich, und ich bin volljährig.',
+      'Ich willige ausdrücklich ein (Art. 9 Abs. 2 lit. a DSGVO), dass dieses Foto Ende-zu-Ende verschlüsselt an die Moderation übermittelt und dort angesehen wird. Es wird nach der Entscheidung, spätestens nach 14 Tagen, gelöscht. Das Foto zeigt nur mich, und ich bin volljährig. Mir ist bekannt: Bei Verdacht auf Minderjährigkeit wird das Konto dauerhaft gesperrt und der Fall gemeldet.',
     sending: 'Wird verschlüsselt und gesendet …',
     mineHeading: 'Meine Einreichungen',
     mineEmpty: 'Noch keine Einreichungen.',
@@ -162,7 +162,7 @@ const en: Section = {
     state: 'State',
     reference: 'Length reference',
     consent:
-      'I expressly consent (Art. 9(2)(a) GDPR) to this photo being sent end-to-end encrypted to the moderators and viewed by them. It is deleted after the decision, after 14 days at the latest. The photo shows only me, and I am of age.',
+      'I expressly consent (Art. 9(2)(a) GDPR) to this photo being sent end-to-end encrypted to the moderators and viewed by them. It is deleted after the decision, after 14 days at the latest. The photo shows only me, and I am of age. I understand that if a minor is suspected, the account is suspended permanently and the case is reported.',
     sending: 'Encrypting and sending …',
     mineHeading: 'My submissions',
     mineEmpty: 'No submissions yet.',
@@ -265,7 +265,7 @@ const fr: Section = {
     state: 'État',
     reference: 'Référence de longueur',
     consent:
-      'Je consens expressément (art. 9, par. 2, point a, RGPD) à ce que cette photo soit transmise chiffrée de bout en bout à la modération et consultée par elle. Elle est supprimée après la décision, au plus tard après 14 jours. La photo ne montre que moi et je suis majeur·e.',
+      'Je consens expressément (art. 9, par. 2, point a, RGPD) à ce que cette photo soit transmise chiffrée de bout en bout à la modération et consultée par elle. Elle est supprimée après la décision, au plus tard après 14 jours. La photo ne montre que moi et je suis majeur·e. Je sais qu’en cas de soupçon de minorité, le compte est suspendu définitivement et le cas est signalé.',
     sending: 'Chiffrement et envoi …',
     mineHeading: 'Mes soumissions',
     mineEmpty: 'Aucune soumission pour l’instant.',

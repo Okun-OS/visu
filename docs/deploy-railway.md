@@ -42,7 +42,7 @@ Pflicht:
 | `VISU_SERVER_SECRET` | 64 zufällige Hex-Zeichen, z. B. `openssl rand -hex 32` | Schein-Salze bleiben über Neustarts gleich (keine Kontoaufzählung) |
 | `VISU_REGISTRATION_CODES` | ein oder mehrere Codes, kommagetrennt, je ≥ 12 Zeichen – **oder leer** | **Geschlossene Beta**: Registrierung nur mit Code (das Formular zeigt dann ein Feld „Einladungscode“). **Leer lassen = offene Registrierung** (jede Person kann ein kostenloses Konto anlegen) |
 | `VISU_BOOTSTRAP_ADMINS` | dein Pseudonym, z. B. `Chefin` (3–24 Zeichen, Beginn mit Buchstabe, nur Buchstaben/Ziffern/`._-`; reserviert und daher unzulässig: admin, moderator, visu, support, system, team …) | Dieses Konto wird bei der Registrierung Admin (nur solange es noch keinen Admin gibt) |
-| `VISU_ALLOW_SELF_AGE` | `1` | Nur für die geschlossene Beta: Alter per Selbstauskunft. Für den öffentlichen Betrieb stattdessen eine echte Altersbestätigung (`AGE_VERIFICATION=oidc`, Abschnitt 8) |
+| `VISU_ALLOW_SELF_AGE` | `1` | Bewusste Entscheidung des Betreibers: Alter per **Selbstauskunft** (Geburtsdatum, Versicherung, Plausibilitätsfrage; Abschnitt 8). Ohne diese Variable startet der Server im Produktionsbetrieb nur mit echter Altersbestätigung (`AGE_VERIFICATION=oidc`) |
 
 Schon im Dockerfile gesetzt (nur bei Bedarf überschreiben):
 
@@ -67,8 +67,8 @@ Alle weiteren Variablen: `server/README.md`.
 *Settings → Deploy → Healthcheck Path* = `/api/v1/health`. Railway schaltet eine neue Version erst frei, wenn dieser
 Pfad mit 2xx antwortet. Antwort z. B. `{"ok":true,"ageVerification":"self","version":"0.12.0","registration":"open","accountRequired":true}`.
 
-Startet der Dienst nicht, zeigt das Deploy-Log den Grund (z. B. „Start verweigert: AGE_VERIFICATION=self ist im
-Produktionsbetrieb nicht zulässig“ → `VISU_ALLOW_SELF_AGE=1` für die Beta setzen).
+Startet der Dienst nicht, zeigt das Deploy-Log den Grund (z. B. „Start verweigert: AGE_VERIFICATION=self …“ →
+`VISU_ALLOW_SELF_AGE=1` setzen, wenn die Selbstauskunft gewollt ist).
 
 ## 5. Erste Schritte nach dem Deploy
 
@@ -103,15 +103,17 @@ npm run start:railway
 
 ## 8. Altersbestätigung und Foto-Verifizierung (optional, standardmäßig aus – ADR-0019)
 
-> **Kontomodus und Alter:** Bei der Registrierung bestätigen Besucher ihr Alter nur per **Selbstauskunft**
-> (`AGE_VERIFICATION=self` mit `VISU_ALLOW_SELF_AGE=1`). Das genügt **nur für geschlossene Tests**. Vor einem
-> **öffentlichen Start** einen echten Altersprüfdienst anbinden (`AGE_VERIFICATION=oidc`, Abschnitt unten) und
-> `VISU_AGE_GATE=all` (Standard) belassen: Dann ist die Community erst nach bestätigtem Alter nutzbar;
-> `VISU_ALLOW_SELF_AGE` danach entfernen. Zusätzlich juristische Prüfung (JMStV: geschlossene Benutzergruppe für
-> Inhalte nur für Erwachsene – ob schon „Modell bauen“ ohne Konto darunter fällt, gehört zur Prüfung).
+> **Selbstauskunft (`AGE_VERIFICATION=self` mit `VISU_ALLOW_SELF_AGE=1`):** Beim ersten Start Geburtsdatum +
+> Versicherung, bei der Registrierung zusätzlich das Alter in Jahren (muss zum Geburtsdatum passen); unter 18 → 24 Stunden
+> Sperre auf dem Gerät. Der Server dokumentiert je Konto, welche Versicherung wann abgegeben wurde (`age_declaration`,
+> `consents_at`), aber kein Geburtsdatum. **Rechtlich:** Eine Selbstauskunft ist keine Altersverifikation nach JMStV
+> und verlagert die Verantwortung nicht auf die Nutzer. Sie genügt nur, wenn die Inhalte nicht als pornografisch
+> (geschlossene Benutzergruppe) eingestuft werden – das gehört in die juristische Prüfung (z. B. FSM oder
+> Medienrechtsanwalt). **Foto-Verifizierung intimer Maße** bleibt ohne echte Altersprüfung gesperrt: Sonst bekäme die
+> Moderation früher oder später Nacktfotos Minderjähriger zu sehen.
 
-Für den öffentlichen Betrieb ersetzt eine **echte Altersbestätigung** die Selbstauskunft (`VISU_ALLOW_SELF_AGE` dann
-entfernen). Die Person registriert sich wie bisher und tippt danach in *Konto* auf **„Alter bestätigen (dauert ca. 1
+Wer statt der Selbstauskunft eine **echte Altersbestätigung** will (Pflicht für die Foto-Verifizierung), bindet einen
+Dienst an (`VISU_ALLOW_SELF_AGE` dann entfernen). Die Person registriert sich wie bisher und tippt danach in *Konto* auf **„Alter bestätigen (dauert ca. 1
 Minute)“**; der Browser wechselt zum Altersprüfdienst und kommt zurück. Gespeichert werden nur Zeitpunkt und Dienst.
 
 ### Welche Verfahren? (neutral, keine Empfehlung)

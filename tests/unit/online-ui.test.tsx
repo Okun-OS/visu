@@ -171,7 +171,7 @@ describe('Melden', () => {
 });
 
 describe('Einstellungen: Online-Funktionen', () => {
-  it('Adresse prüfen, Testbetrieb anzeigen, nur mit Einwilligung einschalten', async () => {
+  it('Adresse prüfen, Selbstauskunft anzeigen, nur mit Einwilligung einschalten', async () => {
     handler = (m, p) => (p === '/health' ? { status: 200, body: { ok: true, ageVerification: 'self' } } : { status: 404 });
     render(<OnlineSettings />);
     const input = screen.getByTestId('online-server-url') as HTMLInputElement;
@@ -181,7 +181,7 @@ describe('Einstellungen: Online-Funktionen', () => {
 
     fireEvent.change(input, { target: { value: `${SERVER}/` } });
     fireEvent.click(screen.getByTestId('online-health-check'));
-    expect(await screen.findByTestId('online-age-self-warning')).toBeTruthy();
+    expect(await screen.findByTestId('online-age-self-info')).toBeTruthy();
     expect(requests.at(-1)).toMatchObject({ method: 'GET', path: '/health' });
 
     const sw = screen.getByTestId('online-enable').querySelector('input') as HTMLInputElement;

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AccountExportSchema, PublicProfileSchema } from '@/domain/online/contract';
-import { Client, cardInput, makeApp, user, type TestEnv } from './helpers';
+import { Client, cardInput, makeApp, registerBody, user, type TestEnv } from './helpers';
 
 let env: TestEnv;
 let anna: Client;
@@ -157,5 +157,31 @@ describe('Konto löschen', () => {
     const db = env.app.visu.db;
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM groups')!.n).toBe(0);
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM threads')!.n).toBe(0);
+  });
+});
+
+describe('Selbstauskunft zum Alter (Geburtsdatum)', () => {
+  it('dokumentiert die versicherte Textfassung und den Zeitpunkt – ohne Geburtsdatum', async () => {
+    const cara = await new Client(env.app).register('Cara', {
+      consents: { terms: true, sensitiveData: true, adult: true, ageDeclaration: 'geburtsdatum-alter-v1' },
+    } as never);
+    const data = AccountExportSchema.parse((await cara.raw('GET', '/me/export')).json());
+    expect(data.account.ageDeclaration).toBe('geburtsdatum-alter-v1');
+    expect(data.account.consentsAt).toBeTruthy();
+    expect(data.account.ageVerifiedAt ?? null).toBeNull(); // Selbstauskunft ist keine Altersverifikation
+    expect(JSON.stringify(data)).not.toMatch(/birth|geburt(?!sdatum-alter)/i);
+  });
+
+  it('ältere App-Versionen ohne Kennung: „checkbox“', async () => {
+    const data = AccountExportSchema.parse((await anna.raw('GET', '/me/export')).json());
+    expect(data.account.ageDeclaration).toBe('checkbox');
+  });
+
+  it('lehnt ungültige Kennungen ab', async () => {
+    const res = await new Client(env.app).post('/auth/register', {
+      ...registerBody('Dora'),
+      consents: { terms: true, sensitiveData: true, adult: true, ageDeclaration: 'Geburtsdatum 1.1.1990' },
+    });
+    expect(res.status).toBe(400);
   });
 });

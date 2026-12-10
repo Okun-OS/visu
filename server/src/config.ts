@@ -323,14 +323,15 @@ export function startupPolicy(config: ServerConfig): { error: string | null; war
     if (config.production && !config.allowSelfAgeInProduction) {
       return {
         error:
-          'AGE_VERIFICATION=self ist im Produktionsbetrieb nicht zulässig. Altersverifikationsdienst anbinden (AGE_VERIFICATION=oidc, provider oder external) ' +
-          'oder – nur für geschlossene Tests – VISU_ALLOW_SELF_AGE=1 setzen.',
+          'AGE_VERIFICATION=self (Selbstauskunft mit Geburtsdatum) ist im Produktionsbetrieb nur als bewusste Entscheidung des Betreibers zulässig: ' +
+          'VISU_ALLOW_SELF_AGE=1 setzen oder einen Altersverifikationsdienst anbinden (AGE_VERIFICATION=oidc, provider oder external).',
         warnings,
       };
     }
     warnings.push(
-      'Altersprüfung nur per Selbstauskunft (AGE_VERIFICATION=self). Nicht für einen öffentlichen Betrieb geeignet (JMStV) – ' +
-        'vor Veröffentlichung einen Altersverifikationsdienst anbinden.',
+      'Altersprüfung per Selbstauskunft (AGE_VERIFICATION=self: Geburtsdatum, Versicherung, Plausibilitätsfrage). Das ist keine ' +
+        'Altersverifikation im Sinne des JMStV – rechtliche Einordnung durch den Betreiber (docs/deploy-railway.md). ' +
+        'Foto-Verifizierung intimer Maße bleibt ohne echte Altersprüfung gesperrt.',
     );
   }
   if (config.production && !config.cookieSecure) warnings.push('COOKIE_SECURE ist im Produktionsbetrieb ausgeschaltet – Sitzungs-Cookies ohne Secure-Attribut.');

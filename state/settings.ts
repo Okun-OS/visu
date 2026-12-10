@@ -41,6 +41,8 @@ export interface SettingsState {
   studioView: StudioView;
   studioFilter: StudioFilter;
   ageConfirmedAt: string | null;
+  /** Selbst angegebenes Geburtsdatum (`JJJJ-MM-TT`), nur auf diesem Gerät; wird nicht synchronisiert und nicht übertragen. */
+  birthDate: string | null;
   setStudioView: (v: StudioView) => void;
   setStudioFilter: (f: StudioFilter) => void;
   setLanguage: (l: Locale) => void;
@@ -49,7 +51,8 @@ export interface SettingsState {
   setTheme: (t: ThemePreference) => void;
   setDisplayMode: (m: DisplayMode) => void;
   toggle: (key: 'showGrid' | 'showDimensions' | 'showCenterline' | 'showBodyContext' | 'highQuality' | 'useTemplateModel') => void;
-  confirmAge: () => void;
+  /** Volljährigkeit versichert (mit Geburtsdatum aus der Altersabfrage). */
+  confirmAge: (birthDate?: string) => void;
   resetAll: () => void;
 }
 
@@ -70,6 +73,7 @@ const DEFAULTS = {
   studioView: 'detail' as StudioView,
   studioFilter: 'all' as StudioFilter,
   ageConfirmedAt: null as string | null,
+  birthDate: null as string | null,
 };
 
 export const SETTINGS_STORAGE_KEY = 'visu-settings';
@@ -86,7 +90,7 @@ export const useSettings = create<SettingsState>()(
       setTheme: (theme) => set({ theme }),
       setDisplayMode: (displayMode) => set({ displayMode }),
       toggle: (key) => set((s) => ({ [key]: !s[key] }) as Partial<SettingsState>),
-      confirmAge: () => set({ ageConfirmedAt: new Date().toISOString() }),
+      confirmAge: (birthDate) => set({ ageConfirmedAt: new Date().toISOString(), ...(birthDate ? { birthDate } : {}) }),
       // Sprache bleibt beim Zurücksetzen erhalten (sonst wäre die Bestätigung unlesbar).
       resetAll: () => set((s) => ({ ...DEFAULTS, language: s.language, languageChosen: s.languageChosen })),
     }),
@@ -94,7 +98,7 @@ export const useSettings = create<SettingsState>()(
       name: SETTINGS_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ language, languageChosen, unitSystem, girthInput, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, useTemplateModel, studioView, studioFilter, ageConfirmedAt }) => ({
+      partialize: ({ language, languageChosen, unitSystem, girthInput, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, useTemplateModel, studioView, studioFilter, ageConfirmedAt, birthDate }) => ({
         language,
         languageChosen,
         unitSystem,
@@ -110,6 +114,7 @@ export const useSettings = create<SettingsState>()(
         studioView,
         studioFilter,
         ageConfirmedAt,
+        birthDate,
       }),
     },
   ),

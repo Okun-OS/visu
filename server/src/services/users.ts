@@ -27,6 +27,8 @@ export interface UserRow {
   recovery_hash: string | null;
   recovery_sealed_key: string | null;
   recovery_set_at: string | null;
+  /** Versicherte Textfassung der Selbstauskunft (`checkbox` = altes Häkchen; null bei Konten vor Migration 5). */
+  age_declaration: string | null;
   consents_at: string;
   created_at: string;
 }

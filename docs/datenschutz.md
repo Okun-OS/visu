@@ -90,7 +90,18 @@ Teilnahmen.
 
 ## Altersbeschränkung
 
-Beim ersten Start ist eine Bestätigung der Volljährigkeit erforderlich (lokal gespeichert, keine Verifikation).
+Beim ersten Start ist eine **Selbstauskunft** nötig: Geburtsdatum (Tag, Monat, Jahr) und die Versicherung, dass es
+stimmt und man mindestens 18 ist. Das Geburtsdatum bleibt **nur auf dem Gerät** (Einstellungen im Browser, nicht
+synchronisiert, nicht übertragen; „Alle lokalen Daten löschen“ entfernt es) und füllt das Registrierungsformular vor.
+Ergibt es ein Alter unter 18, zeigt die App 24 Stunden lang nur den Hinweis „nur für Erwachsene“ (lokale Sperre,
+`visu-age-minor-until`).
+
+Bei der **Registrierung** gibt man das Geburtsdatum (vorausgefüllt) und zusätzlich das Alter in Jahren an; beides
+muss zusammenpassen (Plausibilitätsfrage). Der Server speichert **kein Geburtsdatum**, sondern nur die Kennung der
+versicherten Textfassung (`users.age_declaration`, z. B. `geburtsdatum-alter-v1`) und den Zeitpunkt der Einwilligungen
+(`consents_at`) – als Nachweis, dass und wann die Volljährigkeit versichert wurde (im Datenexport enthalten). Das ist
+**keine Altersverifikation**: Die Foto-Verifizierung intimer Maße bleibt an eine echte Altersprüfung gebunden
+(ADR-0019).
 Wettbewerbe verlangen beim Anlegen und bei jeder Teilnahme eine Bestätigung der Volljährigkeit und eine Einwilligung.
 
 ## Optionale Online-Funktionen (ab 0.9, ADR-0018)

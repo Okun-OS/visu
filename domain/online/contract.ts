@@ -114,6 +114,11 @@ export const ConsentSchema = z.object({
   sensitiveData: z.literal(true),
   /** Bestätigung, volljährig (18+) zu sein. */
   adult: z.literal(true),
+  /**
+   * Ergänzung (Selbstauskunft mit Geburtsdatum): Kennung der versicherten Textfassung, z. B. `geburtsdatum-v1`.
+   * Das Geburtsdatum selbst wird nie übertragen. Fehlt bei älteren App-Versionen (dann nur das Häkchen).
+   */
+  ageDeclaration: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
 });
 
 /**
@@ -662,6 +667,8 @@ export const AccountExportSchema = z.object({
     /** Ergänzung (ADR-0019): Zeitpunkt und Anbieter (Host) einer echten Altersbestätigung. */
     ageVerifiedAt: iso().nullable().optional(),
     ageMethod: z.string().nullable().optional(),
+    /** Ergänzung (Selbstauskunft): versicherte Textfassung bei der Registrierung (`checkbox` = altes Häkchen). */
+    ageDeclaration: z.string().nullable().optional(),
     /** Ergänzung (Kontomodus): Zeitpunkt, zu dem der Wiederherstellungsschlüssel hinterlegt wurde. */
     recoverySetAt: iso().nullable().optional(),
     premiumUntil: iso().nullable(),

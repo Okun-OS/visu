@@ -78,7 +78,23 @@ const ageGate = {
   privacy:
     ' Alle Eingaben werden auf diesem Gerät gespeichert (IndexedDB). Kein Tracking, keine Werbung. Mit einem Konto werden deine Daten nur Ende-zu-Ende-verschlüsselt gesichert – der Server kann sie nicht lesen. Lesbar verlässt das Gerät nur, was du selbst veröffentlichst oder exportierst.',
   noMedical: 'Keine medizinische Beratung oder Diagnose. Modelle sind synthetisch und keine Rekonstruktion realer Personen.',
-  confirm18: 'Ich bin mindestens 18 Jahre alt.',
+  birthLegend: 'Geburtsdatum',
+  day: 'Tag',
+  month: 'Monat',
+  year: 'Jahr',
+  dayPlaceholder: 'TT',
+  monthPlaceholder: 'MM',
+  yearPlaceholder: 'JJJJ',
+  birthHint: 'Bleibt auf diesem Gerät und wird nicht übertragen.',
+  declare: 'Ich versichere, dass dieses Geburtsdatum stimmt und ich mindestens 18 Jahre alt bin.',
+  errors: {
+    incomplete: 'Bitte Tag, Monat und Jahr angeben.',
+    invalid: 'Dieses Datum gibt es nicht.',
+    future: 'Das Datum liegt in der Zukunft.',
+    implausible: 'Bitte ein echtes Geburtsdatum angeben.',
+  },
+  minorTitle: 'Visu ist nur für Erwachsene',
+  minorText: 'Laut deiner Angabe bist du noch nicht 18. Komm gern wieder, wenn du volljährig bist.',
   continue: 'Weiter zur Anwendung',
 };
 

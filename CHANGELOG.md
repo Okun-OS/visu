@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.15.0 – 2026-12-10 (Altersprüfung: Selbstauskunft mit Geburtsdatum)
+
+### Hinzugefügt
+- **Altersabfrage mit Geburtsdatum**: beim ersten Start Tag/Monat/Jahr (drei beschriftete Felder) und die Versicherung,
+  dass es stimmt und man mindestens 18 ist; unmögliche Daten werden erklärt. Das Geburtsdatum bleibt auf dem Gerät
+- **Zweite Stufe bei der Registrierung**: Geburtsdatum (vorausgefüllt) plus „Wie alt bist du?“ – muss zusammenpassen
+- **Unter 18**: Hinweis „nur für Erwachsene“ und 24 Stunden Sperre auf dem Gerät (kein schnelles Umtippen)
+- **Dokumentation der Versicherung** auf dem Server: Kennung der versicherten Textfassung (`age_declaration`,
+  Migration 5) neben dem Zeitpunkt der Einwilligungen, im Datenexport enthalten – kein Geburtsdatum auf dem Server
+- Hinweis in Nutzungsbedingungen und Verifizierung: Bei Verdacht auf Minderjährigkeit wird das Konto dauerhaft gesperrt
+  und der Fall gemeldet
+
+### Geändert
+- Selbstauskunft ist eine bewusst wählbare Betriebsart (`AGE_VERIFICATION=self` + `VISU_ALLOW_SELF_AGE=1`); die
+  Hinweise „Testbetrieb“ entfallen (bleiben nur beim Testanbieter `mock`)
+- Foto-Verifizierung intimer Maße bleibt an eine echte Altersbestätigung gebunden (ADR-0019, Ergänzung)
+
 ## 0.14.0 – 2026-12-10 (Konten: „Modell bauen“ kostenlos, alles andere mit Konto, verschlüsselte Synchronisation)
 
 ### Hinzugefügt
