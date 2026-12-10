@@ -11,6 +11,8 @@ export function Dialog({
   children,
   footer,
   dismissible = true,
+  className,
+  testId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -18,6 +20,9 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
   dismissible?: boolean;
+  /** Zusätzliche Klasse (z. B. breiter Dialog). */
+  className?: string;
+  testId?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useT();
@@ -30,8 +35,9 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={className ? `dialog ${className}` : 'dialog'}
       aria-labelledby="dialog-title"
+      data-testid={testId}
       onCancel={(e) => {
         e.preventDefault();
         if (dismissible) onClose();

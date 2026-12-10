@@ -15,6 +15,7 @@ import type { Achieved } from '@/rendering/human/humanModel';
 import { LengthField } from '@/components/ui/LengthField';
 import { NumberField } from '@/components/ui/NumberField';
 import { Segmented } from '@/components/ui/Segmented';
+import { FieldEvidence } from '@/components/verification/FieldEvidence';
 import { useLocale, useT } from '@/i18n';
 import { Section } from './Section';
 
@@ -68,6 +69,7 @@ export function BodySections({
           sliderMaxMm={2300}
           issues={iss('heightMm')}
           onChange={(v) => setBody('heightMm', v)}
+          extra={<FieldEvidence target={{ kind: 'bodyHeight' }} content={content} update={update} unitSystem={unitSystem} />}
         />
         <NumberField label={t.fields.weight} optional value={b.weightKg} min={40} max={160} step={0.5} unit="kg" issues={iss('weightKg')} onChange={(v) => setBody('weightKg', v)} />
         <div className="field">

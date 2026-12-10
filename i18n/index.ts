@@ -20,6 +20,7 @@ import { library } from './sections/library';
 import { settings } from './sections/settings';
 import { statistics } from './sections/statistics';
 import { studio } from './sections/studio';
+import { verification } from './sections/verification';
 
 const CORE: Record<Locale, CoreMessages> = { de, en, fr };
 type SectionCatalogs = {
@@ -31,6 +32,7 @@ type SectionCatalogs = {
   library: typeof library;
   settings: typeof settings;
   community: typeof community;
+  verification: typeof verification;
 };
 type Sections = { [K in keyof SectionCatalogs]: SectionCatalogs[K]['de'] };
 
@@ -47,6 +49,7 @@ function build(l: Locale): Messages {
     library: library[l],
     settings: settings[l],
     community: community[l],
+    verification: verification[l],
   };
 }
 

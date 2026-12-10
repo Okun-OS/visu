@@ -7,6 +7,7 @@ import { heightRatio, type ModelMetrics } from '@/domain/model/metrics';
 import { formatLength, formatPercent, formatVolume, lengthUnitFor, type UnitSystem } from '@/domain/units';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { ProvenanceBadge } from '@/components/ui/ProvenanceBadge';
+import { EvidenceBadge } from '@/components/verification/EvidenceBadge';
 import { useT } from '@/i18n';
 import { directionLabel } from '@/i18n/format';
 
@@ -59,7 +60,8 @@ export function MeasurementSummary({
             <dl className="kv">
               <dt>
                 {ts.lengthInput}
-                <InfoTip text={ts.lengthInputHelp(e.lengthRef[p.lengthReference], e.lengthPath[p.lengthPath])} />
+                <InfoTip text={ts.lengthInputHelp(e.lengthRef[p.lengthReference], e.lengthPath[p.lengthPath])} />{' '}
+                <EvidenceBadge content={content} target={{ kind: 'penisLength' }} unit={unit} testId="sum-evidence-length" />
               </dt>
               <dd data-testid="sum-length">{L(content.measurements.lengthMm)}</dd>
               <dt>{ts.visibleChord}</dt>
@@ -103,7 +105,9 @@ export function MeasurementSummary({
                 <tbody>
                   {metrics.crossSections.map((c) => (
                     <tr key={c.position}>
-                      <td>{e.circPos[c.position]}</td>
+                      <td>
+                        {e.circPos[c.position]} <EvidenceBadge content={content} target={{ kind: 'penisGirth', position: c.position }} unit={unit} testId={`sum-evidence-girth-${c.position}`} />
+                      </td>
                       <td className="num" data-testid={`sum-circ-${c.position}`}>
                         {L(c.circumferenceMm)}
                       </td>

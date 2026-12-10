@@ -1,6 +1,6 @@
 # Datenschutz und Datensicherheit
 
-Stand: 2026-12-08 · gilt für den lokalen MVP (Phasen 1–5)
+Stand: 2026-12-10 · gilt für den lokalen MVP (Phasen 1–5)
 
 ## Grundsätze
 
@@ -18,7 +18,7 @@ Stand: 2026-12-08 · gilt für den lokalen MVP (Phasen 1–5)
 
 | Daten | Ort | Inhalt |
 |---|---|---|
-| Profile | IndexedDB `visu` → `profiles` | Alias, Messwerte, Protokoll, Körper- und Darstellungsparameter |
+| Profile | IndexedDB `visu` → `profiles` | Alias, Messwerte, Protokoll, Körper- und Darstellungsparameter; optional je Wert ein Nachweis („foto-gemessen“/„verifiziert“: Art, Wert, Datum – **kein** Foto) |
 | Vergleiche | IndexedDB → `comparisons` | Profil-IDs, Ansicht, Referenzobjekte |
 | Kalibrierungen | IndexedDB → `calibrations` | px/mm, Pixelverhältnis, Bildschirmgröße |
 | Wettbewerbe, Einträge | IndexedDB → `competitions`, `entries` | Regeln, Pseudonym, **ein** freigegebener Wert, Einwilligungszeitpunkt; nur falls benötigt und ausdrücklich freigegeben: Körpergröße (Größenklassen), Team-Name; beim Schätz-Duell lokal Zielwert + Salz der veranstaltenden Person |
@@ -28,6 +28,31 @@ Stand: 2026-12-08 · gilt für den lokalen MVP (Phasen 1–5)
 | Studio-Entwurf | localStorage `visu-editor-draft` | aktueller, ungespeicherter Entwurf (damit ein Neuladen nichts verliert) |
 | Vergleichsauswahl | localStorage `visu-compare-selection` | Profil-IDs |
 | App-Dateien (offline) | Cache Storage `visu-<version>` | nur statische App-Dateien, **keine** Nutzerdaten |
+
+## Foto-Messung („Mit Foto messen“)
+
+Körpergröße, Penislänge und -umfang lassen sich im Studio aus einem Foto mit Zollstock, Lineal bzw. Maßband messen.
+
+- **Auswertung nur auf dem Gerät:** Das Foto wird ausschließlich im Arbeitsspeicher des Browsers ausgewertet. Diese
+  Funktion lädt nichts hoch; die Live-Kamera (`getUserMedia`, Rückkamera) wird beim Verlassen des Schritts bzw.
+  Schließen des Dialogs gestoppt.
+- **Ohne Metadaten:** Jedes Foto (Live-Kamera, Kamera-App oder Galerie) wird sofort über ein Canvas neu als JPEG
+  codiert. EXIF, GPS-Position, Geräteangaben und eingebettete Vorschaubilder gehen dabei verloren.
+- **Nie gespeichert:** Das Foto landet weder in IndexedDB noch im localStorage, im Cache oder auf einem Server.
+  Die Objekt-URL zur Anzeige wird beim Schließen freigegeben. Nach „Übernehmen“ liegen Messung und Foto nur im
+  Sitzungsspeicher (`state/photoMeasurements.ts`, Arbeitsspeicher), damit man es optional zur Verifizierung einreichen
+  kann; Schließen oder Neuladen der App verwirft beides. „Verwerfen“ verwirft sofort.
+- **Gespeichert wird nur das Ergebnis:** Wert im Profil und der Nachweis „foto-gemessen“ (Art, Wert, Datum,
+  bei Penismaßen die Messbedingungen). Messpunkte, Maßstab und Bildgröße werden nicht im Profil gespeichert.
+  Der Studio-Entwurf im localStorage enthält dieselben Angaben (ohne Foto).
+- **Keine Werte in Logs:** Es gibt keine Protokollierung von Messwerten (Architekturtest gegen `console.log`).
+- **Hinweis im Dialog:** Bei Penismaßen wird empfohlen, so zu fotografieren, dass kein Gesicht und nichts
+  Identifizierendes zu sehen ist.
+- **Veraltete Nachweise:** Wird ein foto-gemessener Wert später von Hand geändert, gilt der Nachweis nicht mehr
+  („Foto-Messung veraltet“) und wird beim Speichern entfernt.
+- Lokale Nachweise sind Angaben auf dem eigenen Gerät (eine Exportdatei ließe sich bearbeiten). Eine vertrauenswürdige
+  Bestätigung („verifiziert“) kann nur die optionale Moderation liefern; die Einreichung ist eine eigene, ausdrücklich
+  auszulösende Funktion mit Ende-zu-Ende-Verschlüsselung (siehe `domain/verification/types.ts`).
 
 ## Trennung Profil ↔ Wettbewerb
 

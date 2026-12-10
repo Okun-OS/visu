@@ -21,6 +21,7 @@ import {
   MeasurementsSchema,
   ProvenanceSchema,
   ShapeSchema,
+  ValueVerificationSchema,
   type ProfileContent,
 } from './schema';
 
@@ -46,6 +47,7 @@ const ContentSchema = z.object({
   bodyParameters: BodyParametersSchema,
   appearance: AppearanceSchema,
   provenance: ProvenanceSchema,
+  verifications: z.array(ValueVerificationSchema).max(24).optional(),
 });
 
 export interface ValidationOptions {
