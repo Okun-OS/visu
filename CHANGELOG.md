@@ -28,6 +28,10 @@
 - Einstellungen: gehostet ohne Server-Adresse und Schalter (nur Anzeige der Verbindung); im Kontomodus abgemeldet nur
   Sprache, Einheiten/Darstellung und Altersbestätigung
 - Passworthinweis: „kein Zurücksetzen“ ersetzt durch den Wiederherstellungsschlüssel
+- Kontomenü: Synchronisationsstatus („Jetzt synchronisieren“) und Abmelden mit Rückfrage (ausstehende Änderungen
+  hochladen, lokale Daten auf diesem Gerät optional löschen)
+- „Alle lokalen Daten löschen“ erklärt jetzt, dass die verschlüsselte Kontokopie erhalten bleibt und erst mit dem Konto
+  gelöscht wird
 
 ## 0.13.0 – 2026-12-10 (Animierter Ganzkörper-Vergleich und Show-Modus)
 

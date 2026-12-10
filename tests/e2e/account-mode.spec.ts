@@ -163,7 +163,8 @@ test('registrieren (Wiederherstellungsschlüssel) → Modell übernehmen → gan
   // Abmelden → Sperre; mit dem Formular der Sperre wieder anmelden
   await page.goto('/');
   await page.getByTestId('account-menu').click();
-  await page.getByTestId('account-menu-logout').click();
+  await page.getByTestId('device-signout').click();
+  await page.getByTestId('device-signout-dialog').getByTestId('device-signout-confirm').click();
   await expect(page.getByTestId('auth-gate')).toBeVisible();
   const gate = page.getByTestId('gate-form');
   await page.getByTestId('gate-cta-login').click();
@@ -177,7 +178,8 @@ test('registrieren (Wiederherstellungsschlüssel) → Modell übernehmen → gan
 
   // Passwort vergessen: falscher Schlüssel → Fehlermeldung; richtiger → neues Passwort, neuer Schlüssel
   await page.getByTestId('account-menu').click();
-  await page.getByTestId('account-menu-logout').click();
+  await page.getByTestId('device-signout').click();
+  await page.getByTestId('device-signout-dialog').getByTestId('device-signout-confirm').click();
   await expect(page.getByTestId('auth-gate')).toBeVisible();
   await page.getByTestId('gate-cta-login').click();
   await expect(gate.getByTestId('login-pseudonym')).toBeFocused();
@@ -202,7 +204,8 @@ test('registrieren (Wiederherstellungsschlüssel) → Modell übernehmen → gan
 
   // Altes Passwort gilt nicht mehr, das neue schon
   await page.getByTestId('account-menu').click();
-  await page.getByTestId('account-menu-logout').click();
+  await page.getByTestId('device-signout').click();
+  await page.getByTestId('device-signout-dialog').getByTestId('device-signout-confirm').click();
   await page.getByTestId('gate-cta-login').click();
   // Der Knopf springt ins erste Feld des Formulars
   await expect(gate.getByTestId('login-pseudonym')).toBeFocused();

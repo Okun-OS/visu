@@ -113,7 +113,8 @@ const de = {
       ' lokalen Daten dieser App unwiderruflich: Datenbank, Entwürfe, Einstellungen (außer der Sprache), Kalibrierung und Altersbestätigung.',
     deleteAll: 'Alle lokalen Daten löschen',
     dialogTitle: 'Alle lokalen Daten löschen?',
-    dialogText: 'Dieser Schritt kann nicht rückgängig gemacht werden. Erstelle vorher ggf. einen (verschlüsselten) Export.',
+    dialogText:
+      'Dieser Schritt kann nicht rückgängig gemacht werden. Erstelle vorher ggf. einen (verschlüsselten) Export. Bist du angemeldet, wirst du abgemeldet: Die verschlüsselte Kopie deines Kontos auf dem Server bleibt erhalten und kommt bei der nächsten Anmeldung zurück. Sie verschwindet erst, wenn du das Konto löschst (Community → Konto).',
     confirmWord: 'LÖSCHEN',
     confirmLabel: (word: string) => `Zur Bestätigung „${word}“ eingeben`,
     confirmDelete: 'Endgültig löschen',
@@ -254,7 +255,8 @@ const en: Section = {
     delete2: ' local data of this app: database, drafts, settings (except the language), calibration and age confirmation.',
     deleteAll: 'Delete all local data',
     dialogTitle: 'Delete all local data?',
-    dialogText: 'This step cannot be undone. If needed, create an (encrypted) export first.',
+    dialogText:
+      'This step cannot be undone. If needed, create an (encrypted) export first. If you are logged in, you will be logged out: the encrypted copy of your account on the server is kept and comes back the next time you log in. It is only removed when you delete the account (Community → Account).',
     confirmWord: 'DELETE',
     confirmLabel: (word) => `Type “${word}” to confirm`,
     confirmDelete: 'Delete permanently',
@@ -393,7 +395,8 @@ const fr: Section = {
     delete2: ' les données locales de cette application : base de données, brouillons, réglages (sauf la langue), calibrage et confirmation de l’âge.',
     deleteAll: 'Supprimer toutes les données locales',
     dialogTitle: 'Supprimer toutes les données locales ?',
-    dialogText: 'Cette action est irréversible. Si nécessaire, créez d’abord un export (chiffré).',
+    dialogText:
+      'Cette action est irréversible. Si nécessaire, créez d’abord un export (chiffré). Si vous êtes connecté·e, vous serez déconnecté·e : la copie chiffrée de votre compte sur le serveur est conservée et revient à la prochaine connexion. Elle n’est supprimée que si vous supprimez le compte (Communauté → Compte).',
     confirmWord: 'SUPPRIMER',
     confirmLabel: (word) => `Saisissez « ${word} » pour confirmer`,
     confirmDelete: 'Supprimer définitivement',
