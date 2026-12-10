@@ -5,6 +5,8 @@ const PORT = 4173;
 export const API_PORT = 8791;
 /** Zweiter Server mit Test-Altersprüfdienst (`AGE_VERIFICATION=mock`) und Foto-Verifizierung (ADR-0019). */
 export const API_MOCK_AGE_PORT = 8792;
+/** Dritter Server im Kontomodus (`VISU_ACCOUNT_REQUIRED=1`): ohne Anmeldung nur „Modell bauen“. */
+export const API_ACCOUNT_PORT = 8793;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -44,6 +46,8 @@ export default defineConfig({
         VISU_APP_ORIGIN: `http://127.0.0.1:${PORT}`,
         COOKIE_SECURE: '0',
         AGE_VERIFICATION: 'self',
+        // Ausdrücklich ohne Kontomodus: die bisherigen Tests nutzen die App ohne Anmeldung
+        VISU_ACCOUNT_REQUIRED: '0',
         NODE_ENV: 'test',
         // Viele Testkonten von einer Adresse
         VISU_RATE_LIMIT_SCALE: '50',
@@ -65,6 +69,25 @@ export default defineConfig({
         VISU_VERIFICATION: '1',
         // Erstes Konto mit diesem Pseudonym wird Admin (darf moderieren) – für den Verifizierungs-Durchlauf
         VISU_BOOTSTRAP_ADMINS: 'PruefModE2E',
+        VISU_ACCOUNT_REQUIRED: '0',
+        NODE_ENV: 'test',
+        VISU_RATE_LIMIT_SCALE: '50',
+      },
+    },
+    {
+      // Kontomodus (wie gehostet auf Railway): App gesperrt bis zur Anmeldung, offene Registrierung, Selbstauskunft
+      command: `node --no-warnings node_modules/tsx/dist/cli.mjs server/src/main.ts`,
+      url: `http://127.0.0.1:${API_ACCOUNT_PORT}/api/v1/health`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        PORT: String(API_ACCOUNT_PORT),
+        HOST: '127.0.0.1',
+        VISU_DB: ':memory:',
+        VISU_APP_ORIGIN: `http://127.0.0.1:${PORT}`,
+        COOKIE_SECURE: '0',
+        AGE_VERIFICATION: 'self',
+        VISU_ACCOUNT_REQUIRED: '1',
         NODE_ENV: 'test',
         VISU_RATE_LIMIT_SCALE: '50',
       },

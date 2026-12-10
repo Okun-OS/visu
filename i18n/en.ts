@@ -43,6 +43,8 @@ const nav: Messages['nav'] = {
   library: { label: 'Library', description: 'Profiles, favorites, import/export' },
   community: { label: 'Community', description: 'Optional online features: forum, groups, messages' },
   settings: { label: 'Settings', description: 'Language, units, calibration, privacy' },
+  builder: { label: 'Build a model', description: 'Free, no account needed: configure a penis model, view it, save it as an image' },
+  locked: (label: string) => `${label} – locked, free account required`,
   main: 'Main navigation',
   mainMobile: 'Main navigation (mobile)',
 };

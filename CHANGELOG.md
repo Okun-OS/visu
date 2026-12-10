@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.14.0 – 2026-12-10 (Konten: „Modell bauen“ kostenlos, alles andere mit Konto, verschlüsselte Synchronisation)
+
+### Hinzugefügt
+- **Verschlüsselte Synchronisation (Datentresor)**: Personen, Vergleiche und Wettbewerbe Ende-zu-Ende-verschlüsselt im
+  Konto, auf jedem Gerät nach der Anmeldung verfügbar; der Server sieht nur Chiffretext, Größe und Zeitstempel
+- **Kontomodus** für den gehosteten Betrieb (App und Server unter einer Adresse, z. B. Railway): Online automatisch an,
+  ohne Schalter und Adresse; ohne Anmeldung nur **„Modell bauen“**, alles andere mit **kostenlosem Konto**. Server meldet
+  `accountRequired` in `GET /health` (`VISU_ACCOUNT_REQUIRED`, Standard an, wenn der Server die App ausliefert)
+- **„Modell bauen“** (`/modell/`): kostenloser Penis-Konfigurator mit 3D-Ansicht, Messübersicht, Bild speichern,
+  Druck/SVG; eigener lokaler Entwurf; nach der Registrierung **„Mein Modell übernehmen“** als neue Person ins Studio
+- **Anmelden/Registrieren in der Kopfzeile** (Dialog) und Kontomenü (Pseudonym, Konto verwalten, Abmelden);
+  Einwilligung zur Verbindung im Registrierungsformular; Anmeldung bleibt nach dem Neuladen erhalten
+- **Teaser statt leerer Sperre**: unscharfe Vorschau jeder gesperrten Seite mit „Mit kostenlosem Konto freischalten“,
+  Vorteile, animierte Kacheln (Ganzkörper-Vergleich, Rücken an Rücken, Füße, „Du“ in der Statistik, Vergleich in
+  Worten, Abzeichen „verifiziert“, Show-Modus) – reines SVG/CSS, „Bewegung reduzieren“ wird beachtet; gesperrte
+  Navigationspunkte mit Schloss, „Modell bauen“ zuerst; Einladungen zum kostenlosen Konto im Kopf von „Modell bauen“,
+  nach der ersten Änderung und beim Speichern
+- **Englisch vor der Registrierung** (im Kontomodus, solange keine Sprache gewählt wurde); Sprachauswahl bleibt
+- **Wiederherstellungsschlüssel („Passwort vergessen?“ ohne E-Mail)**: bei der Registrierung einmal angezeigt (Kopieren,
+  Textdatei, Bestätigung „gespeichert“); Zurücksetzen mit Pseudonym + Schlüssel + neuem Passwort, danach neuer Schlüssel;
+  Nachrichten bleiben lesbar; neuer Schlüssel jederzeit unter Konto. Server: `POST /auth/recover`,
+  `POST /auth/recover/reset`, `POST /me/recovery` (nur scrypt des Verifizierers gespeichert, gleiche Antwort für
+  unbekannte Pseudonyme, eigene Drosselung, Ratenlimit)
+
+### Geändert
+- Einstellungen: gehostet ohne Server-Adresse und Schalter (nur Anzeige der Verbindung); im Kontomodus abgemeldet nur
+  Sprache, Einheiten/Darstellung und Altersbestätigung
+- Passworthinweis: „kein Zurücksetzen“ ersetzt durch den Wiederherstellungsschlüssel
+
 ## 0.13.0 – 2026-12-10 (Animierter Ganzkörper-Vergleich und Show-Modus)
 
 ### Hinzugefügt

@@ -46,7 +46,7 @@ describe('Melden', () => {
 
   it('Meldungen sind ratenbegrenzt', async () => {
     await env.app.close();
-    env = await makeApp({ rateLimits: { global: 1000, prelogin: 1000, login: 1000, register: 1000, reports: 2, messages: 1000, posts: 1000, chat: 1000, verifications: 1000, vault: 1000 } });
+    env = await makeApp({ rateLimits: { global: 1000, prelogin: 1000, login: 1000, register: 1000, reports: 2, messages: 1000, posts: 1000, chat: 1000, verifications: 1000, vault: 1000, recover: 1000 } });
     const a = await user(env.app, 'Anna');
     const b = await user(env.app, 'Ben');
     const cards = [];

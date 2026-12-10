@@ -15,7 +15,7 @@ describe('Status und Grundschutz', () => {
     env = await makeApp({ version: '9.9.9' });
     const r = await new Client(env.app).get('/health');
     expect(r.status).toBe(200);
-    expect(HealthSchema.parse(r.body)).toEqual({ ok: true, ageVerification: 'self', version: '9.9.9', registration: 'open' });
+    expect(HealthSchema.parse(r.body)).toEqual({ ok: true, ageVerification: 'self', version: '9.9.9', registration: 'open', accountRequired: false });
   });
 
   it('setzt Sicherheits-Header und no-store auf jede Antwort', async () => {

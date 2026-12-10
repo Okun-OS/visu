@@ -40,6 +40,13 @@ async function register(page: Page, pseudonym: string): Promise<void> {
   await page.getByTestId('register-consent-sensitive').check();
   await page.getByTestId('register-consent-adult').check();
   await page.getByTestId('register-submit').click();
+  // Wiederherstellungsschlüssel wird einmal angezeigt (modal) – als gespeichert bestätigen
+  const recovery = page.getByTestId('recovery-key-dialog');
+  await expect(recovery.or(page.getByTestId('community-overview')).first()).toBeVisible({ timeout: 60_000 });
+  if (await recovery.isVisible()) {
+    await page.getByTestId('recovery-key-saved').check();
+    await page.getByTestId('recovery-key-continue').click();
+  }
   await expect(page.getByTestId('community-overview')).toBeVisible({ timeout: 60_000 });
 }
 

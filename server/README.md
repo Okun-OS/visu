@@ -67,6 +67,7 @@ verwenden dieselbe Schlüsselableitung wie die App (`online/crypto.ts`), Anmeldu
 | `VISU_REGISTRATION_CODES` | leer                                   | Geschlossene Beta: Registrierung nur mit einem dieser Codes (kommagetrennt, je ≥ 12 Zeichen) |
 | `VISU_BOOTSTRAP_ADMINS` | leer                                     | Pseudonyme, die bei der Registrierung Admin werden – nur solange es noch keinen Admin gibt |
 | `VISU_STATIC_DIR`     | leer                                       | Gebaute App (`out/`) aus demselben Prozess ausliefern (eine Adresse für App und API) |
+| `VISU_ACCOUNT_REQUIRED` | `1`, wenn `VISU_STATIC_DIR` gesetzt ist, sonst `0` | Kontomodus: `GET /health` meldet `accountRequired`; die App ist dann ohne Anmeldung nur als „Modell bauen“ nutzbar (Anzeige-Entscheidung der App – die lokalen Daten liegen ohnehin nur auf dem Gerät) |
 | `VISU_CLIENT_IP_HEADER` | leer                                     | Header mit der echten Client-Adresse hinter einem Proxy (Railway: `x-real-ip`; erfordert `TRUST_PROXY`) |
 | `RAILWAY_PUBLIC_DOMAIN` | (von Railway)                            | Wird als App-Origin genutzt, wenn `VISU_APP_ORIGIN` leer ist |
 | `VISU_SEED_DEMO`      | –                                          | `1` erlaubt `npm run server:seed` |
@@ -111,7 +112,7 @@ server/src/
 
 | Tabelle | Inhalt |
 | --- | --- |
-| `users` | Pseudonym (+ Vergleichsschlüssel NFKC/klein), Rolle, `scrypt$N$r$p$salt$hash` des authSecret, authSalt/encSalt, öffentlicher Schlüssel, versiegelter privater Schlüssel, Bio, Profil-Sichtbarkeit, `premium_until`, `suspended_until`, Altersnachweis-Verfahren + Referenz, Einwilligungszeitpunkt |
+| `users` | Pseudonym (+ Vergleichsschlüssel NFKC/klein), Rolle, `scrypt$N$r$p$salt$hash` des authSecret, authSalt/encSalt, öffentlicher Schlüssel, versiegelter privater Schlüssel, Wiederherstellung (scrypt des Verifizierers, zweiter versiegelter Schlüssel, Zeitpunkt), Bio, Profil-Sichtbarkeit, `premium_until`, `suspended_until`, Altersnachweis-Verfahren + Referenz, Einwilligungszeitpunkt |
 | `sessions` | SHA-256 des Tokens, Konto, Ablauf |
 | `blocks` | blockierend → blockiert |
 | `cards` | Modellkarte (Inhalt als JSON), Sichtbarkeit, Rangliste ja/nein, Protokoll (Zustand, Längenbezug), Kennzahlen (Länge, Mittenumfang, Volumen, Verhältnis zur Körpergröße), ausgeblendet |
@@ -160,6 +161,15 @@ PostgreSQL betrifft SQL-Dialekt und diese Hülle.
   eigenes Salz; Kosten je Hash gespeichert). Konstantzeit-Vergleich; unbekannte Pseudonyme durchlaufen denselben
   scrypt-Aufwand und dieselbe Antwort. `prelogin` liefert für unbekannte Pseudonyme deterministische Schein-Salze
   (HMAC-SHA-256 mit Server-Schlüssel). Reservierte Pseudonyme (Admin, Moderation, Visu …) sind gesperrt.
+- **Passwort vergessen (ohne E-Mail):** Bei der Registrierung erzeugt die App einen Wiederherstellungsschlüssel
+  (160 Bit, 32 Zeichen Crockford-Base32) und leitet per HKDF-SHA-256 `recoveryAuth` und einen AES-GCM-Schlüssel ab. Der
+  Server speichert nur `scrypt(recoveryAuth)` und den damit zusätzlich versiegelten privaten Schlüssel
+  (`recovery_hash`, `recovery_sealed_key`, `recovery_set_at`). `POST /auth/recover` prüft den Schlüssel und liefert den
+  versiegelten Schlüssel; `POST /auth/recover/reset` setzt Passwort, Salze, neu versiegelten Schlüssel **und** einen neuen
+  Wiederherstellungsschlüssel (der alte wird ungültig), beendet alle Sitzungen und meldet neu an. Unbekannte Pseudonyme,
+  Konten ohne Schlüssel und falsche Schlüssel: gleicher scrypt-Aufwand, gleiche Antwort (401). Eigene Drosselung je
+  Pseudonym/IP (wie die Anmeldung, sperrt aber nicht die Anmeldung mit Passwort) plus `rateLimits.recover` (10 je 15 min
+  und IP). `POST /me/recovery` (mit aktuellem authSecret) ersetzt den Wiederherstellungsschlüssel.
 - **Login-Drosselung:** je Pseudonym ab 5 Fehlversuchen in 15 min exponentielle Wartezeit (30 s … 15 min, auch für
   unbekannte Pseudonyme), je IP ab 30 Fehlversuchen Sperre bis Fensterende; zusätzlich Routen-Ratenbegrenzung.
   (Bewusster Zielkonflikt: gezielte Fehlversuche können ein Konto bis zu 15 min ausbremsen.)

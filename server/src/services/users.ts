@@ -23,6 +23,10 @@ export interface UserRow {
   /** Echte Altersbestätigung (ADR-0019): nur Zeitpunkt und Anbieter, keine Personendaten. */
   age_verified_at: string | null;
   age_method: string | null;
+  /** Kontomodus: scrypt(recoveryAuth), versiegelter Schlüssel (JSON) und Zeitpunkt; `null` = kein Wiederherstellungsschlüssel. */
+  recovery_hash: string | null;
+  recovery_sealed_key: string | null;
+  recovery_set_at: string | null;
   consents_at: string;
   created_at: string;
 }
@@ -106,5 +110,6 @@ export function buildMe(app: AppContext, u: UserRow): Me {
     unread: unreadCounts(app.db, u.id),
     suspendedUntil: u.suspended_until !== null && u.suspended_until > now.toISOString() ? u.suspended_until : null,
     age: { verified: u.age_verified_at !== null, method: u.age_method, verifiedAt: u.age_verified_at },
+    recovery: { enabled: u.recovery_hash !== null, setAt: u.recovery_set_at },
   };
 }

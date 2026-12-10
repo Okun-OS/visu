@@ -1,16 +1,23 @@
 'use client';
+import { useVaultSync } from '@/components/sync/SyncStatus';
 import { Globe, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import { AccountDialogs } from '@/components/account/AccountDialogs';
+import { AuthGate, GateLoading } from '@/components/account/AuthGate';
+import { useAccess } from '@/components/account/useAccess';
 import { Toaster } from '@/components/ui/toast';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { setDefaultNumberLocale } from '@/domain/units';
 import { useLocale, useT } from '@/i18n';
 import { useSettings } from '@/state/settings';
+import { attachHosted } from '@/online/actions';
+import { useApi, useSessionBootstrap } from '@/online/hooks';
+import { HOSTED, loadServerInfo } from '@/online/serverInfo';
 import { useOnline } from '@/online/session';
 import { AgeGate } from './AgeGate';
-import { isActive, NAV } from './nav';
+import { gatedPageFor, isActive, navItems } from './nav';
 import { useHydrated } from './useHydrated';
 
 function useThemeSync() {
@@ -47,6 +54,24 @@ function useServiceWorker() {
   }, []);
 }
 
+/**
+ * Verbindung zum Server: gehostet automatisch einschalten, Serverangaben (Kontomodus) laden und die Sitzung prüfen –
+ * nur wenn die Online-Funktionen an sind (ein rein lokaler Build fragt nie einen Server).
+ */
+function useServerConnection() {
+  const enabled = useOnline((s) => s.enabled);
+  const serverUrl = useOnline((s) => s.serverUrl);
+  // Auch nach „Alle lokalen Daten löschen“ (schaltet Online aus) wieder verbinden
+  useEffect(() => {
+    if (HOSTED) attachHosted(window.location.origin);
+  }, [enabled, serverUrl]);
+  const api = useApi();
+  useEffect(() => {
+    if (api) loadServerInfo(api).catch(() => {});
+  }, [api]);
+  useSessionBootstrap();
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
   const hydrated = useHydrated();
@@ -56,7 +81,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   useThemeSync();
   useLanguageSync();
   useServiceWorker();
+  useServerConnection();
+  // Verschlüsselte Synchronisation (ADR-0020): einmal app-weit, startet nach Anmeldung bzw. Entsperren
+  useVaultSync();
   const t = useT();
+  // Kontomodus: ohne Anmeldung nur „Modell bauen“ (und Teile der Einstellungen); andere Seiten zeigen ihren Teaser
+  const { access } = useAccess();
+  const locked = access === 'locked';
+  const nav = navItems(locked);
+  const gated = gatedPageFor(pathname);
+  const content =
+    access === 'open' || gated === 'free' ? children : access === 'loading' ? <GateLoading /> : <AuthGate key={gated} page={gated} />;
 
   return (
     <>
@@ -76,10 +111,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <nav className="nav">
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="nav-link" aria-current={isActive(pathname, n.href) ? 'page' : undefined} title={t.nav[n.key].description}>
+            {nav.map((n) => (
+              <Link
+                key={n.href}
+                href={n.href}
+                className={`nav-link${n.locked ? ' nav-locked' : ''}`}
+                aria-current={isActive(pathname, n.href) ? 'page' : undefined}
+                title={n.locked ? t.nav.locked(t.nav[n.key].label) : t.nav[n.key].description}
+                data-testid={`nav-${n.key}`}
+                data-locked={n.locked ? 'true' : undefined}
+              >
                 <n.icon size={17} aria-hidden />
                 {t.nav[n.key].label}
+                {n.locked && (
+                  <>
+                    <Lock size={13} aria-hidden className="nav-lock" />
+                    <span className="sr-only"> – {t.account.gate.lockedBadge}</span>
+                  </>
+                )}
               </Link>
             ))}
           </nav>
@@ -103,18 +152,25 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
         <div className="main">
           <main id="main" tabIndex={-1} className="main-content">
-            {!hydrated ? <div className="page" aria-busy="true" /> : ageConfirmed ? children : <AgeGate />}
+            {!hydrated ? <div className="page" aria-busy="true" /> : ageConfirmed ? content : <AgeGate />}
           </main>
         </div>
         <nav className="bottom-nav" aria-label={t.nav.mainMobile}>
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? 'page' : undefined}>
-              <n.icon size={19} aria-hidden />
-              <span>{t.nav[n.key].label}</span>
+          {nav.map((n) => (
+            <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? 'page' : undefined} className={n.locked ? 'nav-locked' : undefined} data-locked={n.locked ? 'true' : undefined}>
+              <span className="bottom-nav-icon">
+                <n.icon size={19} aria-hidden />
+                {n.locked && <Lock size={10} aria-hidden className="nav-lock" />}
+              </span>
+              <span>
+                {t.nav[n.key].label}
+                {n.locked && <span className="sr-only"> – {t.account.gate.lockedBadge}</span>}
+              </span>
             </Link>
           ))}
         </nav>
       </div>
+      {hydrated && <AccountDialogs />}
       <Toaster />
     </>
   );

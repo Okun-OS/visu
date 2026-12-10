@@ -45,6 +45,8 @@ const nav = {
   library: { label: 'Library', description: 'Profile, Favoriten, Import/Export' },
   community: { label: 'Community', description: 'Optionale Online-Funktionen: Forum, Gruppen, Nachrichten' },
   settings: { label: 'Settings', description: 'Sprache, Einheiten, Kalibrierung, Datenschutz' },
+  builder: { label: 'Modell bauen', description: 'Kostenlos und ohne Konto: Penismodell konfigurieren, ansehen, als Bild speichern' },
+  locked: (label: string) => `${label} – gesperrt, kostenloses Konto nötig`,
   main: 'Hauptnavigation',
   mainMobile: 'Hauptnavigation (mobil)',
 };

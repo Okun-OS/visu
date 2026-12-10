@@ -23,7 +23,7 @@ export const DAY = 24 * 60 * 60 * 1000;
 export function testConfig(clock: Clock, overrides: Partial<ServerConfig> = {}): ServerConfig {
   return defaultConfig({
     scrypt: { N: 1024, r: 8, p: 1 },
-    rateLimits: { global: 100_000, prelogin: 100_000, login: 100_000, register: 100_000, reports: 100_000, messages: 100_000, posts: 100_000, chat: 100_000, verifications: 100_000, vault: 100_000 },
+    rateLimits: { global: 100_000, prelogin: 100_000, login: 100_000, register: 100_000, reports: 100_000, messages: 100_000, posts: 100_000, chat: 100_000, verifications: 100_000, vault: 100_000, recover: 100_000 },
     appOrigins: ['https://app.visu.test'],
     serverSecret: 'test-secret-test-secret-test-secret-0123',
     now: clock.now,

@@ -101,7 +101,7 @@ describe('Datentresor', () => {
 
   it('Ratenbegrenzung je Konto', async () => {
     await env.app.close();
-    env = await makeApp({ rateLimits: { global: 1000, prelogin: 1000, login: 1000, register: 1000, reports: 1000, messages: 1000, posts: 1000, chat: 1000, verifications: 1000, vault: 2 } });
+    env = await makeApp({ rateLimits: { global: 1000, prelogin: 1000, login: 1000, register: 1000, reports: 1000, messages: 1000, posts: 1000, chat: 1000, verifications: 1000, vault: 2, recover: 100_000 } });
     anna = await user(env.app, 'Anna');
     expect((await put(anna, '"0"', { keys: { account: slot() }, blob: blob() })).status).toBe(200);
     expect((await put(anna, '"1"', { keys: { account: slot() }, blob: blob() })).status).toBe(200);

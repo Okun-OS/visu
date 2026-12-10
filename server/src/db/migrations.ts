@@ -329,4 +329,12 @@ export const MIGRATIONS: string[] = [
     keys_updated_at TEXT NOT NULL
   );
   `,
+  // 4 – Kontomodus: Wiederherstellung ohne E-Mail
+  `
+  -- Kontomodus: Wiederherstellung ohne E-Mail. Gespeichert werden nur scrypt(recoveryAuth) und der mit dem
+  -- Wiederherstellungsschlüssel versiegelte private Schlüssel (Chiffretext) – nie der Schlüssel selbst.
+  ALTER TABLE users ADD COLUMN recovery_hash TEXT;
+  ALTER TABLE users ADD COLUMN recovery_sealed_key TEXT;
+  ALTER TABLE users ADD COLUMN recovery_set_at TEXT;
+  `,
 ];

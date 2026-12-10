@@ -12,6 +12,7 @@ Alle Daten bleiben auf dem Gerät. Es gibt keinen Server, kein Tracking und kein
 
 | Modul | Inhalt |
 |---|---|
+| **Modell bauen** (kostenlos, ohne Konto) | Schlanker Penis-Konfigurator unter `/modell/`: Penisabschnitte des Studios (Schaft, Eichel, Vorhaut, Hodensack, Haut, Krümmung, Messprotokoll), 3D-Detailansicht (Körperkontext auf Wunsch), Messübersicht, Vorlagen, Undo/Redo, „Bild speichern“, Druck/SVG. Entwurf nur in diesem Browser, getrennt vom Studio; nach der Registrierung „Mein Modell übernehmen“. Im Kontomodus der einzige Bereich ohne Anmeldung |
 | **Studio** | **Ganze Person in einem Panel** (Filter Alles/Körper/Penis) mit **Personenleiste** (alle gespeicherten Personen, Wechsel per Klick, „Neue Person“, Rückfrage bei ungespeicherten Änderungen). Körper: Größe, Gewicht, Körperbau, Altersbild, Körperfett/Muskelmasse, **Innenbeinlänge**, **Hüfthöhe**, **Fußlänge oder Schuhgröße (EU/UK/US, Näherung)**, Schulter-/Hüftbreite, Behaarung. Penis: parametrisches, anatomisch detailliertes Modell, nach Anatomie gegliedert (Schaft, Eichel, Vorhaut, Hodensack, Haut & Details, Krümmung & Pose, Messprotokoll). Ansicht **Ganzer Körper** (realistischer MakeHuman-Körper, CC0, exakt auf Größe, Beine, Füße und Breiten angepasst, Modell im Maßstab) oder **Penis-Detail** mit Körperkontext, orthografischer 3D-Viewer, Maßlinien, medizinischer Modus, Messübersicht und Körperkennzahlen mit Annahmen, Undo/Redo, Vorlagen, Zufallsgenerator, Druck/SVG in Originalgröße |
 | **Compare** | **Bis zu 12 Personen**: Personenliste mit Farbe, ◀ ▶ und Entfernen, „Alle Beispielpersonen“; Modelle untereinander, überlagert, aufrecht am Boden, Spitze an Spitze, Überblenden, Querschnitt-Scheiben; **ganze Personen** nebeneinander (Personen **per Ziehen über den Boden verschieben**, Reihenfolge nach Größe/Penislänge, Aufstellung zurücksetzen), Rücken an Rücken oder gegenüber mit „reicht bis“; **Füße**: nur die Füße nebeneinander mit Fußlänge, ungefährer Schuhgröße und Maßband; **„Vergleich in Worten“** sachlich oder verspielt (z. B. wer wie viel größer ist, wohin jemand reicht, Penismaße mit Alltagsvergleichen – Humor über die Situation, keine Wertung); Handbreiten (ANSUR II), 27 verschiebbare Alltagsgegenstände, Differenzen absolut/prozentual, Protokollwarnungen, gespeicherte Vergleiche, CSV/SVG-Export |
 | **Statistics** | **Dashboard mit echten Verteilungen**: Penis (Veale 2015 klinisch, Herbenick 2014 Selbstmessung; Normalverteilungs-Näherung wie in den Quellen) und Körper (ANSUR II, 4 082 Männer, **empirische** Perzentile: Größe, Innenbeinlänge, Hüfthöhe, Fußlänge, Gewicht); du und deine gespeicherten Personen als Marker in den Diagrammen, Anteil der Referenzgruppe darunter, Rangliste und Größe-zu-Länge deiner Personen; Methodik & Quellen mit Protokoll-Kompatibilität, Sammlungsstatistik und Population Simulator |
@@ -29,6 +30,13 @@ auf Tabellen, Offline-Betrieb (PWA/Service Worker).
 **Online-Funktionen (optional, ADR-0018)**: Community mit Konten ohne E-Mail, Forum, Gruppen mit Chat, Ende-zu-Ende-
 verschlüsselten Direktnachrichten, Galerie (Modellkarten), Ranglisten, Online-Wettbewerben, Melden/Blockieren und
 Moderation. Server unter `server/`, Veröffentlichen auf Railway: [docs/deploy-railway.md](docs/deploy-railway.md).
+
+**Kontomodus (gehostet, ADR-0018 Nachtrag)**: Läuft die App zusammen mit dem Server (Railway), gilt: **ohne Konto**
+nur „Modell bauen“; **mit kostenlosem Konto** (Pseudonym + Passwort, keine E-Mail, Wiederherstellungsschlüssel für
+„Passwort vergessen?“) Studio, Compare, Statistics, Competitions, Library, Community und alle Einstellungen. Abgemeldet
+zeigen die gesperrten Seiten eine Vorschau mit „Mit kostenlosem Konto freischalten“; vor der Registrierung ist die
+Oberfläche Englisch, bis eine Sprache gewählt wird. Ein rein lokaler/statischer Build bleibt ohne Konto voll nutzbar
+(`VISU_ACCOUNT_REQUIRED`).
 
 ## Schnellstart
 

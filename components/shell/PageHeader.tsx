@@ -5,6 +5,7 @@ import { LOCALES, type Locale } from '@/domain/i18n/locale';
 import { useLocale, useT } from '@/i18n';
 import { useSettings } from '@/state/settings';
 import { Segmented } from '@/components/ui/Segmented';
+import { AccountControls } from '@/components/account/AccountControls';
 
 export function UnitToggle() {
   const unitSystem = useSettings((s) => s.unitSystem);
@@ -75,6 +76,7 @@ export function PageHeader({ title, subtitle, children }: { title: ReactNode; su
           <LanguageSelect />
         </span>
         <ThemeToggle />
+        <AccountControls />
       </div>
     </header>
   );

@@ -6,7 +6,10 @@ import {
   KDF_ITERATIONS,
   LoginRequestSchema,
   PreloginRequestSchema,
+  RecoverRequestSchema,
+  RecoverResetRequestSchema,
   RegisterRequestSchema,
+  SetRecoveryRequestSchema,
   UpdateMeRequestSchema,
 } from '@/domain/online/contract';
 import type { AppContext, Viewer } from '../context';
@@ -32,6 +35,24 @@ async function checkSecret(app: AppContext, key: string, ip: string, secret: str
   }
   app.throttle.success(key);
   return user;
+}
+
+/**
+ * Prüft den aus dem Wiederherstellungsschlüssel abgeleiteten Wert (eigene Drosselung je Pseudonym und IP).
+ * Unbekanntes Pseudonym, Konto ohne Wiederherstellungsschlüssel und falscher Schlüssel: gleiche Arbeit (scrypt gegen einen
+ * Schein-Hash), gleiche Antwort – keine Kontoaufzählung.
+ */
+async function checkRecovery(app: AppContext, key: string, ip: string, recoveryAuth: string, user: UserRow | undefined): Promise<UserRow & { recovery_sealed_key: string }> {
+  const nowMs = app.now().getTime();
+  const wait = app.recoveryThrottle.retryAfter(key, ip, nowMs);
+  if (wait > 0) throw new ApiError('rate_limited', 'Zu viele Fehlversuche – bitte später erneut versuchen', { headers: { 'retry-after': String(wait) } });
+  const ok = await verifyAuthSecret(recoveryAuth, user?.recovery_hash ?? dummyHash(app.config.scrypt));
+  if (!user || !user.recovery_hash || !user.recovery_sealed_key || !ok) {
+    app.recoveryThrottle.failure(key, ip, nowMs);
+    throw unauthorized('Pseudonym oder Wiederherstellungsschlüssel falsch');
+  }
+  app.recoveryThrottle.success(key);
+  return user as UserRow & { recovery_sealed_key: string };
 }
 
 function currentUser(app: AppContext, me: Viewer): UserRow {
@@ -97,6 +118,7 @@ export function accountRoutes(route: Router, app: AppContext): void {
         ageVerification: app.ageVerifier.mode,
         ageVerificationRef: age.reference ?? null,
         ...(bootstrap ? { role: 'admin' as const } : {}),
+        ...(body.recovery ? { recovery: body.recovery } : {}),
       });
       const old = requestTokenHash(req);
       if (old) endSession(app, old);
@@ -139,7 +161,85 @@ export function accountRoutes(route: Router, app: AppContext): void {
     },
   });
 
+  // ----------------------------------------------------------------- Passwort vergessen (Wiederherstellungsschlüssel) --
+
+  route({
+    method: 'POST',
+    path: '/auth/recover',
+    auth: 'public',
+    alwaysPublic: true,
+    body: RecoverRequestSchema,
+    rateLimit: { max: rl.recover, timeWindow: 15 * MINUTE },
+    handler: async ({ body, req }) => {
+      const key = pseudonymKey(body.pseudonym);
+      const found = app.db.get<UserRow>('SELECT * FROM users WHERE pseudonym_key = ?', key);
+      const u = await checkRecovery(app, key, req.ip, body.recoveryAuth, found);
+      return { encryptedPrivateKey: JSON.parse(u.recovery_sealed_key) as { iv: string; ct: string } };
+    },
+  });
+
+  route({
+    method: 'POST',
+    path: '/auth/recover/reset',
+    auth: 'public',
+    alwaysPublic: true,
+    body: RecoverResetRequestSchema,
+    rateLimit: { max: rl.recover, timeWindow: 15 * MINUTE },
+    handler: async ({ body, req, reply }) => {
+      const key = pseudonymKey(body.pseudonym);
+      const found = app.db.get<UserRow>('SELECT * FROM users WHERE pseudonym_key = ?', key);
+      const u = await checkRecovery(app, key, req.ip, body.recoveryAuth, found);
+      // Der alte Wiederherstellungsschlüssel wird ungültig: ein neuer ist Pflicht
+      if (body.recovery.authSecret === body.recoveryAuth) throw badRequest('Neuer Wiederherstellungsschlüssel erforderlich');
+      const [hash, recoveryHash] = await Promise.all([hashAuthSecret(body.newAuthSecret, app.config.scrypt), hashAuthSecret(body.recovery.authSecret, app.config.scrypt)]);
+      app.db.tx(() => {
+        app.db.run(
+          `UPDATE users SET auth_hash = ?, auth_salt = ?, enc_salt = ?, sealed_key = ?, recovery_hash = ?, recovery_sealed_key = ?, recovery_set_at = ?
+           WHERE id = ?`,
+          hash,
+          body.newAuthSalt,
+          body.newEncSalt,
+          JSON.stringify(body.encryptedPrivateKey),
+          recoveryHash,
+          JSON.stringify(body.recovery.encryptedPrivateKey),
+          app.now().toISOString(),
+          u.id,
+        );
+        // Alle Sitzungen enden (auch eine mitgeschickte); danach eine neue für dieses Gerät
+        endOtherSessions(app, u.id, null);
+      });
+      // Gesperrte Anmeldung (Fehlversuche mit dem alten Passwort) für dieses Pseudonym aufheben
+      app.throttle.success(key);
+      startSession(app, reply, u.id);
+      const fresh = userById(app.db, u.id);
+      if (!fresh) throw unauthorized();
+      return buildMe(app, fresh);
+    },
+  });
+
   route({ method: 'GET', path: '/me', auth: 'user', ageExempt: true, handler: ({ me }) => buildMe(app, currentUser(app, me)) });
+
+  route({
+    method: 'POST',
+    path: '/me/recovery',
+    auth: 'user',
+    ageExempt: true,
+    body: SetRecoveryRequestSchema,
+    rateLimit: { max: rl.login, timeWindow: MINUTE },
+    handler: async ({ me, body, req }) => {
+      const u = currentUser(app, me);
+      await checkSecret(app, u.pseudonym_key, req.ip, body.authSecret, u);
+      const recoveryHash = await hashAuthSecret(body.recovery.authSecret, app.config.scrypt);
+      app.db.run(
+        'UPDATE users SET recovery_hash = ?, recovery_sealed_key = ?, recovery_set_at = ? WHERE id = ?',
+        recoveryHash,
+        JSON.stringify(body.recovery.encryptedPrivateKey),
+        app.now().toISOString(),
+        me.id,
+      );
+      return buildMe(app, currentUser(app, me));
+    },
+  });
 
   route({
     method: 'PATCH',

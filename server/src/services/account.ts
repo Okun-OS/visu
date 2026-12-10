@@ -1,6 +1,6 @@
 /** Konten anlegen, exportieren und löschen (Art. 15/17/20 DSGVO). */
 import type { z } from 'zod';
-import type { AccountExportSchema, PublicKeyJwkSchema, Role, SealedSchema } from '@/domain/online/contract';
+import type { AccountExportSchema, PublicKeyJwkSchema, RecoveryData, Role, SealedSchema } from '@/domain/online/contract';
 import type { AppContext } from '../context';
 import type { Row } from '../db/database';
 import { conflict } from '../http/errors';
@@ -25,6 +25,8 @@ export interface NewAccount {
   ageVerification: 'self' | 'external';
   ageVerificationRef: string | null;
   role?: Role;
+  /** Wiederherstellungsdaten (Kontomodus); ohne Angabe kein Wiederherstellungsschlüssel. */
+  recovery?: RecoveryData;
 }
 
 /** Sperrdatum „dauerhaft“ (z. B. bei Verdacht auf Minderjährige, ADR-0019); aufheben kann nur die Moderation. */
@@ -44,13 +46,15 @@ export function pseudonymTaken(app: AppContext, pseudonym: string): boolean {
 export async function createAccount(app: AppContext, a: NewAccount): Promise<UserRow> {
   if (pseudonymTaken(app, a.pseudonym)) throw conflict('Pseudonym ist bereits vergeben');
   const hash = await hashAuthSecret(a.authSecret, app.config.scrypt);
+  const recoveryHash = a.recovery ? await hashAuthSecret(a.recovery.authSecret, app.config.scrypt) : null;
   const id = newId();
   const now = app.now().toISOString();
   try {
     app.db.run(
       `INSERT INTO users (id, pseudonym, pseudonym_key, role, auth_hash, auth_salt, enc_salt, public_key, sealed_key,
-        age_verification, age_verification_ref, age_verified_at, age_method, consents_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        age_verification, age_verification_ref, age_verified_at, age_method, recovery_hash, recovery_sealed_key, recovery_set_at,
+        consents_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       a.pseudonym.trim(),
       pseudonymKey(a.pseudonym),
@@ -65,6 +69,9 @@ export async function createAccount(app: AppContext, a: NewAccount): Promise<Use
       // Nachweis eines Altersverifikationsdienstes bei der Registrierung = echte Bestätigung; Selbstauskunft nicht
       a.ageVerification === 'external' ? now : null,
       a.ageVerification === 'external' ? 'external' : null,
+      recoveryHash,
+      a.recovery ? JSON.stringify(a.recovery.encryptedPrivateKey) : null,
+      a.recovery ? now : null,
       now,
       now,
     );
@@ -116,6 +123,7 @@ export function exportAccount(app: AppContext, userId: string): AccountExport {
       ageVerification: u.age_verification,
       ageVerifiedAt: u.age_verified_at,
       ageMethod: u.age_method,
+      recoverySetAt: u.recovery_set_at,
       premiumUntil: u.premium_until,
       suspendedUntil: u.suspended_until,
       keys: { publicKey: JSON.parse(u.public_key), encryptedPrivateKey: JSON.parse(u.sealed_key), encSalt: u.enc_salt },

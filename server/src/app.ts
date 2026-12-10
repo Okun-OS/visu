@@ -90,6 +90,7 @@ export async function buildApp(config: ServerConfig, deps: AppDeps = {}): Promis
     ageVerifier,
     ageFlow,
     throttle: new LoginThrottle(config.loginThrottle),
+    recoveryThrottle: new LoginThrottle(config.loginThrottle),
     secret,
     streams: new Set(),
     now: config.now,
@@ -164,6 +165,7 @@ export async function buildApp(config: ServerConfig, deps: AppDeps = {}): Promis
       registration: config.registrationCodes.length ? 'code' : 'open',
       ...(isFlowMode(config.ageVerification) ? { ageGate: config.ageGate } : {}),
       ...(config.verificationEnabled ? { verification: true } : {}),
+      accountRequired: config.accountRequired,
     }),
   });
   accountRoutes(route, ctx);

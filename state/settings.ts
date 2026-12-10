@@ -19,6 +19,11 @@ export type StudioFilter = 'all' | 'body' | 'penis';
 
 export interface SettingsState {
   language: Locale;
+  /**
+   * Sprache ausdrücklich gewählt (Sprachauswahl). Im Kontomodus gilt bis dahin Englisch (Erlebnis vor der Registrierung,
+   * auch nach der Anmeldung – die Sprache, in der man sich registriert hat); ohne Kontomodus die erkannte Sprache.
+   */
+  languageChosen: boolean;
   unitSystem: UnitSystem;
   /** Breiteneingabe als Umfang oder (umfangsäquivalenter) Durchmesser. */
   girthInput: GirthInput;
@@ -51,6 +56,7 @@ export interface SettingsState {
 const DEFAULTS = {
   // Nur im Browser erkennen: Node stellt beim statischen Export ebenfalls `navigator` bereit (immer Englisch).
   language: (typeof window !== 'undefined' ? detectLocale(navigator.languages) : 'de') as Locale,
+  languageChosen: false,
   unitSystem: 'metric' as UnitSystem,
   girthInput: 'circumference' as GirthInput,
   theme: 'system' as ThemePreference,
@@ -74,7 +80,7 @@ export const useSettings = create<SettingsState>()(
       ...DEFAULTS,
       setStudioView: (studioView) => set({ studioView }),
       setStudioFilter: (studioFilter) => set({ studioFilter }),
-      setLanguage: (language) => set({ language }),
+      setLanguage: (language) => set({ language, languageChosen: true }),
       setUnitSystem: (unitSystem) => set({ unitSystem }),
       setGirthInput: (girthInput) => set({ girthInput }),
       setTheme: (theme) => set({ theme }),
@@ -82,14 +88,15 @@ export const useSettings = create<SettingsState>()(
       toggle: (key) => set((s) => ({ [key]: !s[key] }) as Partial<SettingsState>),
       confirmAge: () => set({ ageConfirmedAt: new Date().toISOString() }),
       // Sprache bleibt beim Zurücksetzen erhalten (sonst wäre die Bestätigung unlesbar).
-      resetAll: () => set((s) => ({ ...DEFAULTS, language: s.language })),
+      resetAll: () => set((s) => ({ ...DEFAULTS, language: s.language, languageChosen: s.languageChosen })),
     }),
     {
       name: SETTINGS_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ language, unitSystem, girthInput, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, useTemplateModel, studioView, studioFilter, ageConfirmedAt }) => ({
+      partialize: ({ language, languageChosen, unitSystem, girthInput, theme, displayMode, showGrid, showDimensions, showCenterline, showBodyContext, highQuality, useTemplateModel, studioView, studioFilter, ageConfirmedAt }) => ({
         language,
+        languageChosen,
         unitSystem,
         girthInput,
         theme,

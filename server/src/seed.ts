@@ -48,6 +48,7 @@ async function seed(): Promise<void> {
     ageVerifier: new SelfDeclarationVerifier(),
     ageFlow: null,
     throttle: new LoginThrottle(config.loginThrottle),
+    recoveryThrottle: new LoginThrottle(config.loginThrottle),
     secret: config.serverSecret ?? db.meta('server_secret') ?? randomSecret(),
     streams: new Set(),
     now: config.now,

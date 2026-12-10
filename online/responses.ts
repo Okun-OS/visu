@@ -74,6 +74,8 @@ export const HealthSchema = z.object({
   ageGate: z.enum(['all', 'verification']).optional(),
   /** Foto-Verifizierung durch die Moderation eingeschaltet. */
   verification: z.boolean().optional(),
+  /** Kontomodus: ohne Anmeldung nur „Modell bauen“, alles andere nach Anmeldung. */
+  accountRequired: z.boolean().optional(),
 });
 export type Health = z.infer<typeof HealthSchema>;
 
