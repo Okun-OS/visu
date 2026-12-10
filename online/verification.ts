@@ -6,21 +6,29 @@
  * Chiffretext, die verpackten Schlüssel und die Messung (Punkte/Maßstab, kein Bild).
  */
 import { VERIFICATION_LIMITS, type Me, type ModVerificationDetail, type VerificationProtocol, type VerificationSubmission } from '@/domain/online/contract';
-import type { MeasurementKind, PhotoMeasurement } from '@/domain/verification/types';
+import { isIntimateKind, type MeasurementKind, type PhotoMeasurement } from '@/domain/verification/types';
 import { ApiError, type Api } from './api';
 import { CryptoFailure, decryptForModerator, encryptForModerators, isJpeg } from './crypto';
 
 /** Was für eine Einreichung fehlt (in dieser Reihenfolge angezeigt). */
 export type VerificationBlocker = 'offline' | 'loggedOut' | 'disabled' | 'ageUnverified' | 'locked';
 
+/**
+ * Voraussetzungen für alle Arten. Die echte Altersbestätigung ist nur für intime Maße nötig – dafür
+ * `kindBlocked()` je Eintrag (Körpergröße geht mit der Selbstauskunft).
+ */
 export function verificationBlockers(s: { online: boolean; me: Me | null; enabled: boolean; unlocked: boolean }): VerificationBlocker[] {
   const out: VerificationBlocker[] = [];
   if (!s.online) out.push('offline');
   if (!s.me) out.push('loggedOut');
   if (!s.enabled) out.push('disabled');
-  if (s.me && !s.me.age?.verified) out.push('ageUnverified');
   if (!s.unlocked) out.push('locked');
   return out;
+}
+
+/** Intimes Maß ohne echte Altersbestätigung → nicht einreichbar. */
+export function kindBlocked(kind: MeasurementKind, me: Me | null): boolean {
+  return isIntimateKind(kind) && !me?.age?.verified;
 }
 
 /** Penismaße brauchen ein Messprotokoll (Umfang: nur Zustand; Längenbezug wird „unknown“). */
@@ -45,7 +53,7 @@ export async function submitForVerification(api: Api, me: Me, item: { measuremen
   const m = item.measurement;
   const proto = needsProtocol(m.kind) ? { state: protocol?.state ?? 'erect', lengthReference: m.kind === 'penisGirth' ? 'unknown' : (protocol?.lengthReference ?? 'bonePressed') } : undefined;
   const attempt = async () => {
-    const keys = await api.verificationKeys();
+    const keys = await api.verificationKeys(m.kind);
     if (keys.items.length === 0) throw new ApiError('conflict', 409, 'no_moderators');
     const envelope = await encryptForModerators(bytes, keys.items, { ownerId: me.user.id, kind: m.kind, valueMm: m.valueMm });
     return api.verificationSubmit({ measurement: m, ...(proto ? { protocol: proto as VerificationProtocol } : {}), envelope, consent: true });

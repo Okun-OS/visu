@@ -317,7 +317,7 @@ export function startupPolicy(config: ServerConfig): { error: string | null; war
     warnings.push('VISU_AGE_GATE=verification: Die Community ist per Selbstauskunft nutzbar; die Altersbestätigung ist nur für die Foto-Verifizierung Pflicht.');
   }
   if (config.verificationEnabled && mode === 'self') {
-    warnings.push('VISU_VERIFICATION=1, aber keine echte Altersprüfung (AGE_VERIFICATION=self) – Einreichungen zur Verifizierung sind nicht möglich.');
+    warnings.push('VISU_VERIFICATION=1 mit Selbstauskunft (AGE_VERIFICATION=self): Körpergröße ist prüfbar; Penismaße brauchen eine echte Altersbestätigung und sind gesperrt.');
   }
   if (mode === 'self') {
     if (config.production && !config.allowSelfAgeInProduction) {

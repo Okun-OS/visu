@@ -37,6 +37,9 @@ const de = {
     sessionHeading: 'Foto-Messungen dieser Sitzung',
     sessionEmpty: 'Keine Foto-Messung in dieser Sitzung. Miss einen Wert im Studio per Foto – das Foto bleibt nur bis zum Schließen des Tabs im Arbeitsspeicher.',
     liveCapture: 'Kamera-Aufnahme',
+    intimateNeedsAge: 'Penismaße lassen sich nur mit echter Altersbestätigung verifizieren – die Selbstauskunft reicht dafür nicht.',
+    consentHeight:
+      'Ich willige ein, dass dieses Foto Ende-zu-Ende verschlüsselt an die Moderation übermittelt und dort angesehen wird. Es wird nach der Entscheidung, spätestens nach 14 Tagen, gelöscht. Das Foto zeigt nur mich, in Kleidung.',
     fromGallery: 'aus der Galerie',
     capturedAt: (d: string) => `aufgenommen ${d}`,
     warnings: 'Hinweise der Messung',
@@ -75,7 +78,7 @@ const de = {
     heading: 'Verifizierung',
     intro:
       'Fotos werden nur hier im Browser mit deinem Schlüssel entschlüsselt und nicht gespeichert. Nicht herunterladen, nicht weitergeben. Nach deiner Entscheidung werden Foto und Schlüssel sofort gelöscht.',
-    needsAge: 'Prüfen setzt eine eigene Altersbestätigung voraus (siehe Konto).',
+    needsAge: 'Ohne eigene echte Altersbestätigung siehst du nur Körpergrößen-Einreichungen; Penismaße prüfen nur altersbestätigte Moderationskonten.',
     empty: 'Keine offenen Einreichungen.',
     open: 'Foto öffnen',
     close: 'Schließen',
@@ -143,6 +146,9 @@ const en: Section = {
     sessionHeading: 'Photo measurements of this session',
     sessionEmpty: 'No photo measurement in this session. Measure a value from a photo in the Studio – the photo stays in memory only until you close the tab.',
     liveCapture: 'camera capture',
+    intimateNeedsAge: 'Penis measurements can only be verified with a real age confirmation – self-declaration is not enough for that.',
+    consentHeight:
+      'I consent to this photo being sent end-to-end encrypted to the moderators and viewed by them. It is deleted after the decision, after 14 days at the latest. The photo shows only me, fully clothed.',
     fromGallery: 'from gallery',
     capturedAt: (d) => `taken ${d}`,
     warnings: 'Measurement notes',
@@ -180,7 +186,7 @@ const en: Section = {
     tab: 'Verification',
     heading: 'Verification',
     intro: 'Photos are decrypted only here in the browser with your key and are not stored. Do not download or share. After your decision, photo and keys are deleted immediately.',
-    needsAge: 'Reviewing requires your own age confirmation (see account).',
+    needsAge: 'Without your own real age confirmation you only see body height submissions; penis measurements are reviewed only by age-confirmed moderators.',
     empty: 'No open submissions.',
     open: 'Open photo',
     close: 'Close',
@@ -246,6 +252,9 @@ const fr: Section = {
     sessionHeading: 'Mesures photo de cette session',
     sessionEmpty: 'Aucune mesure photo dans cette session. Mesure une valeur à partir d’une photo dans le Studio – la photo ne reste en mémoire que jusqu’à la fermeture de l’onglet.',
     liveCapture: 'prise par la caméra',
+    intimateNeedsAge: 'Les mesures du pénis ne peuvent être vérifiées qu’avec une vraie confirmation de l’âge – l’auto-déclaration ne suffit pas.',
+    consentHeight:
+      'Je consens à ce que cette photo soit transmise chiffrée de bout en bout à la modération et consultée par elle. Elle est supprimée après la décision, au plus tard après 14 jours. La photo ne montre que moi, habillé·e.',
     fromGallery: 'depuis la galerie',
     capturedAt: (d) => `prise le ${d}`,
     warnings: 'Remarques de la mesure',
@@ -284,7 +293,7 @@ const fr: Section = {
     heading: 'Vérification',
     intro:
       'Les photos sont déchiffrées uniquement ici, dans le navigateur, avec ta clé, et ne sont pas enregistrées. Ne pas télécharger ni partager. Après ta décision, la photo et les clés sont supprimées immédiatement.',
-    needsAge: 'L’examen nécessite ta propre confirmation de l’âge (voir compte).',
+    needsAge: 'Sans ta propre vraie confirmation de l’âge, tu ne vois que les soumissions de taille ; les mesures du pénis ne sont examinées que par des modérateurs à l’âge confirmé.',
     empty: 'Aucune soumission en attente.',
     open: 'Ouvrir la photo',
     close: 'Fermer',

@@ -14,6 +14,16 @@
 /** Was gemessen wurde. Penismaße folgen dem Messprotokoll des Profils (z. B. Knochen-gedrückt, gerade). */
 export type MeasurementKind = 'bodyHeight' | 'penisLength' | 'penisGirth';
 
+/**
+ * Intime Maße: Fotos zeigen den Intimbereich. Einreichen und Prüfen nur mit **echter** Altersbestätigung (ADR-0019) –
+ * die Selbstauskunft genügt hier nie. Körpergröße (Foto in Kleidung) geht auch mit der Selbstauskunft.
+ */
+export const INTIMATE_KINDS: readonly MeasurementKind[] = ['penisLength', 'penisGirth'];
+
+export function isIntimateKind(kind: MeasurementKind): boolean {
+  return INTIMATE_KINDS.includes(kind);
+}
+
 /** Punkt auf dem Foto in Bildpixeln (Originalauflösung des Fotos). */
 export interface ImagePoint {
   x: number;

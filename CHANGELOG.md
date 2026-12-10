@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.0 – 2026-12-10 (Körpergröße verifizieren mit Selbstauskunft)
+
+### Geändert
+- **Körpergröße verifizieren** geht jetzt mit der Selbstauskunft: Foto mit Zollstock (in Kleidung), die Moderation prüft
+  und bestätigt. Eigene Einwilligung für das Körpergrößen-Foto
+- Penismaße bleiben an eine echte Altersbestätigung gebunden – für Einreichende und Prüfende; Hinweis direkt am Eintrag
+- Moderation ohne echte Altersbestätigung sieht und prüft nur Körpergrößen-Einreichungen
+- Server: Schlüssel der Moderation je Art (`GET /verification/moderator-keys?kind=…`)
+
 ## 0.15.0 – 2026-12-10 (Altersprüfung: Selbstauskunft mit Geburtsdatum)
 
 ### Hinzugefügt

@@ -162,7 +162,7 @@ Einbindung **rechtlich prüfen** lassen (JMStV, DSGVO). Visu nennt bewusst keine
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `VISU_VERIFICATION` | `0` (aus) | `1` schaltet Einreichungen und die Prüfwarteschlange ein. Voraussetzungen: echte Altersbestätigung (s. o.), geschulte Moderation mit eigener Altersbestätigung, Checkliste in `docs/online/betrieb.md` |
+| `VISU_VERIFICATION` | `0` (aus) | `1` schaltet Einreichungen und die Prüfwarteschlange ein. Mit Selbstauskunft: nur **Körpergröße** (Foto in Kleidung, jede Moderation prüft). **Penismaße** nur mit echter Altersbestätigung für Einreichende und Prüfende. Moderation: `VISU_BOOTSTRAP_ADMINS` bzw. Rollen in der App; Checkliste in `docs/online/betrieb.md` |
 
 Fotos liegen auf dem Volume nur als Chiffretext (Ende-zu-Ende für die Moderation verschlüsselt) und werden mit der
 Entscheidung, spätestens nach 14 Tagen, gelöscht. Größe je Foto ≤ 3 MB; die Anfrage dafür ist größer als die übliche

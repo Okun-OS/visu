@@ -97,3 +97,11 @@ würde die Moderation früher oder später Nacktfotos Minderjähriger ansehen. D
 sofortiges Löschen danach ändert daran nichts. Ein Hinweis „bei Verdacht wird gemeldet“ schreckt ab, verhindert aber
 nicht, dass das Foto zuerst angesehen wird.
 
+### Körpergröße mit Selbstauskunft (0.16.0)
+
+Körpergröße (Foto in Kleidung, mit Zollstock) lässt sich mit der Selbstauskunft einreichen; prüfen dürfen alle nicht
+gesperrten Moderationskonten. Penismaße bleiben bei Einreichenden **und** Prüfenden an `age_verified_at` gebunden
+(`isIntimateKind`, `requireAgeForKind`, `eligibleModerators(…, kind)`, `canReviewKind`). Die Schlüsselliste der
+Moderation wird je Art abgefragt (`GET /verification/moderator-keys?kind=…`, ohne Angabe streng wie bei Penismaßen);
+Moderationskonten ohne echte Altersbestätigung sehen in der Warteschlange nur Körpergrößen-Einreichungen.
+

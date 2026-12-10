@@ -16,6 +16,7 @@ import {
   VerificationDecisionSchema,
   VerificationSubmitSchema,
   type ModVerificationItem,
+  MeasurementKindSchema,
 } from '@/domain/online/contract';
 import type { AppContext, Viewer } from '../context';
 import type { Row } from '../db/database';
@@ -27,13 +28,14 @@ import { PERMANENT_SUSPENSION } from '../services/account';
 import { audit, notify } from '../services/notify';
 import { summaryFrom, userCols } from '../services/users';
 import {
-  canReview,
+  canModerate,
+  canReviewKind,
   closeSubmission,
   eligibleModerators,
   expireSubmissions,
   loadSubmission,
   newExpiry,
-  requireAgeVerified,
+  requireAgeForKind,
   requireEnabled,
   submissionFromRow,
   valueVerifications,
@@ -41,6 +43,8 @@ import {
 } from '../services/verification';
 
 const IdParams = z.object({ id: z.string().min(1).max(64) });
+/** Schlüssel der Moderation je Art (Körpergröße: alle Moderationskonten; Penismaße: nur mit echter Altersbestätigung). */
+const ModeratorKeysQuerySchema = z.object({ kind: MeasurementKindSchema.optional() });
 const HOUR = 60 * 60_000;
 /** Body-Grenze: Chiffretext (base64) + Schlüssel + Messung. */
 const SUBMIT_BODY_LIMIT = Math.ceil(((VERIFICATION_LIMITS.maxImageBytes + 16) * 4) / 3) + 128 * 1024;
@@ -51,8 +55,7 @@ function decodeB64(s: string): Buffer {
 
 function requireReviewer(app: AppContext, me: Viewer): void {
   requireEnabled(app);
-  requireAgeVerified(me);
-  if (!canReview(app, me)) throw forbidden('Prüfen dürfen nur nicht gesperrte Moderationskonten');
+  if (!canModerate(app, me)) throw forbidden('Prüfen dürfen nur nicht gesperrte Moderationskonten');
 }
 
 type QueueRow = SubmissionRow & Row & { has_key: number };
@@ -81,6 +84,8 @@ function pendingForReview(app: AppContext, me: Viewer, id: string): QueueRow {
   );
   if (!row || row.owner_id === me.id) throw notFound('Einreichung nicht gefunden');
   if (row.status !== 'pending') throw conflict('Einreichung ist bereits abgeschlossen');
+  // Intime Maße prüfen nur Moderationskonten mit echter Altersbestätigung
+  if (!canReviewKind(app, me, row.kind)) throw new ApiError('age_verification_required', 'Dafür ist eine echte Altersbestätigung nötig (keine Selbstauskunft)');
   return row;
 }
 
@@ -109,10 +114,13 @@ export function verificationRoutes(route: Router, app: AppContext): void {
     method: 'GET',
     path: '/verification/moderator-keys',
     auth: 'user',
-    handler: ({ me }) => {
+    query: ModeratorKeysQuerySchema,
+    handler: ({ me, query }) => {
       requireEnabled(app);
-      requireAgeVerified(me);
-      return { items: eligibleModerators(app, me.id).map((m) => ({ moderatorId: m.id, publicKey: JSON.parse(m.public_key) })) };
+      // Ohne Angabe streng (wie intime Maße) – ältere App-Versionen fragen ohne Art
+      const kind = query.kind ?? 'penisLength';
+      requireAgeForKind(me, kind);
+      return { items: eligibleModerators(app, me.id, kind).map((m) => ({ moderatorId: m.id, publicKey: JSON.parse(m.public_key) })) };
     },
   });
 
@@ -139,7 +147,7 @@ export function verificationRoutes(route: Router, app: AppContext): void {
     rateLimit: { max: app.config.rateLimits.verifications, timeWindow: HOUR },
     handler: ({ me, body, now }) => {
       requireEnabled(app);
-      requireAgeVerified(me);
+      requireAgeForKind(me, body.measurement.kind);
       expireSubmissions(app);
       const pending = app.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM verification_submissions WHERE owner_id = ? AND status = 'pending'", me.id)!.n;
       if (pending >= VERIFICATION_LIMITS.maxPending) throw new ApiError('limit_reached', `Höchstens ${VERIFICATION_LIMITS.maxPending} offene Einreichungen`);
@@ -153,7 +161,7 @@ export function verificationRoutes(route: Router, app: AppContext): void {
       if (ct.length < 16 + 100) throw badRequest('Chiffretext zu kurz');
       if (decodeB64(envelope.iv).length !== 12) throw badRequest('IV muss 12 Byte lang sein');
       // Empfänger: genau die aktuell prüfberechtigten Moderationskonten (ohne das eigene) – nicht frei wählbar
-      const eligible = new Set(eligibleModerators(app, me.id).map((m) => m.id));
+      const eligible = new Set(eligibleModerators(app, me.id, measurement.kind).map((m) => m.id));
       if (eligible.size === 0) throw conflict('Derzeit kann niemand aus der Moderation prüfen – bitte später erneut versuchen');
       const recipients = envelope.keys.map((k) => k.moderatorId);
       if (new Set(recipients).size !== recipients.length) throw badRequest('Empfänger doppelt');
@@ -209,12 +217,14 @@ export function verificationRoutes(route: Router, app: AppContext): void {
     handler: ({ me, query, now }) => {
       requireReviewer(app, me);
       expireSubmissions(app);
-      const total = app.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM verification_submissions WHERE status = 'pending' AND owner_id <> ?", me.id)!.n;
+      // Ohne echte Altersbestätigung sieht die Moderation nur Körpergrößen-Einreichungen
+      const kinds = me.ageVerified ? '' : "AND s.kind = 'bodyHeight'";
+      const total = app.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM verification_submissions s WHERE s.status = 'pending' AND s.owner_id <> ? ${kinds}`, me.id)!.n;
       const rows = app.db.all<QueueRow>(
         `SELECT s.id, s.owner_id, s.kind, s.value_mm, s.protocol, s.measurement, s.status, s.created_at, s.expires_at, ${userCols('u', 'o_')},
            EXISTS (SELECT 1 FROM verification_keys k WHERE k.submission_id = s.id AND k.moderator_id = ?) AS has_key
          FROM verification_submissions s JOIN users u ON u.id = s.owner_id
-         WHERE s.status = 'pending' AND s.owner_id <> ? ORDER BY s.created_at, s.id LIMIT ? OFFSET ?`,
+         WHERE s.status = 'pending' AND s.owner_id <> ? ${kinds} ORDER BY s.created_at, s.id LIMIT ? OFFSET ?`,
         me.id,
         me.id,
         PAGE_SIZE,

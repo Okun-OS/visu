@@ -15,7 +15,7 @@ import {
   isJpeg,
   type ModeratorEnvelope,
 } from '@/online/crypto';
-import { openSubmission, submitForVerification, verificationBlockers } from '@/online/verification';
+import { kindBlocked, openSubmission, submitForVerification, verificationBlockers } from '@/online/verification';
 import { overlayGeometry } from '@/components/community/verificationOverlay';
 
 async function moderator(id: string) {
@@ -109,7 +109,7 @@ describe('Abläufe des Clients', () => {
       fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-        if (url.endsWith('/verification/moderator-keys')) {
+        if (url.includes('/verification/moderator-keys')) {
           const l = lists[Math.min(keyCalls++, 1)]!;
           return res(200, { items: l.map((m) => ({ moderatorId: m.id, publicKey: m.publicKey })) });
         }
@@ -179,7 +179,12 @@ describe('Abläufe des Clients', () => {
     expect(verificationBlockers({ online: true, me, enabled: true, unlocked: true })).toEqual([]);
     expect(verificationBlockers({ online: false, me: null, enabled: false, unlocked: false })).toEqual(['offline', 'loggedOut', 'disabled', 'locked']);
     const unverified = { ...me, age: { verified: false, method: null, verifiedAt: null } } as Me;
-    expect(verificationBlockers({ online: true, me: unverified, enabled: true, unlocked: false })).toEqual(['ageUnverified', 'locked']);
+    // Die echte Altersbestätigung gilt je Art: Körpergröße geht mit Selbstauskunft, Penismaße nicht
+    expect(verificationBlockers({ online: true, me: unverified, enabled: true, unlocked: false })).toEqual(['locked']);
+    expect(kindBlocked('bodyHeight', unverified)).toBe(false);
+    expect(kindBlocked('penisLength', unverified)).toBe(true);
+    expect(kindBlocked('penisGirth', unverified)).toBe(true);
+    expect(kindBlocked('penisLength', me)).toBe(false);
   });
 });
 

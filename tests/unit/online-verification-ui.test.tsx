@@ -164,8 +164,10 @@ describe('Verifizierung einreichen', () => {
     at('?view=mycards');
     render(<CommunityPage />);
     const blockers = await screen.findByTestId('verification-blockers');
-    await waitFor(() => expect(blockers.dataset.blockers).toBe('ageUnverified locked'));
+    await waitFor(() => expect(blockers.dataset.blockers).toBe('locked'));
     expect((screen.getByTestId('verification-submit-pm1') as HTMLButtonElement).disabled).toBe(true);
+    // Penismaß ohne echte Altersbestätigung: eigener Hinweis am Eintrag (Körpergröße ginge mit Selbstauskunft)
+    expect(screen.getByTestId('verification-needs-age-pm1').textContent).toContain('echter Altersbestätigung');
     expect(screen.getByTestId('verification-item-pm1').textContent).toContain('Zollstock leicht schräg');
   });
 

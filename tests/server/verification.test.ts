@@ -59,7 +59,7 @@ async function person(app: TestEnv['app'], name: string): Promise<Person> {
 
 /** Wie die App: Schlüssel holen, verschlüsseln, einreichen. */
 async function submit(c: Client, m = measurement(), image = fakeJpeg(), protocol: object | null = ERECT_BONE) {
-  const keys = (await c.get('/verification/moderator-keys')).body.items as { moderatorId: string; publicKey: PublicKeyJwk }[];
+  const keys = (await c.get(`/verification/moderator-keys?kind=${m.kind}`)).body.items as { moderatorId: string; publicKey: PublicKeyJwk }[];
   const envelope = await encryptForModerators(image, keys, { ownerId: c.id, kind: m.kind, valueMm: m.valueMm });
   return c.post('/verification/submissions', { measurement: m, ...(protocol ? { protocol } : {}), envelope, consent: true });
 }
@@ -185,8 +185,10 @@ describe('Einreichen und prüfen', () => {
     const sub = (await submit(anna.client)).body;
     const late = await person(env.app, 'Lena');
     setRole(env.app, late.client, 'moderator');
-    // ohne Altersbestätigung
-    expect((await late.client.get('/mod/verification')).body.error).toBe('age_verification_required');
+    // ohne echte Altersbestätigung: nur Körpergrößen-Einreichungen, intime Einreichungen gesperrt
+    const noAge = (await late.client.get('/mod/verification')).body;
+    expect(noAge.items.map((i: { id: string }) => i.id)).not.toContain(sub.id);
+    expect((await late.client.get(`/mod/verification/${sub.id}`)).body.error).toBe('age_verification_required');
     verifyAge(env.app, late.client);
     // erst nach der Einreichung Moderation: nicht für sie verschlüsselt
     expect((await late.client.get('/mod/verification')).body.items[0].canDecrypt).toBe(false);
@@ -370,3 +372,38 @@ describe('Ratenbegrenzung', () => {
     env.clock.advance(61 * 60_000);
   });
 });
+
+describe('Körpergröße mit Selbstauskunft, Penismaße nur mit echter Altersbestätigung', () => {
+  it('Selbstauskunft: Körpergröße einreichbar und von nicht altersbestätigter Moderation prüfbar; Penismaße gesperrt', async () => {
+    const tom = await person(env.app, 'Tom'); // nur Selbstauskunft (kein verifyAge)
+    const plain = await person(env.app, 'Pia');
+    setRole(env.app, plain.client, 'moderator'); // Moderation ohne echte Altersbestätigung
+    // Penismaße: weder Schlüssel noch Einreichung
+    expect((await tom.client.get('/verification/moderator-keys?kind=penisLength')).body.error).toBe('age_verification_required');
+    expect((await tom.client.get('/verification/moderator-keys')).body.error).toBe('age_verification_required');
+    // Auch mit den Schlüsseln für Körpergröße lässt sich kein Penismaß einreichen
+    const heightKeys = (await tom.client.get('/verification/moderator-keys?kind=bodyHeight')).body.items;
+    const m = measurement();
+    const env1 = await encryptForModerators(fakeJpeg(), heightKeys, { ownerId: tom.client.id, kind: m.kind, valueMm: m.valueMm });
+    expect((await tom.client.post('/verification/submissions', { measurement: m, protocol: ERECT_BONE, envelope: env1, consent: true })).body.error).toBe('age_verification_required');
+    // Körpergröße: Schlüssel aller Moderationskonten (auch ohne Altersbestätigung)
+    const keys = (await tom.client.get('/verification/moderator-keys?kind=bodyHeight')).body.items.map((k: { moderatorId: string }) => k.moderatorId);
+    expect(keys).toContain(plain.client.id);
+    expect(keys).toContain(mod.client.id);
+    const sub = await submit(tom.client, measurement('bodyHeight', 1812), fakeJpeg(), null);
+    expect(sub.status).toBe(201);
+    // Moderation ohne Altersbestätigung sieht und entscheidet Körpergröße …
+    const queue = (await plain.client.get('/mod/verification')).body.items.map((i: { id: string }) => i.id);
+    expect(queue).toContain(sub.body.id);
+    expect((await plain.client.get(`/mod/verification/${sub.body.id}`)).status).toBe(200);
+    expect((await plain.client.post(`/mod/verification/${sub.body.id}`, { decision: 'approve' })).status).toBe(200);
+    const mine = (await tom.client.get('/verification/mine')).body;
+    expect(mine.verified.map((v: { kind: string }) => v.kind)).toEqual(['bodyHeight']);
+    // … aber keine Penismaße (die Warteschlange enthält sie nicht, Öffnen ist gesperrt)
+    const intimate = (await submit(anna.client)).body;
+    expect((await plain.client.get('/mod/verification')).body.items.map((i: { id: string }) => i.id)).not.toContain(intimate.id);
+    expect((await plain.client.get(`/mod/verification/${intimate.id}`)).body.error).toBe('age_verification_required');
+    expect((await plain.client.post(`/mod/verification/${intimate.id}`, { decision: 'approve' })).body.error).toBe('age_verification_required');
+  });
+});
+

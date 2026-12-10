@@ -18,7 +18,7 @@ import { useT } from '@/i18n';
 import { ApiError } from '@/online/api';
 import { useApi, useAsync } from '@/online/hooks';
 import { useOnline } from '@/online/session';
-import { needsProtocol, submitForVerification, verificationBlockers, type VerificationBlocker } from '@/online/verification';
+import { kindBlocked, needsProtocol, submitForVerification, verificationBlockers, type VerificationBlocker } from '@/online/verification';
 import { usePhotoMeasurements, type SessionPhotoMeasurement } from '@/state/photoMeasurements';
 import { useSettings } from '@/state/settings';
 import { getProfile } from '@/storage/profiles';
@@ -83,6 +83,7 @@ export function VerificationSection() {
             {items.map((item) => {
               const m = item.measurement;
               const done = submitted.has(item.id);
+              const needsAge = kindBlocked(m.kind, me);
               return (
                 <li key={item.id} className="verify-item" data-testid={`verification-item-${item.id}`}>
                   <div className="row" style={{ gap: 6 }}>
@@ -95,11 +96,16 @@ export function VerificationSection() {
                     {done ? (
                       <span className="badge success">{tv.verify.alreadySubmitted}</span>
                     ) : (
-                      <button type="button" className="btn btn-sm btn-primary" disabled={blockers.length > 0} onClick={() => setTarget(item)} data-testid={`verification-submit-${item.id}`}>
+                      <button type="button" className="btn btn-sm btn-primary" disabled={blockers.length > 0 || needsAge} onClick={() => setTarget(item)} data-testid={`verification-submit-${item.id}`}>
                         <Send size={13} /> {tv.verify.submit}
                       </button>
                     )}
                   </div>
+                  {needsAge && !done && (
+                    <div className="small muted" data-testid={`verification-needs-age-${item.id}`}>
+                      {tv.verify.intimateNeedsAge}
+                    </div>
+                  )}
                   {m.warnings.length > 0 && (
                     <div className="small text-warning">
                       {tv.verify.warnings}: {m.warnings.join(' · ')}
@@ -311,7 +317,7 @@ function SubmitDialog({ item, onClose, onSubmit }: { item: SessionPhotoMeasureme
         )}
         <label className="check-row wrap">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="verification-consent" />
-          <span className="small">{tv.verify.consent}</span>
+          <span className="small">{kind === 'bodyHeight' ? tv.verify.consentHeight : tv.verify.consent}</span>
         </label>
       </div>
     </Dialog>

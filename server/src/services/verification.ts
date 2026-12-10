@@ -18,6 +18,7 @@ import { placeholders, type Db } from '../db/database';
 import { ApiError } from '../http/errors';
 import { isSuspended } from '../http/route';
 import type { CardContent } from './cards';
+import { isIntimateKind } from '@/domain/verification/types';
 
 export type MeasurementKind = z.infer<typeof MeasurementKindSchema>;
 export type RankingMetric = z.infer<typeof RankingMetricSchema>;
@@ -122,24 +123,39 @@ export function requireEnabled(app: AppContext): void {
   if (!app.config.verificationEnabled) throw new ApiError('forbidden', 'Die Verifizierung ist auf diesem Server ausgeschaltet');
 }
 
-/** Echte Altersbestätigung (nie Selbstauskunft) – Pflicht für Einreichende und Prüfende. */
+/** Echte Altersbestätigung (nie Selbstauskunft) – Pflicht für intime Maße (Einreichende und Prüfende). */
 export function requireAgeVerified(viewer: Viewer): void {
   if (!viewer.ageVerified) throw new ApiError('age_verification_required', 'Dafür ist eine echte Altersbestätigung nötig (keine Selbstauskunft)');
 }
 
-/** Konten, die prüfen dürfen: Moderation/Admin, Alter bestätigt, nicht gesperrt. */
-export function eligibleModerators(app: AppContext, exceptId: string | null): { id: string; public_key: string }[] {
+/**
+ * Altersanforderung je Art: Penismaße nur mit echter Altersbestätigung; Körpergröße (Foto in Kleidung) genügt die
+ * Selbstauskunft, die jedes Konto bei der Registrierung abgegeben hat.
+ */
+export function requireAgeForKind(viewer: Viewer, kind: MeasurementKind): void {
+  if (isIntimateKind(kind)) requireAgeVerified(viewer);
+}
+
+/** Konten, die Einreichungen dieser Art prüfen dürfen: Moderation/Admin, nicht gesperrt; bei intimen Maßen Alter bestätigt. */
+export function eligibleModerators(app: AppContext, exceptId: string | null, kind: MeasurementKind): { id: string; public_key: string }[] {
   return app.db.all<{ id: string; public_key: string }>(
     `SELECT id, public_key FROM users
-     WHERE role IN ('moderator', 'admin') AND age_verified_at IS NOT NULL AND (suspended_until IS NULL OR suspended_until <= ?) AND id <> ?
+     WHERE role IN ('moderator', 'admin') ${isIntimateKind(kind) ? 'AND age_verified_at IS NOT NULL' : ''}
+       AND (suspended_until IS NULL OR suspended_until <= ?) AND id <> ?
      ORDER BY created_at, id`,
     app.now().toISOString(),
     exceptId ?? '',
   );
 }
 
-export function canReview(app: AppContext, viewer: Viewer): boolean {
-  return (viewer.role === 'moderator' || viewer.role === 'admin') && !!viewer.ageVerified && !isSuspended(viewer, app.now());
+/** Moderation/Admin und nicht gesperrt (Prüfen überhaupt). */
+export function canModerate(app: AppContext, viewer: Viewer): boolean {
+  return (viewer.role === 'moderator' || viewer.role === 'admin') && !isSuspended(viewer, app.now());
+}
+
+/** Darf diese Art prüfen: intime Maße nur mit echter Altersbestätigung. */
+export function canReviewKind(app: AppContext, viewer: Viewer, kind: MeasurementKind): boolean {
+  return canModerate(app, viewer) && (!isIntimateKind(kind) || !!viewer.ageVerified);
 }
 
 /** Bestätigte Werte je Konto (für Karten, Ranglisten, „Meine Verifizierungen“). */
