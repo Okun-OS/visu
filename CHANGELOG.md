@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht (Werbung für die Verifizierung)
+## 0.17.0 – 2026-12-10 (Werbung für die Verifizierung)
 
 ### Hinzugefügt
 - **Hinweise „Werte verifizieren lassen“** an mehreren Stellen – einladend, ohne Bewertung: glaubwürdige Werte,

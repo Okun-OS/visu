@@ -72,11 +72,11 @@ async function device(browser: Browser): Promise<Page> {
 /** Statusanzeige der Synchronisation (ggf. Kontomenü öffnen). */
 async function syncStatus(page: Page): Promise<Locator> {
   const status = page.getByTestId('sync-status').first();
-  if (!(await status.isVisible())) {
-    const menu = page.getByTestId('account-menu');
-    if (await menu.isVisible()) await menu.click();
-  }
-  await expect(status).toBeVisible();
+  const menu = page.getByTestId('account-menu');
+  // Nach einem Seitenwechsel erscheint das Kontomenü erst nach der Hydrierung – darauf warten statt sofort zu prüfen
+  await expect(status.or(menu).first()).toBeVisible({ timeout: 30_000 });
+  if (!(await status.isVisible())) await menu.click();
+  await expect(status).toBeVisible({ timeout: 10_000 });
   return status;
 }
 
