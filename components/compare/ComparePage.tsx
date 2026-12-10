@@ -1,7 +1,7 @@
 'use client';
 import { AlertTriangle, Download, FileDown, Save, Trash2 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { computeDifferences, protocolWarnings, type CameraMode, type ComparisonItem, type DiffRow } from '@/domain/comparison/comparison';
 import { defaultReferenceLayout, referenceObjects } from '@/domain/comparison/references';
 import { placePoint, tipToTip } from '@/domain/comparison/arrangement';
@@ -13,7 +13,11 @@ import { tipPosition } from '@/domain/model/centerline';
 import { withState } from '@/domain/measurement/states';
 import { blendContent } from '@/domain/comparison/blend';
 import { CrossSectionRings, sectionBounds, type SectionItem } from '@/rendering/parts/CrossSectionRings';
-import { PeopleBodies, ReachList } from './PeopleBodies';
+import { ReachList } from './PeopleBodies';
+import { AnimationControls, type AnimPerson } from './AnimationControls';
+import { PeopleStage, useReducedMotion } from './stage/PeopleStage';
+import { createStageRuntime, modelTransformRef } from './stage/runtime';
+import { SHOW_TURN_S, StageOverlay, usePhotoBox, useShowRunner } from './stage/ShowRunner';
 import { ModelStrip } from './ModelStrip';
 import { useFittedPeople, usePeopleScene, type FittedPerson, type PeopleLayout, type SceneItem } from './usePeopleScene';
 import { FeetBodies, FeetCard, useFeetScene } from './FeetScene';
@@ -49,6 +53,8 @@ import { Label } from '@/rendering/parts/Label';
 import { currentTheme, OVERLAY_SAFE_COUNT, seriesColor } from '@/rendering/palette';
 import type { PlacedReference, ViewerModel } from '@/rendering/ModelViewer';
 import { useCompareSelection, type CompareScene, type ModelArrangement, type StateView } from '@/state/compare';
+import { useCompareAnim } from '@/state/compareAnim';
+import { whatIfBody } from '@/domain/comparison/whatIf';
 import type { PersonArrangement } from '@/domain/comparison/arrangement';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { useEditor } from '@/state/editor';
@@ -138,6 +144,21 @@ export function ComparePage() {
   const [name, setName] = useState('');
   const [printOpen, setPrintOpen] = useState(false);
   const theme = currentTheme();
+  // Animationen (nur Darstellung, nicht gespeichert)
+  const [runtime] = useState(createStageRuntime);
+  const [photoToken, setPhotoToken] = useState(0);
+  const reduced = useReducedMotion();
+  const whatIf = useCompareAnim((s) => s.whatIf);
+  const overlayPeople = useCompareAnim((s) => s.overlay);
+  const turntable = useCompareAnim((s) => s.turntable);
+  const showState = useCompareAnim((s) => s.show);
+  const sceneShot = useCompareAnim((s) => s.sceneShot);
+  const egoShot = useCompareAnim((s) => s.egoShot);
+  /** „Was wäre wenn“ (nur Ganzer Körper): vorübergehende Körpergröße statt der gespeicherten. */
+  const withWhatIf = (id: string, content: ProfileContent): ProfileContent => {
+    const h = sel.scene === 'people' ? whatIf[id] : undefined;
+    return h === undefined ? content : { ...content, bodyParameters: whatIfBody(content.bodyParameters, h, DEFAULT_HEIGHT_MM) };
+  };
 
   const items: Item[] = useMemo(() => {
     const sources: { id: string; alias: string; content: ProfileContent }[] = [];
@@ -157,12 +178,13 @@ export function ComparePage() {
       // Zustand je Modell (sonst Gesamteinstellung) – nur mit eingegebenen Maßen des anderen Zustands
       const want = sel.stateOverrides[s.id] ?? (sel.stateView === 'stored' ? null : sel.stateView);
       const switched = want ? withState(s.content, want) : s.content;
-      const content = switched ?? s.content;
+      const content = withWhatIf(s.id, switched ?? s.content);
       const data = computeModelData(content, 'low', { locale, lengthUnit: unit });
       if (!data.metrics || !data.meshes) return [];
       return [{ id: s.id, alias: s.alias, content, stored: s.content, metrics: data.metrics, data, color: seriesColor(i, theme), provenance: content.provenance, stateMissing: !switched }];
     });
-  }, [sel.ids, sel.includeDraft, sel.stateView, sel.stateOverrides, profiles, draftContent, draftAlias, draftProfileId, theme, tc, locale, unit, newPersonLabel]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- withWhatIf hängt nur von whatIf und der Szene ab
+  }, [sel.ids, sel.includeDraft, sel.stateView, sel.stateOverrides, profiles, draftContent, draftAlias, draftProfileId, theme, tc, locale, unit, newPersonLabel, whatIf, sel.scene]);
 
   const baselineId = items.some((i) => i.id === baseline) ? baseline : (items[0]?.id ?? '');
   // Referenzpersonen ohne Modell (Frauen zum Größenvergleich): nur in „Ganzer Körper“ und „Füße“
@@ -173,12 +195,19 @@ export function ComparePage() {
         .flatMap((id, j) => {
           const r = findBodyReference(id);
           if (!r) return [];
-          return [{ id, alias: bodyRefAlias(r, locale), content: bodyRefContent(r), color: seriesColor(items.length + j, theme), sex: r.sex, hairTint: r.hairTint }];
+          return [{ id, alias: bodyRefAlias(r, locale), content: withWhatIf(id, bodyRefContent(r)), color: seriesColor(items.length + j, theme), sex: r.sex, hairTint: r.hairTint }];
         }),
-    [sel.ids, locale, items.length, theme],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- withWhatIf hängt nur von whatIf und der Szene ab
+    [sel.ids, locale, items.length, theme, whatIf, sel.scene],
   );
   // Alle gezeigten Personen (mit und ohne Modell) für Körper, Beschriftungen und Paarauswahl
-  const allPeople = useMemo(() => [...items.map((it) => ({ id: it.id, alias: it.alias, content: it.content, color: it.color })), ...refItems], [items, refItems]);
+  // „Was wäre wenn“ sichtbar kennzeichnen (Name · Zusatz)
+  const markAlias = (id: string, alias: string) => (scene === 'people' && whatIf[id] !== undefined ? `${alias} · ${tc.whatIfMark}` : alias);
+  const allPeople = useMemo(
+    () => [...items.map((it) => ({ id: it.id, alias: markAlias(it.id, it.alias), content: it.content, color: it.color })), ...refItems.map((r) => ({ ...r, alias: markAlias(r.id, r.alias) }))],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- markAlias hängt nur von Szene, whatIf und Texten ab
+    [items, refItems, scene, whatIf, tc],
+  );
   const diffs = useMemo(() => computeDifferences(items, baselineId, locale), [items, baselineId, locale]);
   const warnings = useMemo(() => protocolWarnings(items, baselineId, locale), [items, baselineId, locale]);
 
@@ -202,19 +231,29 @@ export function ComparePage() {
   const sceneItems: SceneItem[] = useMemo(
     // Personen: echte Pose (für die Lage der Penisspitze bei „gegenüber“)
     () => [
-      ...items.map((it): SceneItem => ({ id: it.id, alias: it.alias, content: it.content, data: it.data, elevationRad: it.data.model!.elevationRad })),
-      ...refItems.map((r): SceneItem => ({ id: r.id, alias: r.alias, content: r.content, data: null, elevationRad: 0, sex: r.sex, hairTint: r.hairTint })),
+      ...items.map((it): SceneItem => ({ id: it.id, alias: markAlias(it.id, it.alias), content: it.content, data: it.data, elevationRad: it.data.model!.elevationRad })),
+      ...refItems.map((r): SceneItem => ({ id: r.id, alias: markAlias(r.id, r.alias), content: r.content, data: null, elevationRad: 0, sex: r.sex, hairTint: r.hairTint })),
     ],
-    [items, refItems],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- markAlias hängt nur von Szene, whatIf und Texten ab
+    [items, refItems, scene, whatIf, tc],
   );
   // Ganzer Körper und Füße: dieselben angepassten Körper; Reihenfolge der Reihe und von Hand verschobene Standorte
   const fitted = useFittedPeople(sceneItems, scene !== 'models');
   const rowIds = useMemo(() => applyOrder(allPeople.map((i) => i.id), sel.personOrder), [allPeople, sel.personOrder]);
   // Während des Ziehens nur lokal (kein Schreiben in den Speicher bei jeder Bewegung), am Ende festhalten
   const [dragPos, setDragPos] = useState<{ id: string; x: number; z: number } | null>(null);
+  // „Alle übereinander“: alle auf demselben Fleck (die Personen gehen bzw. gleiten dorthin)
+  const overlayActive = overlayPeople && scene === 'people' && peopleArr === 'sideBySide';
   const layout: PeopleLayout = useMemo(
-    () => ({ order: sel.personOrder, positions: dragPos ? { ...sel.personPositions, [dragPos.id]: [dragPos.x, dragPos.z] as const } : sel.personPositions }),
-    [sel.personOrder, sel.personPositions, dragPos],
+    () => ({
+      order: sel.personOrder,
+      positions: overlayActive
+        ? Object.fromEntries(allPeople.map((p) => [p.id, [0, 0] as const]))
+        : dragPos
+          ? { ...sel.personPositions, [dragPos.id]: [dragPos.x, dragPos.z] as const }
+          : sel.personPositions,
+    }),
+    [sel.personOrder, sel.personPositions, dragPos, overlayActive, allPeople],
   );
   const people = usePeopleScene(scene === 'people' ? fitted : NO_PEOPLE, peopleArr, pair, layout, sel.personStands);
   // Raum-Referenzen neben der Reihe (Frontansicht: rechts der Reihe; Paare/Seitenansicht: rechts des Paares)
@@ -223,14 +262,16 @@ export function ComparePage() {
     [scene, people.bounds, sel.roomRefs, peopleArr],
   );
   const peopleBounds: Bounds | null = useMemo(() => {
-    const b = people.bounds;
+    const b0 = people.bounds;
+    // Übereinander: Namensschilder stapeln sich über dem einen Platz – mehr Platz nach oben
+    const b = b0 && overlayActive ? { min: b0.min, max: [b0.max[0], b0.max[1] + 130 * people.persons.length, b0.max[2]] as Bounds['max'] } : b0;
     const r = room?.bounds;
     if (!b || !r) return b;
     return { min: [0, 1, 2].map((k) => Math.min(b.min[k]!, r.min[k]!)) as Bounds['min'], max: [0, 1, 2].map((k) => Math.max(b.max[k]!, r.max[k]!)) as Bounds['max'] };
-  }, [people.bounds, room]);
+  }, [people.bounds, people.persons.length, room, overlayActive]);
   const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder, sel.feetLayout, pair);
   const peopleLoading = scene !== 'models' && allPeople.length > 0 && fitted.length < allPeople.length;
-  const canDrag = scene === 'people' && peopleArr === 'sideBySide';
+  const canDrag = scene === 'people' && peopleArr === 'sideBySide' && !overlayActive;
   // Penis für „Vergleich in Worten“: gezeigter Zustand, anderer gespeicherter Zustand (schlaff ↔ erigiert) und – nur bei
   // passendem oder eingeschränkt passendem Messprotokoll – die Einordnung in die klinische Referenz (Veale 2015)
   const penisFacts = (it: Item): CommentaryPerson['penis'] => {
@@ -384,6 +425,54 @@ export function ComparePage() {
           .map((p) => tc.doorNoFit(p.alias, formatLength(walkingHeightMm(p.heightMm, p.stand), unit), formatLength(DOOR.clearHeightMm, unit), footwearMm(p.stand) > 0))
       : [];
 
+  // Animationen: Tür neben der Reihe (Frontansicht), Paar wie „Auf Augenhöhe“, Show
+  const doorSlot = room && room.axis === 'z' ? room.slots.find((sl) => sl.ids.includes('door')) : undefined;
+  const door = useMemo(() => (doorSlot ? { x: doorSlot.center[0], z: doorSlot.center[2] } : null), [doorSlot]);
+  const animPair: [string, string] | null = eyePair ? [eyePair[0].id, eyePair[1].id] : null;
+  const animPersons: AnimPerson[] = people.persons.flatMap((p) => {
+    const it = allPeople.find((x) => x.id === p.id);
+    if (!it) return [];
+    // Gespeicherte Größe (ohne „Was wäre wenn“)
+    const ref = findBodyReference(p.id);
+    const stored = items.find((x) => x.id === p.id)?.stored ?? (ref ? bodyRefContent(ref) : null);
+    return [{ id: p.id, alias: it.alias, color: it.color, heightMm: p.heightMm, baseHeightMm: stored?.bodyParameters.heightMm ?? DEFAULT_HEIGHT_MM }];
+  });
+  useShowRunner({
+    reduced,
+    extremes: () => {
+      if (people.persons.length < 2) return null;
+      const byH = [...people.persons].sort((a, b) => b.heightMm - a.heightMm);
+      return [byH[0]!.id, byH[byH.length - 1]!.id];
+    },
+    sortByHeight: () => orderRow('height'),
+  });
+  const takePhoto = usePhotoBox(() => {
+    setPhotoToken((n) => n + 1);
+    // Show endet mit dem Foto
+    if (useCompareAnim.getState().show?.prompt) window.setTimeout(() => useCompareAnim.getState().setShow(null), 900);
+  }, reduced);
+  const startShow = () => {
+    const st = useCompareAnim.getState();
+    st.setEgo(null);
+    st.stopScene();
+    st.setFlag('overlay', false);
+    if (peopleArr !== 'sideBySide') sel.setView({ peopleArrangement: 'sideBySide' });
+    setView('front');
+    setPeopleZoom('body');
+    st.setShow({ index: 0, token: Date.now(), board: false, prompt: false });
+  };
+  // Szene verlassen: Animationen beenden
+  useEffect(() => {
+    if (scene === 'people') return;
+    const st = useCompareAnim.getState();
+    if (st.scene || st.egoId || st.show || st.turntable) {
+      st.setShow(null);
+      st.stopScene();
+      st.setEgo(null);
+      st.setFlag('turntable', false);
+    }
+  }, [scene]);
+
   const hand = sel.hands === 'off' ? null : HANDS[sel.hands];
   const numFmt = useMemo(() => new Intl.NumberFormat(LOCALE_TAG[locale], { maximumFractionDigits: 2, minimumFractionDigits: 2 }), [locale]);
   const handFormat = useMemo(() => (n: number) => numFmt.format(handsForDisplay(n)), [numFmt]);
@@ -414,7 +503,18 @@ export function ComparePage() {
     viewerModels = people.persons.flatMap((p) => {
       const it = items.find((x) => x.id === p.id);
       if (!it) return [];
-      return [{ ...baseModel(it), offset: placePoint(p.placement, p.anchor), yaw: p.placement.yaw, showDimensions: false, appearance: it.content.appearance }];
+      return [
+        {
+          ...baseModel(it),
+          offset: placePoint(p.placement, p.anchor),
+          yaw: p.placement.yaw,
+          showDimensions: false,
+          appearance: it.content.appearance,
+          // Folgt dem Becken, wenn die Person geht (Animation)
+          transformRef: modelTransformRef(runtime, p.id),
+          ...(overlayActive ? { tint: it.color, opacity: 0.45 } : {}),
+        },
+      ];
     });
   } else if (modelArr === 'tipToTip' && pair) {
     const a = items.find((x) => x.id === pair[0])!;
@@ -502,10 +602,16 @@ export function ComparePage() {
       <FeetBodies persons={feet.persons} items={allPeople} unit={unit} unitSystem={unitSystem} />
     ) : scene === 'people' ? (
       <>
-        <PeopleBodies
+        <PeopleStage
           persons={people.persons}
           items={allPeople}
           unit={unit}
+          runtime={runtime}
+          arrangement={peopleArr}
+          view={view}
+          bounds={peopleBounds}
+          dragId={dragPos?.id ?? null}
+          door={door}
           showLabels={peopleZoom === 'body'}
           onBodyClick={() => setPeopleZoom((z) => (z === 'body' ? 'pelvis' : 'body'))}
           {...(canDrag
@@ -741,6 +847,18 @@ export function ComparePage() {
                 </div>
               )}
               {scene === 'people' && <RoomRefPicker selected={sel.roomRefs} onChange={sel.setRoomRefs} unit={unit} />}
+              {scene === 'people' && (
+                <AnimationControls
+                  persons={animPersons}
+                  pair={animPair}
+                  canDoor={!!door && peopleArr === 'sideBySide'}
+                  unit={unit}
+                  reduced={reduced}
+                  showAvailable={people.persons.length > 0}
+                  onShowStart={startShow}
+                  onPhoto={takePhoto}
+                />
+              )}
               {scene !== 'feet' && <Switch label={tc.tape} checked={sel.tape} onChange={(v) => sel.setView({ tape: v })} />}
               {scene !== 'feet' && <Switch label={tc.uniformPose} checked={uniformPose} onChange={setUniformPose} />}
               <div className="field">
@@ -915,7 +1033,9 @@ export function ComparePage() {
               onViewChange={setView}
               ariaLabel={tc.viewerAria(items.length)}
               extra={nameLabels}
-              refitKey={`${scene}-${peopleZoom}-${modelArr}-${peopleArr}-${sel.feetLayout}`}
+              refitKey={`${scene}-${peopleZoom}-${modelArr}-${peopleArr}-${sel.feetLayout}-${overlayActive ? 'overlay' : 'row'}`}
+              {...(scene === 'people' ? { cameraShot: egoShot ?? sceneShot, orbitSpeed: turntable ? (2 * Math.PI) / (showState ? SHOW_TURN_S : 30) : 0, photoToken } : {})}
+              {...(scene === 'people' ? { overlay: <StageOverlay results={animPersons} unit={unit} reduced={reduced} onPhoto={takePhoto} /> } : {})}
               {...(scene === 'people' && people.fitKey ? { fitKey: `${people.fitKey}|${room ? sel.roomRefs.join(',') : ''}` } : {})}
               {...(scene === 'feet' && feet.bounds
                 ? { extraBounds: feet.bounds }

@@ -502,6 +502,110 @@ test.describe('Module', () => {
   });
 });
 
+test.describe('Vergleich: Animationen (Bewegung reduziert – Endzustände)', () => {
+  test.beforeEach(async ({ page }) => {
+    await confirmAgeBeforeLoad(page);
+    // Endzustände sofort (prefers-reduced-motion): prüft Werte und Bedienung, nicht die Bewegung
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/library/');
+    await page.getByTestId('examples-card').getByRole('button', { name: /Sehr groß \+ klein vs\. sehr klein \+ groß/ }).click();
+    await expect(page).toHaveURL(/compare/);
+    await expect(page.getByTestId('person-label')).toHaveCount(2, { timeout: 60_000 });
+  });
+
+  test('Szenen per Knopf: Messlatte, Wachsen, Reichhöhe, Rücken an Rücken mit Hand, Begegnung, Stopp', async ({ page }) => {
+    test.slow();
+    const status = page.getByTestId('anim-status');
+    await expect(page.getByTestId('anim-group')).toContainText('Bewegung reduzieren');
+    const play = async (scene: string) => {
+      await page.getByTestId('anim-scene').selectOption(scene);
+      await page.getByTestId('anim-play').click();
+      await expect(status).toContainText('fertig', { timeout: 30_000 });
+    };
+    await play('measure');
+    await expect(page.getByTestId('person-label')).toHaveCount(0);
+    await expect(page.getByTestId('measure-label')).toHaveCount(2);
+    await expect(page.getByTestId('measure-label').filter({ hasText: '200,0 cm' })).toHaveCount(1);
+    await expect(page.getByTestId('measure-label').filter({ hasText: '160,0 cm' })).toHaveCount(1);
+    await play('grow');
+    await expect(page.getByTestId('grow-label').filter({ hasText: '200,0 cm' })).toHaveCount(1);
+    await play('reach');
+    await expect(page.getByTestId('reach-mark-label')).toHaveCount(2);
+    await play('backToBack');
+    await expect(page.getByTestId('hand-diff-label')).toContainText('Δ 40,0 cm');
+    await play('encounter');
+    await expect(page.getByTestId('gaze-label').filter({ hasText: 'nach oben' })).toHaveCount(1);
+    await expect(page.getByTestId('gaze-label').filter({ hasText: 'nach unten' })).toHaveCount(1);
+    await page.getByTestId('anim-stop').click();
+    await expect(status).toHaveText('');
+    await expect(page.getByTestId('person-label')).toHaveCount(2);
+    // Werte bleiben exakt
+    await expect(page.getByTestId('reach-list')).toContainText('40,0 cm kleiner');
+    // Tür: nur mit Zimmertür und nebeneinander
+    await page.getByTestId('anim-scene').selectOption('door');
+    await expect(page.getByTestId('anim-play')).toBeDisabled();
+    await expect(page.getByTestId('anim-group')).toContainText('Zimmertür');
+    await page.getByTestId('arrangement').selectOption('sideBySide');
+    await page.getByTestId('room-ref-door').check();
+    await expect(page.getByTestId('anim-play')).toBeEnabled();
+    await page.getByTestId('anim-play').click();
+    await expect(status).toContainText('fertig', { timeout: 30_000 });
+    await page.getByTestId('anim-stop').click();
+  });
+
+  test('Bühne, Ego-Perspektive, Was wäre wenn, Fotobox und Show', async ({ page }) => {
+    test.slow();
+    await page.getByTestId('arrangement').selectOption('sideBySide');
+    await page.getByTestId('stage-group').locator('summary').click();
+    await page.getByTestId('height-lines').check();
+    await expect(page.getByTestId('height-line-label')).toHaveCount(8);
+    await page.getByTestId('height-lines').uncheck();
+    await expect(page.getByTestId('height-line-label')).toHaveCount(0);
+    await page.getByTestId('overlay-people').check();
+    await expect(page.getByTestId('person-label')).toHaveCount(2);
+    await page.getByTestId('overlay-people').uncheck();
+    await page.getByTestId('turntable').check();
+    await page.getByTestId('turntable').uncheck();
+    await page.getByTestId('sun').check();
+    await expect(page.getByTestId('sun')).toBeChecked();
+    await page.getByTestId('sun').uncheck();
+    // Ego-Perspektive: Augenhöhe und Blickwinkel zu den anderen
+    await page.getByTestId('ego-group').locator('summary').click();
+    await page.getByTestId('ego-person').selectOption({ index: 1 });
+    await expect(page.getByTestId('ego-info')).toContainText('Augenhöhe');
+    await expect(page.getByTestId('ego-info')).toContainText('°');
+    await expect(page.getByTestId('ego-angle-label')).toHaveCount(1);
+    await page.getByTestId('ego-exit').click();
+    await expect(page.getByTestId('ego-info')).toHaveCount(0);
+    await expect(page.getByTestId('person-label')).toHaveCount(2);
+    // Was wäre wenn: vorübergehend größer, gekennzeichnet, zurücksetzbar
+    await page.getByTestId('whatif-group').locator('summary').click();
+    const slider = page.locator('input[data-testid^="whatif-example"]').first();
+    await slider.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('whatif-active')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('person-label').filter({ hasText: 'was wäre wenn' })).toHaveCount(1, { timeout: 60_000 });
+    await page.getByTestId('whatif-reset').click();
+    await expect(page.getByTestId('whatif-active')).toHaveCount(0);
+    await expect(page.getByTestId('person-label').filter({ hasText: 'was wäre wenn' })).toHaveCount(0, { timeout: 60_000 });
+    // Fotobox: speichert ein Bild (ohne Countdown bei reduzierter Bewegung)
+    await page.getByTestId('photo-group').locator('summary').click();
+    const download = page.waitForEvent('download');
+    await page.getByTestId('photo-box').click();
+    expect((await download).suggestedFilename()).toMatch(/^visu-.*\.png$/);
+    // Show: Kapitel bis zur Ergebnistafel, beenden jederzeit
+    await page.getByTestId('show-start').click();
+    await expect(page.getByTestId('show-title')).toBeVisible();
+    await expect(page.getByTestId('show-board')).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId('show-board')).toContainText('200,0 cm');
+    await expect(page.getByTestId('show-board')).toContainText('40,0 cm kleiner als die größte Person');
+    await expect(page.getByTestId('show-prompt')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('show-close').click();
+    await expect(page.getByTestId('show-board')).toHaveCount(0);
+    await expect(page.getByTestId('show-start')).toBeVisible();
+  });
+});
+
 test.describe('Offline (PWA)', () => {
   test('App lädt nach Installation des Service Workers auch offline', async ({ page, context }) => {
     await confirmAgeBeforeLoad(page);

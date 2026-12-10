@@ -22,8 +22,9 @@ import { Label } from '@/rendering/parts/Label';
 import { skinTone } from '@/rendering/skin';
 import { useT } from '@/i18n';
 import type { ScenePerson } from './usePeopleScene';
-import { StandProps } from './StandProps';
+import { Podium, Soles } from './StandProps';
 import { estimateLabelSize, labelShift, useLabelLevels } from './useLabelLevels';
+import { bindGroup, personRefs, type StageRuntime } from './stage/runtime';
 
 const HAIR: Record<ProfileContent['appearance']['bodyHair'], number> = { none: 0, light: 0.35, medium: 0.65, dense: 1 };
 
@@ -65,7 +66,9 @@ export function PeopleBodies({
   persons,
   items,
   unit,
+  runtime,
   showLabels = true,
+  overlay = false,
   onBodyClick,
   onMove,
   onMoveEnd,
@@ -73,7 +76,11 @@ export function PeopleBodies({
   persons: ScenePerson[];
   items: { id: string; content: ProfileContent; color: string }[];
   unit: LengthUnit;
+  /** Refs für den Animator (Standort, Anhebung, Maßstab, Pose je Person). */
+  runtime: StageRuntime;
   showLabels?: boolean;
+  /** Überlagert: eingefärbte, durchscheinende Körper ohne Haare. */
+  overlay?: boolean;
   /** Klick auf einen Körper (z. B. Zoom auf das Becken). */
   onBodyClick?: () => void;
   /** Verschieben über den Boden (Standort x, z in mm); ohne Angabe nicht verschiebbar. */
@@ -136,10 +143,13 @@ export function PeopleBodies({
         if (!it) return null;
         const tone = skinTone(it.content.appearance.skinTone);
         const label = labels[idx]!;
+        const refs = personRefs(runtime, p.id);
         return (
           <group key={p.id}>
             <group
-              // Standort am Boden; der Körper ist darin um Schuhe + Podest angehoben (placement.y)
+              // Standort am Boden; der Körper ist darin um Schuhe + Podest angehoben (placement.y). Der Animator
+              // bewegt die Gruppen Bild für Bild (Gehen, Umstellen, Szenen).
+              ref={bindGroup(runtime, p.id, 'outer')}
               position={[p.placement.x, 0, p.placement.z]}
               rotation={[0, p.placement.yaw, 0]}
               {...(onBodyClick
@@ -208,19 +218,48 @@ export function PeopleBodies({
                   }
                 : {})}
             >
-              <group position={[0, p.placement.y ?? 0, 0]}>
-                <HumanBody
-                  human={p.human}
-                  skinColor={tone.body}
-                  areolaColor={tone.glans}
-                  hairDensity={HAIR[it.content.appearance.bodyHair]}
-                  headHair={(it.content.appearance.headHair ?? 'buzz') === 'buzz'}
-                  medical={false}
-                />
-                {p.hair && <HumanHair hair={p.hair.asset} positions={p.hair.positions} tint={p.hair.tint} />}
+              <group
+                ref={bindGroup(runtime, p.id, 'soles')}
+                position={[0, p.podiumMm, 0]}
+              >
+                {p.footwearMm > 0 && <Soles feet={p.human.landmarks.feet} stand={p.stand} />}
               </group>
-              {p.standMm > 0 && <StandProps feet={p.human.landmarks.feet} stand={p.stand} podiumMm={p.podiumMm} footwearMm={p.footwearMm} />}
+              <group
+                ref={bindGroup(runtime, p.id, 'lift')}
+                position={[0, p.placement.y ?? 0, 0]}
+              >
+                <group
+                  ref={bindGroup(runtime, p.id, 'scale')}
+                >
+                  <HumanBody
+                    human={p.human}
+                    skinColor={tone.body}
+                    areolaColor={tone.glans}
+                    hairDensity={HAIR[it.content.appearance.bodyHair]}
+                    headHair={(it.content.appearance.headHair ?? 'buzz') === 'buzz'}
+                    medical={false}
+                    poseRef={refs.pose}
+                    {...(overlay ? { tint: it.color, opacity: 0.42 } : {})}
+                  >
+                    {/* Haare als Kind des posierten Körpers: folgen Kopf und Brust */}
+                    {p.hair && !overlay && <HumanHair hair={p.hair.asset} positions={p.hair.positions} tint={p.hair.tint} />}
+                  </HumanBody>
+                </group>
+              </group>
             </group>
+            {p.podiumMm > 0 && (
+              // Podest am Platz (bleibt stehen, wenn die Person weggeht; wächst beim Ändern aus dem Boden)
+              <group position={[p.placement.x, 0, p.placement.z]} rotation={[0, p.placement.yaw, 0]}>
+                <group
+                  ref={bindGroup(runtime, p.id, 'podium')}
+                >
+                  <Podium feet={p.human.landmarks.feet} podiumMm={p.podiumMm} />
+                </group>
+              </group>
+            )}
+            <group
+              ref={bindGroup(runtime, p.id, 'label')}
+            >
             {showLabels && (
               <Label position={label.anchor} testId="person-label">
                 <div className="dim-label person" style={{ borderLeftColor: it.color, maxWidth: label.maxW, transform: labelShift(levels[idx] ?? 0, label.size) }}>
@@ -233,6 +272,7 @@ export function PeopleBodies({
                 </div>
               </Label>
             )}
+            </group>
             {showLabels && label.podiumAnchor && (
               <Label position={label.podiumAnchor} testId="podium-label">
                 <div className="dim-label podium-label">{tc.podiumLabel(formatLength(p.podiumMm, unit))}</div>

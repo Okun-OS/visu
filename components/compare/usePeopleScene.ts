@@ -13,14 +13,15 @@
  */
 import { useMemo } from 'react';
 import { DEFAULT_HEIGHT_MM } from '@/domain/body/proportions';
-import { backToBackTouching, facing, liftedRearProfile, placePoint, rearProfile, sideBySide, type PersonArrangement, type PersonFootprint, type Placement } from '@/domain/comparison/arrangement';
-import { footwearMm, groundSpanX, podiumBlock, podiumMm, sanitizeStand, standBlocks, standHalfWidthZ, standOffsetMm, type PersonStand } from '@/domain/comparison/stand';
+import { facing, placePoint, rearProfile, sideBySide, type PersonArrangement, type PersonFootprint, type Placement } from '@/domain/comparison/arrangement';
+import { backToBackContact } from '@/domain/comparison/choreography';
+import { footwearMm, groundSpanX, podiumBlock, podiumMm, sanitizeStand, standHalfWidthZ, standOffsetMm, type PersonStand } from '@/domain/comparison/stand';
 import { applyOrder } from '@/domain/comparison/lineup';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { tipPosition } from '@/domain/model/centerline';
 import type { Bounds } from '@/rendering/parts/Scenery';
 import { bodyLevels, type BodyLevel } from '@/rendering/human/bodyLevels';
-import { fitHuman, humanSpecFromBody, penisAnchor, type FittedHuman, type HumanSex } from '@/rendering/human/humanModel';
+import { fitHuman, humanSpecFromBody, penisAnchor, type FittedHuman, type HumanAsset, type HumanSex, type HumanSpec } from '@/rendering/human/humanModel';
 import { useHumanAsset } from '@/components/model/useHumanAsset';
 import { useHairAsset } from '@/components/model/useHairAsset';
 import { fitHair, type HairAsset } from '@/rendering/human/hair';
@@ -57,6 +58,11 @@ export interface ScenePerson {
   podiumMm: number;
   /** Anhebung über den Boden (mm) = Schuhe + Podest = `placement.y`. */
   standMm: number;
+  /** Rückenprofil und Fußabdruck (für die Berührung „Rücken an Rücken“ in Animationen). */
+  rear: Map<number, number>;
+  foot: PersonFootprint;
+  /** Hüllbox in Körperkoordinaten (Ruhe). */
+  bb: FittedPerson['bb'];
 }
 
 export interface PeopleScene {
@@ -118,6 +124,32 @@ function localBounds(h: FittedHuman): { min: [number, number, number]; max: [num
   return { min, max };
 }
 
+/**
+ * Angepasste Körper zwischenspeichern (je Asset und Körperdaten): Ändert sich nur eine Person (z. B. „Was wäre
+ * wenn“), behalten alle anderen ihren Körper (kein erneutes Anpassen, keine neue Geometrie).
+ */
+const fitCache = new WeakMap<HumanAsset, Map<string, FittedHuman>>();
+const FIT_CACHE_MAX = 48;
+
+function fitCached(asset: HumanAsset, spec: HumanSpec): FittedHuman {
+  let m = fitCache.get(asset);
+  if (!m) {
+    m = new Map();
+    fitCache.set(asset, m);
+  }
+  const key = JSON.stringify(spec);
+  const hit = m.get(key);
+  if (hit) {
+    m.delete(key);
+    m.set(key, hit);
+    return hit;
+  }
+  const h = fitHuman(asset, spec);
+  m.set(key, h);
+  if (m.size > FIT_CACHE_MAX) m.delete(m.keys().next().value!);
+  return h;
+}
+
 /** Körper aller Personen anpassen (nur wenn aktiv und das Körper-Asset geladen ist). */
 export function useFittedPeople(items: SceneItem[], enabled: boolean): FittedPerson[] {
   const { asset } = useHumanAsset(enabled);
@@ -132,7 +164,7 @@ export function useFittedPeople(items: SceneItem[], enabled: boolean): FittedPer
       if (!a) return [];
       const b = it.content.bodyParameters;
       const heightMm = b.heightMm ?? DEFAULT_HEIGHT_MM;
-      const human = fitHuman(a, humanSpecFromBody(b, heightMm));
+      const human = fitCached(a, humanSpecFromBody(b, heightMm));
       const baseR = it.data?.metrics ? it.data.metrics.crossSections[0]!.heightMm / 2 : 18;
       const anchor = penisAnchor(human, baseR);
       const bb = localBounds(human);
@@ -237,22 +269,15 @@ export function usePeopleScene(
         const sb = standOf(b);
         const fa = a.human.landmarks.feet;
         const fb = b.human.landmarks.feet;
-        const ga = groundSpanX(fa, sa);
-        const gb = groundSpanX(fb, sb);
         if (arrangement === 'backToBack') {
           gapMm = 0;
-          // Berührung in Welthöhen: Körper angehoben, Podest und Sohlen als Teil des Rückenprofils
-          const hasStand = standOffsetMm(sa) > 0 || standOffsetMm(sb) > 0;
-          const pl = hasStand
-            ? backToBackTouching(liftedRearProfile(a.rear, standOffsetMm(sa), standBlocks(fa, sa)), liftedRearProfile(b.rear, standOffsetMm(sb), standBlocks(fb, sb)), [a.foot, b.foot])
-            : backToBackTouching(a.rear, b.rear, [a.foot, b.foot]);
-          // Am Boden nie ineinander (Fersen, Sohlen, Podest)
-          placements = [pl[0], { ...pl[1], x: Math.min(pl[1].x, ga.minX + gb.minX) }];
+          // Berührung in Welthöhen (Podest und Sohlen als Teil des Rückenprofils), am Boden nie ineinander
+          placements = backToBackContact({ rear: a.rear, foot: a.foot, feet: fa, stand: sa }, { rear: b.rear, foot: b.foot, feet: fb, stand: sb });
         } else {
           gapMm = TIP_GAP_MM;
           const pl = facing(a.foot, b.foot, TIP_GAP_MM);
           // Zehen, Sohlen und Podeste stoßen höchstens aneinander
-          placements = [pl[0], { ...pl[1], x: Math.max(pl[1].x, ga.maxX + gb.maxX) }];
+          placements = [pl[0], { ...pl[1], x: Math.max(pl[1].x, groundSpanX(fa, sa).maxX + groundSpanX(fb, sb).maxX) }];
         }
         placements = [lifted(placements[0]!, sa), lifted(placements[1]!, sb)];
       }
@@ -283,6 +308,9 @@ export function usePeopleScene(
       footwearMm: footwearMm(chosenStands[i]),
       podiumMm: podiumMm(chosenStands[i]),
       standMm: placements[i]!.y ?? 0,
+      rear: f.rear,
+      foot: f.foot,
+      bb: f.bb,
     }));
     // Becken-Ausschnitt: um den Penisansatz jeder Person (vorne/unten großzügig für Penis und Hodensack)
     const pmin: [number, number, number] = [Infinity, Infinity, Infinity];
