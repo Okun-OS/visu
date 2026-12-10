@@ -43,6 +43,8 @@ const nav: Messages['nav'] = {
   library: { label: 'Bibliothèque', description: 'Profils, favoris, import/export' },
   community: { label: 'Communauté', description: 'Fonctions en ligne facultatives : forum, groupes, messages' },
   settings: { label: 'Réglages', description: 'Langue, unités, calibrage, confidentialité' },
+  builder: { label: 'Créer un modèle', description: 'Gratuit, sans compte : configurer un modèle de pénis, le voir, l’enregistrer en image' },
+  locked: (label: string) => `${label} – verrouillé, compte gratuit requis`,
   main: 'Navigation principale',
   mainMobile: 'Navigation principale (mobile)',
 };

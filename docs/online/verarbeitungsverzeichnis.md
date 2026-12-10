@@ -5,7 +5,7 @@
 
 | Verarbeitung | Zweck | Daten | Rechtsgrundlage | Empfänger | Speicherdauer |
 |---|---|---|---|---|---|
-| Konto | Anmeldung, Pseudonym-Identität | Pseudonym, scrypt-Hash des abgeleiteten Anmeldegeheimnisses, Salze, öffentlicher Schlüssel, verschlüsselter privater Schlüssel, Rolle, Zeitstempel | Art. 6 Abs. 1 lit. b | keine | bis Kontolöschung |
+| Konto | Anmeldung, Pseudonym-Identität | Pseudonym, scrypt-Hash des abgeleiteten Anmeldegeheimnisses, Salze, öffentlicher Schlüssel, verschlüsselter privater Schlüssel, Wiederherstellung (scrypt-Hash des aus dem Wiederherstellungsschlüssel abgeleiteten Werts, zweiter verschlüsselter privater Schlüssel, Zeitpunkt), Rolle, Zeitstempel | Art. 6 Abs. 1 lit. b | keine | bis Kontolöschung |
 | Sitzungen | Angemeldet bleiben | Sitzungs-Token (nur Hash), Ablaufzeit | Art. 6 Abs. 1 lit. b | keine | 30 Tage gleitend |
 | Modellkarten | Veröffentlichen, Galerie, Ranglisten | Maße, Form, Messprotokoll, Erscheinung, optional Körperdaten | **Art. 9 Abs. 2 lit. a** (ausdrückliche Einwilligung je Karte) | andere Nutzer gemäß Sichtbarkeit | bis Löschung durch Nutzer/Konto |
 | Forum, Gruppen, Gruppenchat | Austausch | Texte, Zeitstempel, Gruppenmitgliedschaften | Art. 6 Abs. 1 lit. b; ggf. Art. 9 Abs. 2 lit. a | Mitglieder bzw. Öffentlichkeit gemäß Bereich | bis Löschung; bei Kontolöschung anonymisiert |

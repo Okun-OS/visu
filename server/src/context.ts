@@ -27,6 +27,8 @@ export interface AppContext {
   /** Anbieter-Ablauf der Altersbestätigung (nur `oidc`/`provider`/`mock`, ADR-0019). */
   ageFlow: AgeFlowProvider | null;
   throttle: LoginThrottle;
+  /** Eigene Drosselung für Wiederherstellungsversuche (sperrt nicht die normale Anmeldung desselben Kontos). */
+  recoveryThrottle: LoginThrottle;
   /** Geheimnis für Schein-Salze (aus der Konfiguration oder in der Datenbank abgelegt). */
   secret: string;
   /** Offene Ereignis-Streams (SSE); werden beim Herunterfahren geschlossen. */

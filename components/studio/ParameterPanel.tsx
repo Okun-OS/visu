@@ -45,6 +45,7 @@ export function ParameterPanel({
   unitSystem,
   objects,
   bodySections,
+  photoEvidence = true,
 }: {
   content: ProfileContent;
   update: Update;
@@ -55,6 +56,8 @@ export function ParameterPanel({
   objects?: ReactNode;
   /** Körperabschnitte der Person (Studio: ganze Person in einem Panel). */
   bodySections?: ReactNode;
+  /** Nachweise und „Mit Foto messen“ an den Messfeldern (aus in „Modell bauen“). */
+  photoEvidence?: boolean;
 }) {
   const t = useT();
   const tp = t.studio.panel;
@@ -130,7 +133,7 @@ export function ParameterPanel({
           sliderMaxMm={lr.soft.max}
           issues={iss('measurements.lengthMm')}
           onChange={(v) => v !== undefined && update((c) => void (c.measurements.lengthMm = v), 'measurements.lengthMm')}
-          extra={<FieldEvidence target={{ kind: 'penisLength' }} content={content} update={update} unitSystem={unitSystem} />}
+          extra={photoEvidence ? <FieldEvidence target={{ kind: 'penisLength' }} content={content} update={update} unitSystem={unitSystem} /> : undefined}
         />
         <div className="field" data-testid="girth-mode">
           <span className="field-label">
@@ -159,7 +162,7 @@ export function ParameterPanel({
                   else c.measurements[key] = fromView(v);
                 }, `measurements.${key}`)
               }
-              extra={<FieldEvidence target={{ kind: 'penisGirth', position: GIRTH_POSITIONS[i]! }} content={content} update={update} unitSystem={unitSystem} />}
+              extra={photoEvidence ? <FieldEvidence target={{ kind: 'penisGirth', position: GIRTH_POSITIONS[i]! }} content={content} update={update} unitSystem={unitSystem} /> : undefined}
             />
           );
         })}

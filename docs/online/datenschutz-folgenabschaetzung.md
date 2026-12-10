@@ -27,7 +27,7 @@ Ranglisten, Online-Wettbewerbe, Melden/Blockieren/Moderation. Die lokale App ble
 | Belästigung, ungewollte Kontaktaufnahme | hoch | mittel | Blockieren, Melden, Ratenbegrenzung, Sperren, Audit-Log |
 | Minderjährige auf der Plattform | mittel | sehr hoch | Altersverifikation (AVS) im Betrieb, Meldegrund „minderjährig“, sofortige Sperre |
 | Missbrauch durch Administration | gering | hoch | E2E für Direktnachrichten, Audit-Log, Rollen-Trennung, Vier-Augen-Prinzip (organisatorisch) |
-| Kontoübernahme | mittel | hoch | Passwort verlässt das Gerät nicht, scrypt, Drosselung, Sitzungs-Rotation, Abmelden aller Sitzungen bei Passwortwechsel |
+| Kontoübernahme | mittel | hoch | Passwort verlässt das Gerät nicht, scrypt, Drosselung, Sitzungs-Rotation, Abmelden aller Sitzungen bei Passwortwechsel; Wiederherstellungsschlüssel (160 Bit, nur scrypt gespeichert, eigene Drosselung, nach Gebrauch ersetzt, Zurücksetzen beendet alle Sitzungen) – wer ihn besitzt, kann das Passwort neu setzen (Hinweis bei der Anzeige) |
 | Unrichtige Daten (Selbstauskunft) | hoch | gering | Kennzeichnung „unverifiziert“, keine Wertaussagen |
 
 ## 3a. Ergänzung ADR-0019: Altersbestätigung über einen Dienst und Verifizierung per Foto

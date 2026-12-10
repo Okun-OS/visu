@@ -96,6 +96,8 @@ export const MeSchema = z.object({
    * Nachweis bei der Registrierung) – nie bei Selbstauskunft. `method` = Anbieter (Host), kein Personenbezug.
    */
   age: z.object({ verified: z.boolean(), method: z.string().max(200).nullable(), verifiedAt: iso().nullable() }).optional(),
+  /** Ergänzung (Kontomodus): Ist ein Wiederherstellungsschlüssel hinterlegt (Passwort vergessen)? Nie der Schlüssel selbst. */
+  recovery: z.object({ enabled: z.boolean(), setAt: iso().nullable() }).optional(),
 });
 export type Me = z.infer<typeof MeSchema>;
 
@@ -114,6 +116,15 @@ export const ConsentSchema = z.object({
   adult: z.literal(true),
 });
 
+/**
+ * Wiederherstellung ohne E-Mail (Kontomodus): Die App erzeugt einen zufälligen Wiederherstellungsschlüssel (160 Bit) und
+ * leitet daraus per HKDF-SHA-256 zwei unabhängige Werte ab – `authSecret` (der Server speichert nur scrypt davon) und
+ * einen AES-GCM-Schlüssel, mit dem der private Nachrichtenschlüssel zusätzlich versiegelt wird. Der Schlüssel selbst
+ * verlässt das Gerät nie.
+ */
+export const RecoveryDataSchema = z.object({ authSecret: b64(128), encryptedPrivateKey: SealedSchema });
+export type RecoveryData = z.infer<typeof RecoveryDataSchema>;
+
 export const RegisterRequestSchema = z.object({
   pseudonym: PseudonymSchema,
   authSecret: b64(128),
@@ -126,6 +137,8 @@ export const RegisterRequestSchema = z.object({
   ageVerificationToken: z.string().max(2048).optional(),
   /** Einladungscode der geschlossenen Beta (nur wenn der Server ihn verlangt). */
   registrationCode: z.string().trim().max(128).optional(),
+  /** Ergänzung (Kontomodus): Wiederherstellungsdaten (Verifizierer + mit dem Wiederherstellungsschlüssel versiegelter Schlüssel). */
+  recovery: RecoveryDataSchema.optional(),
 });
 export const LoginRequestSchema = z.object({ pseudonym: PseudonymSchema, authSecret: b64(128) });
 export const ChangePasswordRequestSchema = z.object({
@@ -134,6 +147,25 @@ export const ChangePasswordRequestSchema = z.object({
   newAuthSalt: b64(64),
   newEncSalt: b64(64),
   encryptedPrivateKey: SealedSchema,
+});
+/** `POST /me/recovery`: neuen Wiederherstellungsschlüssel hinterlegen (ersetzt den alten); verlangt das aktuelle Passwort. */
+export const SetRecoveryRequestSchema = z.object({ authSecret: b64(128), recovery: RecoveryDataSchema });
+/** `POST /auth/recover`: Wiederherstellungsschlüssel prüfen. Unbekanntes Pseudonym und falscher Schlüssel antworten gleich. */
+export const RecoverRequestSchema = z.object({ pseudonym: PseudonymSchema, recoveryAuth: b64(128) });
+/** Antwort: der mit dem Wiederherstellungsschlüssel versiegelte private Schlüssel (zum Neu-Versiegeln mit dem neuen Passwort). */
+export const RecoverResponseSchema = z.object({ encryptedPrivateKey: SealedSchema });
+/**
+ * `POST /auth/recover/reset`: neues Passwort setzen (neue Salze, neues authSecret, neu versiegelter Schlüssel) und einen neuen
+ * Wiederherstellungsschlüssel hinterlegen – der alte wird damit ungültig. Beendet alle Sitzungen und meldet neu an.
+ */
+export const RecoverResetRequestSchema = z.object({
+  pseudonym: PseudonymSchema,
+  recoveryAuth: b64(128),
+  newAuthSecret: b64(128),
+  newAuthSalt: b64(64),
+  newEncSalt: b64(64),
+  encryptedPrivateKey: SealedSchema,
+  recovery: RecoveryDataSchema,
 });
 export const UpdateMeRequestSchema = z.object({ bio: z.string().max(500).optional(), profileVisibility: VisibilitySchema.optional() });
 export const DeleteMeRequestSchema = z.object({ authSecret: b64(128) });
@@ -426,6 +458,10 @@ export const ENDPOINTS = {
   modVerifications: 'GET /mod/verification',
   modVerification: 'GET /mod/verification/:id',
   modVerificationDecide: 'POST /mod/verification/:id',
+  // --- Kontomodus: Wiederherstellung ohne E-Mail ---
+  recover: 'POST /auth/recover',
+  recoverReset: 'POST /auth/recover/reset',
+  setRecovery: 'POST /me/recovery',
 } as const;
 
 /** Grenzen je Konto (Premium erhöht sie). Keine Zahlungsabwicklung im Code – Premium wird von Admins vergeben. */
@@ -463,6 +499,11 @@ export const HealthSchema = z.object({
   ageGate: z.enum(['all', 'verification']).optional(),
   /** Foto-Verifizierung durch die Moderation eingeschaltet (`VISU_VERIFICATION=1`). */
   verification: z.boolean().optional(),
+  /**
+   * Kontomodus (`VISU_ACCOUNT_REQUIRED`, Standard: an, wenn der Server die App mit ausliefert): Die App ist ohne Anmeldung
+   * nur als „Modell bauen“ nutzbar, alles andere nach Anmeldung.
+   */
+  accountRequired: z.boolean().optional(),
 });
 
 /** Öffentliches Profil (`GET /users/:pseudonym`); Karten über `GET /cards?owner=…`. */
@@ -617,6 +658,8 @@ export const AccountExportSchema = z.object({
     /** Ergänzung (ADR-0019): Zeitpunkt und Anbieter (Host) einer echten Altersbestätigung. */
     ageVerifiedAt: iso().nullable().optional(),
     ageMethod: z.string().nullable().optional(),
+    /** Ergänzung (Kontomodus): Zeitpunkt, zu dem der Wiederherstellungsschlüssel hinterlegt wurde. */
+    recoverySetAt: iso().nullable().optional(),
     premiumUntil: iso().nullable(),
     suspendedUntil: iso().nullable(),
     keys: MeSchema.shape.keys,

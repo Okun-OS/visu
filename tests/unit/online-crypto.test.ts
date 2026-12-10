@@ -12,11 +12,16 @@ import {
   deriveConversationKey,
   deriveCredentials,
   deriveKeyEncryptionKey,
+  deriveRecoveryCredentials,
+  encodeRecoveryKey,
   encryptMessage,
   fromBase64Url,
   generateKeyPair,
+  generateRecoveryKey,
   importPrivateKey,
+  parseRecoveryKey,
   passwordStrength,
+  RECOVERY_KEY_BYTES,
   randomSalt,
   sealPrivateKey,
   toBase64Url,
@@ -229,5 +234,57 @@ describe('Passwortstärke', () => {
     expect(passwordStrength('passwort1234')).toBe('weak');
     expect(passwordStrength('blauer-himmel')).toBe('fair');
     expect(passwordStrength('Blauer-Himmel-42')).toBe('strong');
+  });
+});
+
+describe('Wiederherstellungsschlüssel (Passwort vergessen, ohne E-Mail)', () => {
+  it('160 Bit Zufall, angezeigt als 8 Blöcke à 4 Zeichen Crockford-Base32; jedes Mal anders', () => {
+    const a = generateRecoveryKey();
+    const b = generateRecoveryKey();
+    expect(a.bytes).toHaveLength(RECOVERY_KEY_BYTES);
+    expect(a.key).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){7}[0-9A-HJKMNP-TV-Z]{4}$/);
+    expect(a.key).not.toBe(b.key);
+    expect(encodeRecoveryKey(new Uint8Array(20))).toBe('0000-0000-0000-0000-0000-0000-0000-0000');
+    expect(encodeRecoveryKey(new Uint8Array(20).fill(255))).toBe('ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ');
+  });
+
+  it('Eingabe tolerant: Klein-/Großschreibung, Leerzeichen, ohne Bindestriche, O→0 und I/L→1', () => {
+    const { key, bytes } = generateRecoveryKey();
+    expect([...parseRecoveryKey(key)]).toEqual([...bytes]);
+    expect([...parseRecoveryKey(key.toLowerCase().replace(/-/g, ' '))]).toEqual([...bytes]);
+    expect([...parseRecoveryKey(key.replace(/-/g, ''))]).toEqual([...bytes]);
+    const zeros = '0000-0000-0000-0000-0000-0000-0000-0000';
+    expect([...parseRecoveryKey(zeros.replace(/0/g, 'O'))]).toEqual([...new Uint8Array(20)]);
+    expect(encodeRecoveryKey(parseRecoveryKey('1111 iiii LLLL llll 1111 1111 1111 1111'))).toBe('1111-1111-1111-1111-1111-1111-1111-1111');
+  });
+
+  it('falsche Länge oder fremde Zeichen → invalid_input', () => {
+    expect(() => parseRecoveryKey('')).toThrow(CryptoFailure);
+    expect(() => parseRecoveryKey('ABCD-EFGH')).toThrow(CryptoFailure);
+    expect(() => parseRecoveryKey('UUUU-UUUU-UUUU-UUUU-UUUU-UUUU-UUUU-UUUU')).toThrow(CryptoFailure);
+    expect(() => parseRecoveryKey(generateRecoveryKey().key + 'A')).toThrow(CryptoFailure);
+  });
+
+  it('Ableitung deterministisch; authSecret und Versiegelungsschlüssel unabhängig; anderer Schlüssel → anderes Ergebnis', async () => {
+    const { bytes } = generateRecoveryKey();
+    const a = await deriveRecoveryCredentials(bytes);
+    const b = await deriveRecoveryCredentials(new Uint8Array(bytes));
+    expect(a.authSecret).toBe(b.authSecret);
+    expect(fromBase64Url(a.authSecret)).toHaveLength(32);
+    expect(a.kek.extractable).toBe(false);
+    const other = await deriveRecoveryCredentials(generateRecoveryKey().bytes);
+    expect(other.authSecret).not.toBe(a.authSecret);
+    await expect(deriveRecoveryCredentials(new Uint8Array(16))).rejects.toBeInstanceOf(CryptoFailure);
+  });
+
+  it('versiegelt den privaten Schlüssel zusätzlich; nur der richtige Wiederherstellungsschlüssel entsiegelt', async () => {
+    const keys = await generateKeyPair();
+    const { bytes } = generateRecoveryKey();
+    const { kek } = await deriveRecoveryCredentials(bytes);
+    const sealed = await sealPrivateKey(kek, keys.privateJwk);
+    expect(SealedSchema.safeParse(sealed).success).toBe(true);
+    expect(JSON.stringify(sealed)).not.toContain(String(keys.privateJwk.d));
+    expect((await unsealPrivateJwk((await deriveRecoveryCredentials(bytes)).kek, sealed)).d).toBe(keys.privateJwk.d);
+    await expectFailure(unsealPrivateJwk((await deriveRecoveryCredentials(generateRecoveryKey().bytes)).kek, sealed), 'wrong_password');
   });
 });

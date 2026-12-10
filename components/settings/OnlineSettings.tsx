@@ -3,11 +3,14 @@
  * Einstellungen → „Online-Funktionen (optional)“: Erklärung, Server-Adresse (https, Ausnahme localhost),
  * Einwilligung, Verbindungsprüfung mit Modus der Altersverifikation, Ein-/Ausschalten.
  * Ausschalten entfernt nur den lokalen Online-Zustand – nicht die Daten auf dem Server.
+ *
+ * Gehostet (App und Server unter einer Adresse, `NEXT_PUBLIC_VISU_SAME_ORIGIN=1`): kein Schalter und keine Adresse –
+ * die App ist immer mit ihrem Server verbunden; die Einwilligungen gibt es bei der Registrierung.
  */
-import { AlertTriangle, CheckCircle2, Globe, PlugZap, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Globe, LogIn, PlugZap, ShieldCheck, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import { useHydrated } from '@/components/shell/useHydrated';
+import { useAuthUi } from '@/components/account/authUi';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
 import { Dialog } from '@/components/ui/Dialog';
 import { Switch } from '@/components/ui/Switch';
@@ -17,16 +20,52 @@ import { formatDate } from '@/i18n/format';
 import { disableOnline } from '@/online/actions';
 import { createApi } from '@/online/api';
 import type { Health } from '@/online/responses';
+import { HOSTED } from '@/online/serverInfo';
 import { useOnline } from '@/online/session';
 import { normalizeServerUrl } from '@/online/url';
 
 const PRODUCTION = process.env.NODE_ENV === 'production';
-/** Beim Build gesetzt, wenn der Online-Server dieselbe Adresse wie die App hat (siehe docs/deploy-railway.md). */
-const SAME_ORIGIN_SERVER = process.env.NEXT_PUBLIC_VISU_SAME_ORIGIN === '1';
 
 type Check = { state: 'idle' } | { state: 'checking' } | { state: 'ok'; health: Health } | { state: 'failed' };
 
 export function OnlineSettings() {
+  return HOSTED ? <HostedOnline /> : <ManualOnlineSettings />;
+}
+
+/** Gehostete App: Hinweis auf die feste Verbindung und den Anmeldestatus. */
+function HostedOnline() {
+  const t = useT();
+  const th = t.account.hosted;
+  const me = useOnline((s) => s.me);
+  const serverUrl = useOnline((s) => s.serverUrl);
+  const openAuth = useAuthUi((s) => s.openAuth);
+  return (
+    <section className="card" aria-labelledby="s-online" id="online" data-testid="online-settings">
+      <div className="card-head">
+        <h2 id="s-online">{th.heading}</h2>
+      </div>
+      <div className="card-body stack">
+        <p className="small">{th.text(serverUrl || window.location.origin)}</p>
+        <p className="small muted" data-testid="online-hosted-status">
+          {me ? th.loggedIn(me.user.pseudonym) : th.loggedOut}
+        </p>
+        <div>
+          {me ? (
+            <Link href="/community/?view=account" className="btn">
+              <UserRound size={15} aria-hidden /> {th.toAccount}
+            </Link>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={() => openAuth('login')}>
+              <LogIn size={15} aria-hidden /> {t.account.topbar.login}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ManualOnlineSettings() {
   const t = useT();
   const ts = t.settings.online;
   const locale = useLocale();
@@ -34,12 +73,7 @@ export function OnlineSettings() {
   const enabled = useOnline((s) => s.enabled);
   const serverUrl = useOnline((s) => s.serverUrl);
   const consentAt = useOnline((s) => s.consentAt);
-  const [rawInput, setInput] = useState(serverUrl);
-  // Gemeinsame Auslieferung von App und Server (z. B. Railway): eigene Adresse vorschlagen – eingeschaltet wird trotzdem
-  // erst nach ausdrücklicher Einwilligung.
-  const hydrated = useHydrated();
-  const suggested = hydrated && SAME_ORIGIN_SERVER && !serverUrl ? window.location.origin : '';
-  const input = rawInput !== '' ? rawInput : suggested;
+  const [input, setInput] = useState(serverUrl);
   const [touched, setTouched] = useState(false);
   const [consent, setConsent] = useState(false);
   const [check, setCheck] = useState<Check>({ state: 'idle' });

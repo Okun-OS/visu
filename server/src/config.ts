@@ -44,6 +44,8 @@ export interface RateLimits {
   chat: number;
   /** Einreichungen zur Verifizierung je Stunde (ADR-0019). */
   verifications: number;
+  /** Versuche mit dem Wiederherstellungsschlüssel je 15 Minuten und IP (Passwort vergessen). */
+  recover: number;
 }
 
 export interface LoginThrottleConfig {
@@ -98,6 +100,12 @@ export interface ServerConfig {
   loginThrottle: LoginThrottleConfig;
   /** Alle Lesezugriffe nur angemeldet (z. B. falls die rechtliche Prüfung das verlangt). */
   requireLoginForReads: boolean;
+  /**
+   * Kontomodus (`VISU_ACCOUNT_REQUIRED`): Die App zeigt ohne Anmeldung nur „Modell bauen“; alles andere nach Anmeldung.
+   * Standard: an, wenn der Server die App mit ausliefert (`VISU_STATIC_DIR`), sonst aus. Wird über `GET /health` gemeldet –
+   * eine Anzeige-Entscheidung der App, kein Zugriffsschutz (die lokalen Daten liegen ohnehin nur auf dem Gerät).
+   */
+  accountRequired: boolean;
   /** Geschlossene Beta: Registrierung nur mit einem dieser Codes (leer = offen). */
   registrationCodes: string[];
   /** Pseudonyme, die bei der Registrierung Admin werden – nur solange es noch keinen Admin gibt (Ersteinrichtung). */
@@ -133,9 +141,10 @@ export function defaultConfig(overrides: Partial<ServerConfig> = {}): ServerConf
     pingIntervalMs: 25_000,
     maxStreamsPerUser: 5,
     bodyLimit: 64 * 1024,
-    rateLimits: { global: 300, prelogin: 30, login: 10, register: 5, reports: 10, messages: 60, posts: 20, chat: 60, verifications: 10 },
+    rateLimits: { global: 300, prelogin: 30, login: 10, register: 5, reports: 10, messages: 60, posts: 20, chat: 60, verifications: 10, recover: 10 },
     loginThrottle: { maxFailuresPerName: 5, maxFailuresPerIp: 30, windowMs: 15 * 60 * 1000, baseDelayMs: 30_000, maxDelayMs: 15 * 60 * 1000 },
     requireLoginForReads: false,
+    accountRequired: false,
     registrationCodes: [],
     bootstrapAdmins: [],
     version: '0.0.0',
@@ -274,6 +283,8 @@ export function loadConfig(env: Record<string, string | undefined>, version = '0
     trustProxy: trustProxyFrom(env.TRUST_PROXY),
     logger: flag(env.VISU_LOG) ?? true,
     requireLoginForReads: flag(env.VISU_REQUIRE_LOGIN) ?? false,
+    // Kontomodus: Standard an, wenn derselbe Prozess die App ausliefert (eine Adresse, z. B. Railway)
+    accountRequired: flag(env.VISU_ACCOUNT_REQUIRED) ?? !!env.VISU_STATIC_DIR?.trim(),
     registrationCodes: list(env.VISU_REGISTRATION_CODES),
     bootstrapAdmins: list(env.VISU_BOOTSTRAP_ADMINS),
     version,

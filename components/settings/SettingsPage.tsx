@@ -1,7 +1,9 @@
 'use client';
-import { Database, Lock, ShieldCheck, Trash2 } from 'lucide-react';
+import { Database, Lock, LogIn, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
+import { useAuthUi } from '@/components/account/authUi';
+import { useAccess } from '@/components/account/useAccess';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Dialog } from '@/components/ui/Dialog';
 import { Segmented } from '@/components/ui/Segmented';
@@ -42,6 +44,9 @@ export function SettingsPage() {
   const counts = useCounts();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
+  // Kontomodus ohne Anmeldung: nur Sprache, Einheiten/Darstellung und Altersbestätigung (plus Verbindung/Lizenzen)
+  const locked = useAccess().access === 'locked';
+  const openAuth = useAuthUi((st) => st.openAuth);
 
   return (
     <>
@@ -137,55 +142,79 @@ export function SettingsPage() {
           </div>
         </section>
 
-        <section className="card" aria-labelledby="s-calib">
-          <div className="card-head">
-            <h2 id="s-calib">{ts.calibrationHeading}</h2>
-          </div>
-          <div className="card-body">
-            <CalibrationTool />
-          </div>
-        </section>
+        {locked ? (
+          <section className="card settings-locked" aria-labelledby="s-locked" data-testid="settings-locked">
+            <div className="card-head">
+              <h2 id="s-locked">
+                <Lock size={15} aria-hidden /> {t.account.gate.pages.settings.title}
+              </h2>
+            </div>
+            <div className="card-body stack">
+              <p className="small">{t.account.gate.settingsLocked}</p>
+              <p className="small faint">{ts.privacy.ageConfirmed(s.ageConfirmedAt ? formatDate(s.ageConfirmedAt, LOCALE_TAG[locale], true) : '–')}</p>
+              <div className="row" style={{ gap: 8 }}>
+                <button type="button" className="btn btn-primary" onClick={() => openAuth('register')}>
+                  <UserPlus size={15} aria-hidden /> {t.account.gate.ctaRegister}
+                </button>
+                <button type="button" className="btn" onClick={() => openAuth('login')}>
+                  <LogIn size={15} aria-hidden /> {t.account.gate.ctaLogin}
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <>
+            <section className="card" aria-labelledby="s-calib">
+              <div className="card-head">
+                <h2 id="s-calib">{ts.calibrationHeading}</h2>
+              </div>
+              <div className="card-body">
+                <CalibrationTool />
+              </div>
+            </section>
 
-        <section className="card" aria-labelledby="s-privacy">
-          <div className="card-head">
-            <h2 id="s-privacy">{ts.privacy.heading}</h2>
-          </div>
-          <div className="card-body">
-            <div className="callout info">
-              <ShieldCheck size={16} />
-              <div className="small">
-                <strong>{ts.privacy.localStrong}</strong>
-                {ts.privacy.local}
+            <section className="card" aria-labelledby="s-privacy">
+              <div className="card-head">
+                <h2 id="s-privacy">{ts.privacy.heading}</h2>
               </div>
-            </div>
-            <div className="callout warning">
-              <Lock size={16} />
-              <div className="small">
-                <strong>{ts.privacy.limitStrong}</strong>
-                {ts.privacy.limit1}
-                <strong>{ts.privacy.limitEmphasis}</strong>
-                {ts.privacy.limit2}
+              <div className="card-body">
+                <div className="callout info">
+                  <ShieldCheck size={16} />
+                  <div className="small">
+                    <strong>{ts.privacy.localStrong}</strong>
+                    {ts.privacy.local}
+                  </div>
+                </div>
+                <div className="callout warning">
+                  <Lock size={16} />
+                  <div className="small">
+                    <strong>{ts.privacy.limitStrong}</strong>
+                    {ts.privacy.limit1}
+                    <strong>{ts.privacy.limitEmphasis}</strong>
+                    {ts.privacy.limit2}
+                  </div>
+                </div>
+                <dl className="kv" data-testid="storage-counts">
+                  <dt>
+                    <Database size={14} /> {ts.privacy.profiles}
+                  </dt>
+                  <dd>{counts?.profiles ?? '–'}</dd>
+                  <dt>{ts.privacy.comparisons}</dt>
+                  <dd>{counts?.comparisons ?? '–'}</dd>
+                  <dt>{ts.privacy.competitionsEntries}</dt>
+                  <dd>
+                    {counts?.competitions ?? '–'} / {counts?.entries ?? '–'}
+                  </dd>
+                  <dt>{ts.privacy.calibrations}</dt>
+                  <dd>{counts?.calibrations ?? '–'}</dd>
+                  <dt>{ts.privacy.history}</dt>
+                  <dd>{counts?.history ?? '–'}</dd>
+                </dl>
+                <p className="small faint">{ts.privacy.ageConfirmed(s.ageConfirmedAt ? formatDate(s.ageConfirmedAt, LOCALE_TAG[locale], true) : '–')}</p>
               </div>
-            </div>
-            <dl className="kv" data-testid="storage-counts">
-              <dt>
-                <Database size={14} /> {ts.privacy.profiles}
-              </dt>
-              <dd>{counts?.profiles ?? '–'}</dd>
-              <dt>{ts.privacy.comparisons}</dt>
-              <dd>{counts?.comparisons ?? '–'}</dd>
-              <dt>{ts.privacy.competitionsEntries}</dt>
-              <dd>
-                {counts?.competitions ?? '–'} / {counts?.entries ?? '–'}
-              </dd>
-              <dt>{ts.privacy.calibrations}</dt>
-              <dd>{counts?.calibrations ?? '–'}</dd>
-              <dt>{ts.privacy.history}</dt>
-              <dd>{counts?.history ?? '–'}</dd>
-            </dl>
-            <p className="small faint">{ts.privacy.ageConfirmed(s.ageConfirmedAt ? formatDate(s.ageConfirmedAt, LOCALE_TAG[locale], true) : '–')}</p>
-          </div>
-        </section>
+            </section>
+          </>
+        )}
 
         <OnlineSettings />
 
@@ -209,26 +238,28 @@ export function SettingsPage() {
           </div>
         </section>
 
-        <section className="card" aria-labelledby="s-data">
-          <div className="card-head">
-            <h2 id="s-data">{ts.data.heading}</h2>
-          </div>
-          <div className="card-body">
-            <p className="small muted">{ts.data.backupHint}</p>
-            <DataTransfer kind="full" />
-            <hr className="divider" />
-            <p className="small muted">
-              {ts.data.delete1}
-              <strong>{ts.data.deleteStrong}</strong>
-              {ts.data.delete2}
-            </p>
-            <div>
-              <button type="button" className="btn btn-danger" onClick={() => setConfirmOpen(true)} data-testid="btn-delete-all">
-                <Trash2 size={15} /> {ts.data.deleteAll}
-              </button>
+        {!locked && (
+          <section className="card" aria-labelledby="s-data">
+            <div className="card-head">
+              <h2 id="s-data">{ts.data.heading}</h2>
             </div>
-          </div>
-        </section>
+            <div className="card-body">
+              <p className="small muted">{ts.data.backupHint}</p>
+              <DataTransfer kind="full" />
+              <hr className="divider" />
+              <p className="small muted">
+                {ts.data.delete1}
+                <strong>{ts.data.deleteStrong}</strong>
+                {ts.data.delete2}
+              </p>
+              <div>
+                <button type="button" className="btn btn-danger" onClick={() => setConfirmOpen(true)} data-testid="btn-delete-all">
+                  <Trash2 size={15} /> {ts.data.deleteAll}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
       </div>
 
       <Dialog

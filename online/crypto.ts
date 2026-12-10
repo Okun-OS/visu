@@ -209,6 +209,87 @@ export async function unsealPrivateKey(kek: CryptoKey, sealed: Sealed): Promise<
   return importPrivateKey(await unsealPrivateJwk(kek, sealed));
 }
 
+// ------------------------------------------------------------------------------ Wiederherstellungsschlüssel --
+//
+// Kontomodus („Passwort vergessen?“ ohne E-Mail): 20 Zufallsbytes (160 Bit), angezeigt als 32 Zeichen Crockford-Base32
+// in Achtergruppen-Blöcken zu je vier Zeichen (`ABCD-EFGH-…`). Wegen der hohen Entropie genügt HKDF-SHA-256 (kein
+// langsames PBKDF2): `authSecret` (der Server speichert scrypt davon) und ein AES-GCM-Schlüssel, mit dem der private
+// Nachrichtenschlüssel zusätzlich versiegelt wird. Der Schlüssel selbst verlässt das Gerät nie.
+
+/** Länge des Wiederherstellungsschlüssels in Bytes (160 Bit). */
+export const RECOVERY_KEY_BYTES = 20;
+/** Crockford-Base32 (ohne I, L, O, U – verwechslungsarm). */
+const RECOVERY_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const RECOVERY_SALT = 'visu-recovery-v1';
+export const RECOVERY_INFO_AUTH = 'visu-recovery-auth-v1';
+export const RECOVERY_INFO_KEK = 'visu-recovery-kek-v1';
+
+/** Bytes → Crockford-Base32 in Viererblöcken (`XXXX-XXXX-…`). */
+export function encodeRecoveryKey(bytes: Uint8Array): string {
+  let bits = 0;
+  let value = 0;
+  let out = '';
+  for (const b of bytes) {
+    value = (value << 8) | b;
+    bits += 8;
+    while (bits >= 5) {
+      out += RECOVERY_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+    value &= (1 << bits) - 1;
+  }
+  if (bits > 0) out += RECOVERY_ALPHABET[(value << (5 - bits)) & 31];
+  return out.match(/.{1,4}/g)!.join('-');
+}
+
+/** Neuer zufälliger Wiederherstellungsschlüssel (Anzeige-Text und Bytes). */
+export function generateRecoveryKey(): { key: string; bytes: Bytes } {
+  const bytes = randomBytes(RECOVERY_KEY_BYTES);
+  return { key: encodeRecoveryKey(bytes), bytes };
+}
+
+/**
+ * Eingabe → Bytes. Tolerant: Groß-/Kleinschreibung, Leerzeichen und Bindestriche egal, O→0 sowie I/L→1 (Crockford).
+ * Falsche Länge oder fremde Zeichen → `invalid_input` (ohne Anfrage an den Server).
+ */
+export function parseRecoveryKey(input: string): Bytes {
+  const clean = input
+    .toUpperCase()
+    .replace(/[\s-]+/g, '')
+    .replace(/O/g, '0')
+    .replace(/[IL]/g, '1');
+  const chars = Math.ceil((RECOVERY_KEY_BYTES * 8) / 5);
+  if (clean.length !== chars) throw new CryptoFailure('invalid_input');
+  const out = new Uint8Array(new ArrayBuffer(RECOVERY_KEY_BYTES));
+  let bits = 0;
+  let value = 0;
+  let i = 0;
+  for (const ch of clean) {
+    const v = RECOVERY_ALPHABET.indexOf(ch);
+    if (v < 0) throw new CryptoFailure('invalid_input');
+    value = (value << 5) | v;
+    bits += 5;
+    if (bits >= 8) {
+      out[i++] = (value >>> (bits - 8)) & 0xff;
+      bits -= 8;
+    }
+    value &= (1 << bits) - 1;
+  }
+  return out;
+}
+
+/** Beide Ableitungen aus dem Wiederherstellungsschlüssel (HKDF-SHA-256, getrennte Info-Strings). */
+export async function deriveRecoveryCredentials(keyBytes: Uint8Array): Promise<DerivedCredentials> {
+  if (keyBytes.length !== RECOVERY_KEY_BYTES) throw new CryptoFailure('invalid_input');
+  const base = await subtle().importKey('raw', new Uint8Array(keyBytes) as Bytes, 'HKDF', false, ['deriveBits', 'deriveKey']);
+  const salt = enc.encode(RECOVERY_SALT) as Bytes;
+  const [auth, kek] = await Promise.all([
+    subtle().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode(RECOVERY_INFO_AUTH) as Bytes }, base, 256),
+    subtle().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode(RECOVERY_INFO_KEK) as Bytes }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
+  ]);
+  return { authSecret: toBase64Url(auth), kek };
+}
+
 // ---------------------------------------------------------------------------------------- Direktnachrichten --
 
 /** HKDF-Salz: sortiertes Paar der Konto-IDs (beide Seiten erhalten denselben Schlüssel). */

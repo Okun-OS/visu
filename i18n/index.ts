@@ -9,6 +9,7 @@
 import type { Locale } from '@/domain/i18n/locale';
 import { useSettings } from '@/state/settings';
 import { useHydrated } from '@/components/shell/useHydrated';
+import { useAccountMode } from '@/components/account/useAccess';
 import { de, type Messages as CoreMessages } from './de';
 import { en } from './en';
 import { fr } from './fr';
@@ -21,6 +22,7 @@ import { settings } from './sections/settings';
 import { statistics } from './sections/statistics';
 import { studio } from './sections/studio';
 import { verification } from './sections/verification';
+import { account } from './sections/account';
 
 const CORE: Record<Locale, CoreMessages> = { de, en, fr };
 type SectionCatalogs = {
@@ -33,6 +35,7 @@ type SectionCatalogs = {
   settings: typeof settings;
   community: typeof community;
   verification: typeof verification;
+  account: typeof account;
 };
 type Sections = { [K in keyof SectionCatalogs]: SectionCatalogs[K]['de'] };
 
@@ -50,10 +53,20 @@ function build(l: Locale): Messages {
     settings: settings[l],
     community: community[l],
     verification: verification[l],
+    account: account[l],
   };
 }
 
 export const MESSAGES: Record<Locale, Messages> = { de: build('de'), en: build('en'), fr: build('fr') };
+
+/**
+ * Sprache der Oberfläche: im Kontomodus Englisch, solange niemand ausdrücklich eine Sprache gewählt hat (Erlebnis vor
+ * der Registrierung – die Browser-Erkennung gilt dort nicht; nach der Anmeldung bleibt es bei der Sprache, in der man
+ * sich registriert hat, bis eine andere gewählt wird). Sonst die gespeicherte bzw. erkannte Sprache.
+ */
+export function effectiveLocale(language: Locale, languageChosen: boolean, accountMode: boolean): Locale {
+  return accountMode && !languageChosen ? 'en' : language;
+}
 
 /**
  * Gewählte Sprache, hydrationssicher: Der statische Export ist deutsch vorgerendert; bis zur Hydration
@@ -61,7 +74,9 @@ export const MESSAGES: Record<Locale, Messages> = { de: build('de'), en: build('
  */
 export function useLocale(): Locale {
   const language = useSettings((s) => s.language);
-  return useHydrated() ? language : 'de';
+  const chosen = useSettings((s) => s.languageChosen);
+  const accountMode = useAccountMode();
+  return useHydrated() ? effectiveLocale(language, chosen, accountMode) : 'de';
 }
 
 export function useT(): Messages {

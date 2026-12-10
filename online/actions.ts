@@ -3,6 +3,7 @@
  */
 import { ApiError } from './api';
 import { eventHub } from './events';
+import { forgetServerInfo } from './serverInfo';
 import { getApi, useOnline } from './session';
 
 let pending: Promise<void> | null = null;
@@ -60,4 +61,15 @@ export async function disableOnline(): Promise<void> {
   if (useOnline.getState().me) await logout();
   eventHub.stop();
   useOnline.getState().disable();
+  forgetServerInfo();
+}
+
+/**
+ * Gehostete App (gleiche Adresse wie der Server): Online-Funktionen ohne Einstellung einschalten. Die Einwilligungen
+ * gibt es bei der Registrierung.
+ */
+export function attachHosted(origin: string): void {
+  const s = useOnline.getState();
+  if (s.enabled && s.serverUrl === origin) return;
+  useOnline.setState({ enabled: true, serverUrl: origin, status: 'idle', me: null, privateKey: null, blocked: [] });
 }

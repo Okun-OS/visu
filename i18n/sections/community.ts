@@ -110,7 +110,7 @@ const de = {
     passwordMismatch: 'Die Passwörter stimmen nicht überein.',
     passwordTooShort: (n: number) => `Mindestens ${n} Zeichen.`,
     passwordHint:
-      'Das Passwort verlässt dein Gerät nie; der Server erhält nur einen daraus abgeleiteten Wert. Es gibt kein Zurücksetzen: Passwort vergessen bedeutet, dass Konto und Nachrichten nicht wiederherstellbar sind.',
+      'Das Passwort verlässt dein Gerät nie; der Server erhält nur einen daraus abgeleiteten Wert. Es gibt keine E-Mail: Vergisst du es, hilft nur der Wiederherstellungsschlüssel, den du bei der Registrierung erhältst.',
     strength: { label: 'Stärke', tooShort: 'zu kurz', weak: 'schwach', fair: 'mittel', good: 'gut', strong: 'stark' },
     consentsHeading: 'Einwilligungen (Pflicht)',
     consentTerms: 'Ich habe die Nutzungsbedingungen und die Community-Regeln gelesen und akzeptiere sie: keine echten intimen Bilder, keine Minderjährigen, respektvoller Umgang, keine Klarnamen oder Kontaktdaten Dritter.',
@@ -612,7 +612,7 @@ const en: Section = {
     passwordMismatch: 'The passwords do not match.',
     passwordTooShort: (n) => `At least ${n} characters.`,
     passwordHint:
-      'Your password never leaves your device; the server only receives a value derived from it. There is no reset: if you forget your password, your account and messages cannot be recovered.',
+      'Your password never leaves your device; the server only receives a value derived from it. There’s no e-mail: if you forget it, only the recovery key you get when signing up can reset it.',
     strength: { label: 'Strength', tooShort: 'too short', weak: 'weak', fair: 'fair', good: 'good', strong: 'strong' },
     consentsHeading: 'Consents (required)',
     consentTerms: 'I have read and accept the terms of use and the community rules: no real intimate images, no minors, respectful conduct, no real names or contact details of others.',
@@ -1112,7 +1112,7 @@ const fr: Section = {
     passwordMismatch: 'Les mots de passe ne correspondent pas.',
     passwordTooShort: (n) => `Au moins ${n} caractères.`,
     passwordHint:
-      'Votre mot de passe ne quitte jamais votre appareil ; le serveur ne reçoit qu’une valeur dérivée. Il n’y a pas de réinitialisation : en cas d’oubli, le compte et les messages sont irrécupérables.',
+      'Votre mot de passe ne quitte jamais votre appareil ; le serveur ne reçoit qu’une valeur dérivée. Il n’y a pas d’e-mail : en cas d’oubli, seule la clé de récupération reçue à l’inscription permet de le réinitialiser.',
     strength: { label: 'Robustesse', tooShort: 'trop court', weak: 'faible', fair: 'moyenne', good: 'bonne', strong: 'forte' },
     consentsHeading: 'Consentements (obligatoires)',
     consentTerms: 'J’ai lu et j’accepte les conditions d’utilisation et les règles de la communauté : pas de vraies images intimes, pas de mineurs, un comportement respectueux, pas de vrais noms ni de coordonnées de tiers.',

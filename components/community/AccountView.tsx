@@ -3,267 +3,41 @@
  * Konto: Anmelden, Registrieren (Einwilligungen), Profil, Passwortwechsel, Sperrliste, Datenexport, Kontolöschung.
  * Das Passwort wird nur lokal verarbeitet (PBKDF2) und nie gesendet.
  */
-import { Download, LogIn, LogOut, Save, Trash2, UserPlus } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
-import { PseudonymSchema, type Visibility } from '@/domain/online/contract';
+import { Download, KeyRound, LogIn, LogOut, Save, Trash2 } from 'lucide-react';
+import { useId, useState } from 'react';
+import type { Visibility } from '@/domain/online/contract';
+import { AuthPanel, PasswordField, StrengthHint } from '@/components/account/AuthPanel';
+import { useAuthUi } from '@/components/account/authUi';
 import { Dialog } from '@/components/ui/Dialog';
-import { Segmented } from '@/components/ui/Segmented';
 import { toast } from '@/components/ui/toast';
 import { useT } from '@/i18n';
 import * as account from '@/online/account';
 import { loadBlocks, logout } from '@/online/actions';
-import { MIN_PASSWORD_LENGTH, passwordStrength } from '@/online/crypto';
+import { MIN_PASSWORD_LENGTH } from '@/online/crypto';
 import { eventHub } from '@/online/events';
-import { useApi, useAsync } from '@/online/hooks';
 import { getApi, useOnline } from '@/online/session';
 import { AgeVerificationCard } from './AgeVerificationCard';
 import { CharCount, RoleBadge, useAction, useDateFormat, useTC, type CommunityText } from './common';
 import { go } from './route';
 import { UnlockPrompt } from './UnlockPrompt';
-import { isFlowMode } from './useServerInfo';
 
 export function AccountView() {
   const me = useOnline((s) => s.me);
   return me ? <AccountManage /> : <AuthForms />;
 }
 
-function StrengthHint({ password }: { password: string }) {
-  const tc = useTC();
-  const s = passwordStrength(password);
-  if (!password) return null;
-  const cls = s === 'tooShort' || s === 'weak' ? 'danger' : s === 'fair' ? 'warning' : 'success';
-  return (
-    <span className="small" data-testid="password-strength" data-strength={s}>
-      {tc.account.strength.label}: <span className={`badge ${cls}`}>{tc.account.strength[s]}</span>
-    </span>
-  );
-}
-
-function PasswordField({ id, label, value, onChange, autoComplete, testId, hint }: { id: string; label: string; value: string; onChange: (v: string) => void; autoComplete: string; testId: string; hint?: ReactNode }) {
-  return (
-    <div className="field">
-      <label className="field-label" htmlFor={id}>
-        {label}
-      </label>
-      <input id={id} className="input" type="password" autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} required />
-      {hint}
-    </div>
-  );
-}
-
+/** Anmelden/Registrieren/Passwort vergessen (gemeinsame Formulare, siehe components/account/AuthPanel). */
 function AuthForms() {
   const tc = useTC();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
   return (
     <section className="card" aria-labelledby="acc-auth">
       <div className="card-head">
         <h2 id="acc-auth">{tc.account.heading}</h2>
-        <span className="spacer" />
-        <div data-testid="account-mode">
-          <Segmented
-            label={tc.account.modeLabel}
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'login', label: tc.account.login },
-              { value: 'register', label: tc.account.register },
-            ]}
-          />
-        </div>
       </div>
-      <div className="card-body">{mode === 'login' ? <LoginForm /> : <RegisterForm />}</div>
+      <div className="card-body">
+        <AuthPanel onDone={() => go('overview', null, { replace: true })} />
+      </div>
     </section>
-  );
-}
-
-function finishLogin(session: account.Session, message: string) {
-  const s = useOnline.getState();
-  s.setMe(session.me);
-  s.setPrivateKey(session.privateKey);
-  void loadBlocks();
-  toast.success(message);
-  go('overview', null, { replace: true });
-}
-
-function LoginForm() {
-  const tc = useTC();
-  const api = useApi();
-  const id = useId();
-  const [pseudonym, setPseudonym] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, run] = useAction();
-  return (
-    <form
-      className="stack auth-form"
-      data-testid="community-login-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!api) return;
-        const name = pseudonym.trim();
-        const r = await run(() => account.login(api, name, password));
-        if (r.ok) {
-          setPassword('');
-          finishLogin(r.value, tc.account.welcome(r.value.me.user.pseudonym));
-        }
-      }}
-    >
-      <div className="field">
-        <label className="field-label" htmlFor={`${id}-p`}>
-          {tc.account.pseudonym}
-        </label>
-        <input id={`${id}-p`} className="input" autoComplete="username" value={pseudonym} onChange={(e) => setPseudonym(e.target.value)} maxLength={24} data-testid="login-pseudonym" required />
-      </div>
-      <PasswordField id={`${id}-pw`} label={tc.account.password} value={password} onChange={setPassword} autoComplete="current-password" testId="login-password" />
-      <div className="row">
-        <button type="submit" className="btn btn-primary" disabled={busy || !pseudonym.trim() || !password} data-testid="login-submit">
-          <LogIn size={15} /> {busy ? tc.account.deriving : tc.account.submitLogin}
-        </button>
-      </div>
-      <p className="small faint">{tc.account.passwordHint}</p>
-    </form>
-  );
-}
-
-function RegisterForm() {
-  const tc = useTC();
-  const ta = tc.account;
-  const api = useApi();
-  const id = useId();
-  const health = useAsync(api ? () => api.health() : null, [api]);
-  const [pseudonym, setPseudonym] = useState('');
-  const [password, setPassword] = useState('');
-  const [password2, setPassword2] = useState('');
-  const [terms, setTerms] = useState(false);
-  const [sensitive, setSensitive] = useState(false);
-  const [adult, setAdult] = useState(false);
-  const [token, setToken] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
-  const [busy, run] = useAction();
-  const external = health.data?.ageVerification === 'external';
-  const pseudoOk = PseudonymSchema.safeParse(pseudonym).success;
-  const pwOk = password.length >= MIN_PASSWORD_LENGTH;
-  const match = password === password2;
-  const needsCode = health.data?.registration === 'code';
-  const valid = pseudoOk && pwOk && match && terms && sensitive && adult && (!external || token.trim().length > 0) && (!needsCode || inviteCode.trim().length > 0);
-
-  return (
-    <form
-      className="stack auth-form"
-      data-testid="community-register-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!api || !valid) return;
-        const name = pseudonym.trim();
-        const r = await run(() =>
-          account.register(api, {
-            pseudonym: name,
-            password,
-            consents: { terms: true, sensitiveData: true, adult: true },
-            ...(token.trim() ? { ageVerificationToken: token.trim() } : {}),
-            ...(needsCode ? { registrationCode: inviteCode.trim() } : {}),
-          }),
-        );
-        if (r.ok) {
-          setPassword('');
-          setPassword2('');
-          finishLogin(r.value, ta.registered(r.value.me.user.pseudonym));
-        }
-      }}
-    >
-      {health.data?.ageVerification === 'self' && (
-        <div className="callout warning small" data-testid="register-age-self">
-          {ta.selfModeNote}
-        </div>
-      )}
-      {isFlowMode(health.data?.ageVerification) && (
-        <div className="callout info small" data-testid="register-age-flow">
-          {tc.verification.age.afterRegister}
-        </div>
-      )}
-      <div className="field">
-        <label className="field-label" htmlFor={`${id}-p`}>
-          {ta.pseudonym}
-        </label>
-        <input
-          id={`${id}-p`}
-          className="input"
-          autoComplete="username"
-          value={pseudonym}
-          onChange={(e) => setPseudonym(e.target.value)}
-          maxLength={24}
-          aria-invalid={pseudonym.length > 0 && !pseudoOk}
-          aria-describedby={`${id}-ph`}
-          data-testid="register-pseudonym"
-          required
-        />
-        <span id={`${id}-ph`} className={`field-hint small${pseudonym.length > 0 && !pseudoOk ? ' text-danger' : ''}`}>
-          {pseudonym.length > 0 && !pseudoOk ? `${ta.pseudonymInvalid} ` : ''}
-          {ta.pseudonymHint}
-        </span>
-      </div>
-      <PasswordField
-        id={`${id}-pw`}
-        label={ta.password}
-        value={password}
-        onChange={setPassword}
-        autoComplete="new-password"
-        testId="register-password"
-        hint={
-          <div className="row" style={{ gap: 8 }}>
-            <StrengthHint password={password} />
-            {password && !pwOk && <span className="small text-danger">{ta.passwordTooShort(MIN_PASSWORD_LENGTH)}</span>}
-          </div>
-        }
-      />
-      <PasswordField
-        id={`${id}-pw2`}
-        label={ta.passwordRepeat}
-        value={password2}
-        onChange={setPassword2}
-        autoComplete="new-password"
-        testId="register-password2"
-        hint={password2 && !match ? <span className="small text-danger">{ta.passwordMismatch}</span> : undefined}
-      />
-      <p className="small faint">{ta.passwordHint}</p>
-      <fieldset className="consents">
-        <legend className="field-label">{ta.consentsHeading}</legend>
-        <label className="check-row wrap">
-          <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} data-testid="register-consent-terms" required />
-          <span>{ta.consentTerms}</span>
-        </label>
-        <label className="check-row wrap">
-          <input type="checkbox" checked={sensitive} onChange={(e) => setSensitive(e.target.checked)} data-testid="register-consent-sensitive" required />
-          <span>{ta.consentSensitive}</span>
-        </label>
-        <label className="check-row wrap">
-          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} data-testid="register-consent-adult" required />
-          <span>{ta.consentAdult}</span>
-        </label>
-      </fieldset>
-      {needsCode && (
-        <div className="field">
-          <label className="field-label" htmlFor={`${id}-code`}>
-            {ta.inviteCode}
-          </label>
-          <input id={`${id}-code`} className="input" autoComplete="off" maxLength={128} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} data-testid="register-invite-code" />
-          <span className="field-hint small">{ta.inviteCodeHint}</span>
-        </div>
-      )}
-      {external && (
-        <div className="field">
-          <label className="field-label" htmlFor={`${id}-tok`}>
-            {ta.ageToken}
-          </label>
-          <textarea id={`${id}-tok`} className="input" rows={3} maxLength={2048} value={token} onChange={(e) => setToken(e.target.value)} data-testid="register-age-token" />
-          <span className="field-hint small">{ta.ageTokenHint}</span>
-        </div>
-      )}
-      <div className="row">
-        <button type="submit" className="btn btn-primary" disabled={busy || !valid} data-testid="register-submit">
-          <UserPlus size={15} /> {busy ? ta.deriving : ta.submitRegister}
-        </button>
-      </div>
-    </form>
   );
 }
 
@@ -332,6 +106,7 @@ function AccountManage() {
       <AgeVerificationCard />
       <ProfileCard />
       <PasswordCard />
+      <RecoveryCard />
       <BlockedCard />
       <ExportCard />
       <DeleteCard />
@@ -444,6 +219,57 @@ function PasswordCard() {
         <div>
           <button type="submit" className="btn btn-primary" disabled={busy || !valid} data-testid="pw-submit">
             {busy ? ta.deriving : ta.changePassword}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** Wiederherstellungsschlüssel (Passwort vergessen, ohne E-Mail): Stand und neuen Schlüssel erstellen. */
+function RecoveryCard() {
+  const tc = useTC();
+  const tr = useT().account.recoveryCard;
+  const me = useOnline((s) => s.me)!;
+  const fmt = useDateFormat();
+  const id = useId();
+  const [password, setPassword] = useState('');
+  const [busy, run] = useAction();
+  const enabled = me.recovery?.enabled ?? false;
+  return (
+    <section className="card" aria-labelledby="acc-recovery" data-testid="recovery-card" data-enabled={enabled ? 'true' : 'false'}>
+      <div className="card-head">
+        <h2 id="acc-recovery">{tr.heading}</h2>
+      </div>
+      <form
+        className="card-body stack auth-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const api = getApi();
+          if (!api || !password) return;
+          const r = await run(() => account.setupRecovery(api, me, password));
+          if (r.ok) {
+            useOnline.getState().setMe(r.value.me);
+            setPassword('');
+            useAuthUi.getState().showRecovery(r.value.recoveryKey, me.user.pseudonym, 'renew');
+          }
+        }}
+      >
+        {enabled && me.recovery?.setAt ? (
+          <p className="small muted" data-testid="recovery-status">
+            {tr.enabled(fmt(me.recovery.setAt, false))}
+          </p>
+        ) : (
+          <p className="callout warning small" data-testid="recovery-status">
+            {tr.missing}
+          </p>
+        )}
+        <p className="small muted">{tr.text}</p>
+        <input type="text" autoComplete="username" value={me.user.pseudonym} readOnly hidden />
+        <PasswordField id={`${id}-pw`} label={tr.password} value={password} onChange={setPassword} autoComplete="current-password" testId="recovery-password" />
+        <div>
+          <button type="submit" className="btn" disabled={busy || !password} data-testid="recovery-create">
+            <KeyRound size={15} aria-hidden /> {busy ? tc.account.deriving : tr.create}
           </button>
         </div>
       </form>

@@ -46,3 +46,41 @@ das Sexualleben (Art. 9 DSGVO); die Inhalte sind nur für Erwachsene.
   Community-Regeln liegen als Entwürfe in `docs/`; vor öffentlichem Betrieb sind juristische Prüfung (DSGVO, JMStV/
   Jugendschutz, DSA-Pflichten für Hosting-Dienste) und ein externer Sicherheitstest nötig.
 - Die statische App bleibt offline-fähig; der Service Worker cacht keine API-Antworten.
+
+## Nachtrag 2026-12-10: Kontomodus („Modell bauen“ frei, alles andere nach Anmeldung)
+
+Entscheidung des Projektinhabers: „Registrierung und Anmeldung müssen jetzt wirklich funktionieren. Das eigene Modell
+bauen (nur Penis) ist kostenlos, in einer eigenen Ansicht. Alles andere nur nach Anmeldung.“
+
+1. **Gehostet = Kontomodus.** Läuft die App unter derselben Adresse wie der Server (Build mit
+   `NEXT_PUBLIC_VISU_SAME_ORIGIN=1`, z. B. Railway), sind die Online-Funktionen automatisch an – ohne Schalter und ohne
+   Adresse in den Einstellungen; die Einwilligung zur Verbindung wird im Registrierungsformular eingeholt (ersetzt für
+   diesen Betrieb Entscheidung 1 „ausdrücklich einzuschalten“). Der Server meldet `accountRequired` in `GET /health`
+   (`VISU_ACCOUNT_REQUIRED`, Standard an, wenn er die App mit ausliefert). Die App sperrt nur, wenn der verbundene Server
+   `accountRequired: true` meldet; ein rein statischer Build ohne Server bleibt local-first (nichts gesperrt).
+2. **„Modell bauen“ (`/modell/`)** ist ohne Konto nutzbar: Penisabschnitte des Studios, Detail-Viewer (Körperkontext
+   standardmäßig aus), Messübersicht, Bild speichern, Druck/SVG. Eigener lokaler Entwurf (`visu-builder-draft`),
+   getrennt vom Studio. Nach der Registrierung „Mein Modell übernehmen“ (als neue Person ins Studio).
+3. **Sperre mit Teasern:** Abgemeldet zeigen alle anderen Seiten statt ihres Inhalts eine unscharfe Vorschau mit
+   „Mit kostenlosem Konto freischalten“, Vorteile, Anmelden/Registrieren und animierte Kacheln (reines SVG/CSS, keine
+   Assets, „Bewegung reduzieren“ wird beachtet). Die Navigation zeigt gesperrte Seiten mit Schloss, „Modell bauen“
+   zuerst; Einstellungen bleiben für Sprache, Einheiten/Darstellung und Altersbestätigung offen. Die Sperre ist eine
+   Anzeige-Entscheidung, kein Zugriffsschutz (lokale Daten liegen ohnehin nur im Browser); Server-Inhalte schützt
+   weiterhin der Server. Der zuletzt gemeldete Kontomodus wird je Adresse gemerkt (kein Aufblitzen, offline gesperrt).
+4. **Sprache vor der Registrierung:** Englisch, solange niemand ausdrücklich eine Sprache wählt (die Browser-Erkennung
+   gilt im Kontomodus nicht). Nach der Anmeldung bleibt es bei dieser Sprache, bis eine andere gewählt wird
+   (Kontinuität – keine plötzlich andere Sprache nach dem Login). Ohne Kontomodus wie bisher die erkannte Sprache.
+5. **Wiederherstellungsschlüssel statt E-Mail** (ändert Entscheidung 3 „kein Zurücksetzen“): Bei der Registrierung
+   erzeugt die App 160 Zufallsbits (32 Zeichen Crockford-Base32), zeigt sie einmal an (Kopieren/Textdatei, Bestätigung
+   „gespeichert“) und leitet per HKDF-SHA-256 `recoveryAuth` und einen AES-GCM-Schlüssel ab. Der Server speichert nur
+   scrypt(`recoveryAuth`) und den damit zusätzlich versiegelten privaten Schlüssel. „Passwort vergessen?“: Pseudonym +
+   Schlüssel + neues Passwort → der Server prüft (gleiche Arbeit und Antwort für unbekannte Pseudonyme, eigene
+   Drosselung, Ratenlimit) und liefert den versiegelten Schlüssel; die App versiegelt ihn mit dem neuen Passwort neu
+   (Schlüsselpaar und Nachrichten bleiben) und hinterlegt einen **neuen** Wiederherstellungsschlüssel; alle Sitzungen
+   enden. Ein neuer Schlüssel lässt sich mit dem Passwort jederzeit erstellen. Wer den Schlüssel besitzt, kann das Konto
+   übernehmen – das sagt die Anzeige ausdrücklich.
+6. **Alter:** Im Kontomodus bestätigen Besucher ihr Alter bei der Registrierung per Selbstauskunft – zulässig nur für
+   geschlossene Tests (`VISU_ALLOW_SELF_AGE=1`). Vor einem öffentlichen Start ist ein echter Altersprüfdienst Pflicht
+   (`AGE_VERIFICATION=oidc`, `VISU_AGE_GATE=all`, ADR-0019) sowie die juristische Prüfung, ob „Modell bauen“ ohne Konto
+   eine geschlossene Benutzergruppe erfordert.
+

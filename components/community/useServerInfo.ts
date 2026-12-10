@@ -1,40 +1,27 @@
 'use client';
 /**
  * Serverangaben (`GET /health`) einmal je Server-Adresse laden und teilen: Verfahren der Altersprüfung, ob die
- * Community eine Altersbestätigung verlangt und ob die Foto-Verifizierung eingeschaltet ist (ADR-0019).
+ * Community eine Altersbestätigung verlangt, ob die Foto-Verifizierung eingeschaltet ist (ADR-0019) und der Kontomodus.
+ * Gemeinsamer Speicher: `online/serverInfo.ts`.
  */
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useApi } from '@/online/hooks';
 import type { Health } from '@/online/responses';
-
-const cache = new Map<string, Promise<Health>>();
+import { clearServerInfoCache, loadServerInfo, useServerInfoStore } from '@/online/serverInfo';
 
 export function useServerInfo(): Health | null {
   const api = useApi();
-  const [info, setInfo] = useState<{ url: string; health: Health } | null>(null);
+  const url = useServerInfoStore((s) => s.serverUrl);
+  const health = useServerInfoStore((s) => s.health);
   useEffect(() => {
-    if (!api) return;
-    let alive = true;
-    let p = cache.get(api.serverUrl);
-    if (!p) {
-      p = api.health();
-      cache.set(api.serverUrl, p);
-      p.catch(() => cache.delete(api.serverUrl));
-    }
-    p.then(
-      (health) => alive && setInfo({ url: api.serverUrl, health }),
-      () => {},
-    );
-    return () => {
-      alive = false;
-    };
+    if (api) loadServerInfo(api).catch(() => {});
   }, [api]);
-  return api && info?.url === api.serverUrl ? info.health : null;
+  return api && url === api.serverUrl ? health : null;
 }
 
 /** Zwischenspeicher leeren (z. B. nach Wechsel der Server-Adresse oder in Tests). */
 export function clearServerInfo(): void {
-  cache.clear();
+  clearServerInfoCache();
 }
 
 /** Verlangt der Server eine Altersbestätigung über einen Dienst (nicht nur Selbstauskunft)? */

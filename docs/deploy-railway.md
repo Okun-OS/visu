@@ -3,6 +3,15 @@
 Ein Railway-Dienst liefert **App und Online-Server unter derselben Adresse** aus (Dockerfile im Repository). Die
 Datenbank (SQLite) liegt auf einem **Railway-Volume**. Stand der Railway-Doku: 2026-12-09.
 
+**Kontomodus (Standard bei dieser Art Betrieb):** Die gehostete App ist automatisch mit ihrem Server verbunden (kein
+Schalter, keine Adresse in den Einstellungen). Ohne Anmeldung ist nur **„Modell bauen“** nutzbar (kostenloser
+Penis-Konfigurator mit 3D-Ansicht, Bild speichern, Druck/SVG; der Entwurf bleibt im Browser). Alles andere – Studio,
+Vergleich, Statistik, Wettbewerbe, Bibliothek, Community und die meisten Einstellungen – gibt es nach kostenloser
+Registrierung (Pseudonym + Passwort, ohne E-Mail). Abgemeldete Besucher sehen statt der Seiten eine Vorschau mit
+„Mit kostenlosem Konto freischalten“; die Oberfläche ist vor der Registrierung Englisch, solange niemand eine Sprache
+wählt. Bei der Registrierung gibt es einen **Wiederherstellungsschlüssel** (einmal angezeigt) für „Passwort vergessen?“.
+Abschalten: `VISU_ACCOUNT_REQUIRED=0` (dann ist die App ohne Anmeldung voll nutzbar, die Community wie bisher).
+
 > **Vor einem öffentlichen Start** zwingend: juristische Prüfung (DSGVO, Jugendschutz/JMStV, DSA), Anbindung eines
 > Altersverifikationsdienstes und ein Sicherheitstest – siehe `docs/online/betrieb.md`. Bis dahin als **geschlossene
 > Beta** betreiben (Einladungscodes, siehe unten).
@@ -31,7 +40,7 @@ Pflicht:
 | Variable | Wert | Zweck |
 |---|---|---|
 | `VISU_SERVER_SECRET` | 64 zufällige Hex-Zeichen, z. B. `openssl rand -hex 32` | Schein-Salze bleiben über Neustarts gleich (keine Kontoaufzählung) |
-| `VISU_REGISTRATION_CODES` | ein oder mehrere Codes, kommagetrennt, je ≥ 12 Zeichen | **Geschlossene Beta**: Registrierung nur mit Code |
+| `VISU_REGISTRATION_CODES` | ein oder mehrere Codes, kommagetrennt, je ≥ 12 Zeichen – **oder leer** | **Geschlossene Beta**: Registrierung nur mit Code (das Formular zeigt dann ein Feld „Einladungscode“). **Leer lassen = offene Registrierung** (jede Person kann ein kostenloses Konto anlegen) |
 | `VISU_BOOTSTRAP_ADMINS` | dein Pseudonym, z. B. `Chefin` (3–24 Zeichen, Beginn mit Buchstabe, nur Buchstaben/Ziffern/`._-`; reserviert und daher unzulässig: admin, moderator, visu, support, system, team …) | Dieses Konto wird bei der Registrierung Admin (nur solange es noch keinen Admin gibt) |
 | `VISU_ALLOW_SELF_AGE` | `1` | Nur für die geschlossene Beta: Alter per Selbstauskunft. Für den öffentlichen Betrieb stattdessen eine echte Altersbestätigung (`AGE_VERIFICATION=oidc`, Abschnitt 8) |
 
@@ -44,6 +53,7 @@ Schon im Dockerfile gesetzt (nur bei Bedarf überschreiben):
 | `VISU_STATIC_DIR` | `/app/out` | Gebaute App, die der Server mit ausliefert |
 | `VISU_DB` | `/data/visu.sqlite` | Datenbankdatei auf dem Volume |
 | `TRUST_PROXY` / `VISU_CLIENT_IP_HEADER` | `1` / `x-real-ip` | Echte Besucheradresse hinter Railways Proxy (für Ratenlimits) |
+| `VISU_ACCOUNT_REQUIRED` | an (weil `VISU_STATIC_DIR` gesetzt ist) | **Kontomodus**: ohne Anmeldung nur „Modell bauen“. `0` = App ohne Anmeldung voll nutzbar |
 
 Automatisch: `RAILWAY_PUBLIC_DOMAIN` (von Railway) wird als erlaubte App-Adresse verwendet. **Eigene Domain**: zusätzlich
 `VISU_APP_ORIGIN=https://deine-domain.example,https://<name>.up.railway.app` setzen.
@@ -55,19 +65,21 @@ Alle weiteren Variablen: `server/README.md`.
 ## 4. Health-Check
 
 *Settings → Deploy → Healthcheck Path* = `/api/v1/health`. Railway schaltet eine neue Version erst frei, wenn dieser
-Pfad mit 2xx antwortet. Antwort z. B. `{"ok":true,"ageVerification":"self","version":"0.9.0","registration":"code"}`.
+Pfad mit 2xx antwortet. Antwort z. B. `{"ok":true,"ageVerification":"self","version":"0.12.0","registration":"open","accountRequired":true}`.
 
 Startet der Dienst nicht, zeigt das Deploy-Log den Grund (z. B. „Start verweigert: AGE_VERIFICATION=self ist im
 Produktionsbetrieb nicht zulässig“ → `VISU_ALLOW_SELF_AGE=1` für die Beta setzen).
 
 ## 5. Erste Schritte nach dem Deploy
 
-1. `https://<name>.up.railway.app` öffnen → Altersabfrage bestätigen.
-2. *Einstellungen → Online-Funktionen*: Die Server-Adresse ist bereits vorgeschlagen (dieselbe Adresse). „Verbindung
-   prüfen“ → Einwilligung lesen und bestätigen → einschalten.
-3. *Community → Konto → Registrieren* mit dem Pseudonym aus `VISU_BOOTSTRAP_ADMINS` und einem Einladungscode.
-   Das Konto ist Admin (Reiter „Moderation“ sichtbar).
-4. Einladungscodes an Beta-Teilnehmende weitergeben. Codes ändern = Variable ändern und neu deployen.
+1. `https://<name>.up.railway.app` öffnen → Altersabfrage bestätigen. Die App ist sofort mit dem Server verbunden und
+   zeigt (abgemeldet) „Modell bauen“ und für alle anderen Seiten die Vorschau mit Anmelden/Registrieren.
+2. Oben rechts **„Free account“** (bzw. „Kostenloses Konto“) → mit dem Pseudonym aus `VISU_BOOTSTRAP_ADMINS`
+   registrieren (Einwilligungen inkl. Verbindung zum Server im Formular; Einladungscode nur, wenn
+   `VISU_REGISTRATION_CODES` gesetzt ist). Den **Wiederherstellungsschlüssel** sicher ablegen (Kopieren oder „Als
+   Textdatei speichern“, Bestätigung „gespeichert“). Das Konto ist Admin (Reiter „Moderation“ in der Community).
+3. Geschlossene Beta: Einladungscodes an Teilnehmende weitergeben (Codes ändern = Variable ändern und neu deployen).
+   Offene Registrierung: `VISU_REGISTRATION_CODES` leer lassen.
 
 ## 6. Prüfen
 
@@ -90,6 +102,13 @@ npm run start:railway
 `COOKIE_SECURE=0` nur lokal (http); auf Railway läuft alles über https.
 
 ## 8. Altersbestätigung und Foto-Verifizierung (optional, standardmäßig aus – ADR-0019)
+
+> **Kontomodus und Alter:** Bei der Registrierung bestätigen Besucher ihr Alter nur per **Selbstauskunft**
+> (`AGE_VERIFICATION=self` mit `VISU_ALLOW_SELF_AGE=1`). Das genügt **nur für geschlossene Tests**. Vor einem
+> **öffentlichen Start** einen echten Altersprüfdienst anbinden (`AGE_VERIFICATION=oidc`, Abschnitt unten) und
+> `VISU_AGE_GATE=all` (Standard) belassen: Dann ist die Community erst nach bestätigtem Alter nutzbar;
+> `VISU_ALLOW_SELF_AGE` danach entfernen. Zusätzlich juristische Prüfung (JMStV: geschlossene Benutzergruppe für
+> Inhalte nur für Erwachsene – ob schon „Modell bauen“ ohne Konto darunter fällt, gehört zur Prüfung).
 
 Für den öffentlichen Betrieb ersetzt eine **echte Altersbestätigung** die Selbstauskunft (`VISU_ALLOW_SELF_AGE` dann
 entfernen). Die Person registriert sich wie bisher und tippt danach in *Konto* auf **„Alter bestätigen (dauert ca. 1
@@ -152,4 +171,9 @@ Grenze von 64 KB (nur dieser eine Endpunkt).
 - Ein Prozess, eine SQLite-Datei: Ratenlimits und Live-Ereignisse liegen im Arbeitsspeicher. Für mehrere Instanzen
   wären PostgreSQL und ein gemeinsamer Ereignis-Bus nötig.
 - Zahlungen (Premium) sind nicht angebunden; Premium vergibt ein Admin.
-- Passwort vergessen = Konto nicht wiederherstellbar (Ende-zu-Ende-Verschlüsselung), siehe Community-Regeln.
+- Passwort vergessen: nur mit dem **Wiederherstellungsschlüssel** aus der Registrierung (es gibt keine E-Mail). Ohne
+  Schlüssel ist das Konto nicht wiederherstellbar (Ende-zu-Ende-Verschlüsselung). Angemeldete Personen können unter
+  *Community → Konto → Wiederherstellungsschlüssel* jederzeit einen neuen erstellen (ältere Konten ohne Schlüssel sehen
+  dort einen Hinweis).
+- Der Kontomodus ist eine Anzeige-Entscheidung der App, kein Zugriffsschutz für lokale Daten (die liegen ohnehin nur
+  im Browser). Offline (PWA) bleibt die App gesperrt, bis der Server wieder erreichbar ist.
