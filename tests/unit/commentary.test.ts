@@ -169,18 +169,24 @@ describe('„Reicht bis“', () => {
 describe('Penis', () => {
   const erect = (lengthMm: number, girthMm: number | null = null, volumeMm3: number | null = null) => ({ state: 'erect' as const, lengthMm, girthMm, volumeMm3 });
 
-  it('nennt Länge, Umfang und Volumen im gezeigten Zustand', () => {
-    const [line] = texts(run([person('k', 'Kai', { penis: erect(185, 124, 226_000) })]), 'penis:');
-    expect(line).toMatch(/^Kai, erigiert: 18,5 cm lang, 12,4 cm Umfang, 226 ml Volumen\. (Länge|Dicke|Volumen): /);
+  it('nennt Länge, Umfang und Volumen im gezeigten Zustand – zuerst die Zahlen, danach der Alltagsvergleich', () => {
+    const lines = run([person('k', 'Kai', { penis: erect(185, 124, 226_000) })]);
+    expect(texts(lines, 'penis:')).toEqual(['Kai, erigiert: 18,5 cm lang, 12,4 cm Umfang, 226 ml Volumen.']);
+    expect(texts(lines, 'penis-object:')[0]).toMatch(/^Alltagsvergleich bei Kai \(erigiert\) – (Länge|Dicke|Volumen): /);
+    expect(lines.findIndex((l) => l.id === 'penis:k')).toBeLessThan(lines.findIndex((l) => l.id === 'penis-object:k'));
+    for (const seed of SEEDS) {
+      const [p] = texts(run([person('k', 'Kai', { penis: erect(185, 124, 226_000) })], { tone: 'playful', seed }), 'penis:');
+      expect(p).toMatch(/Kai.*erigiert.*: 18,5 cm lang, 12,4 cm Umfang, 226 ml Volumen\.$/);
+    }
   });
 
   it('Alltagsvergleich mit echten Maßen', () => {
-    const one = (mm: number) => texts(run([person('k', 'Kai', { penis: erect(mm) })]), 'penis:')[0];
-    expect(one(185)).toBe('Kai, erigiert: 18,5 cm lang. Länge: etwas kürzer als ein 20-cm-Lineal.');
-    expect(one(156)).toBe('Kai, erigiert: 15,6 cm lang. Länge: etwa so lang wie ein Dollarschein (15,6 cm).');
-    expect(one(86)).toBe('Kai, erigiert: 8,6 cm lang. Länge: etwa so lang wie eine Bankkarte (8,6 cm).');
+    const one = (mm: number) => texts(run([person('k', 'Kai', { penis: erect(mm) })]), 'penis-object:')[0];
+    expect(one(185)).toBe('Alltagsvergleich bei Kai (erigiert) – Länge: etwas kürzer als ein 20-cm-Lineal.');
+    expect(one(156)).toBe('Alltagsvergleich bei Kai (erigiert) – Länge: etwa so lang wie ein Dollarschein (15,6 cm).');
+    expect(one(86)).toBe('Alltagsvergleich bei Kai (erigiert) – Länge: etwa so lang wie eine Bankkarte (8,6 cm).');
     // Volumen: 371 ml liegt 41 ml über einer 330-ml-Dose
-    const vol = SEEDS.map((seed) => texts(run([person('k', 'Kai', { penis: erect(185, null, 371_000) })], { seed }), 'penis:')[0]!).find((t) => t.includes('Volumen:'));
+    const vol = SEEDS.map((seed) => texts(run([person('k', 'Kai', { penis: erect(185, null, 371_000) })], { seed }), 'penis-object:')[0]!).find((t) => t.includes('Volumen:'));
     expect(vol).toContain('Volumen: 41 ml mehr als eine Getränkedose (330 ml).');
   });
 
@@ -224,6 +230,272 @@ describe('Penis', () => {
   });
 });
 
+// ------------------------------------------------------------------------------ Penis: direkte Aussagen --
+
+type PenisIn = NonNullable<CommentaryPerson['penis']>;
+const pen = (state: PenisIn['state'], lengthMm: number, over: Partial<PenisIn> = {}): PenisIn => ({ state, lengthMm, girthMm: null, volumeMm3: null, ...over });
+const one = (lines: CommentaryLine[], id: string) => {
+  const l = lines.find((x) => x.id === id);
+  return l ? norm(l.text) : undefined;
+};
+
+describe('Penis: paarweise direkt', () => {
+  const ben = person('b', 'Ben', { penis: pen('erect', 164, { girthMm: 118, volumeMm3: 182_000 }) });
+  const kai = person('k', 'Kai', { penis: pen('erect', 185, { girthMm: 124, volumeMm3: 226_000 }) });
+
+  it('sachlich: Länge, Umfang und Volumen mit Richtung', () => {
+    expect(one(run([ben, kai]), 'penis-pair:b:k')).toBe(
+      'Bei Kai ist der Penis erigiert 2,1 cm länger als bei Ben (18,5 cm gegenüber 16,4 cm). Beim Umfang hat Kai 0,6 cm mehr. Beim Volumen hat Kai 44 ml mehr.',
+    );
+    const thickBen = person('b', 'Ben', { penis: pen('erect', 164, { girthMm: 130 }) });
+    expect(one(run([thickBen, kai]), 'penis-pair:b:k')).toBe('Bei Kai ist der Penis erigiert 2,1 cm länger als bei Ben (18,5 cm gegenüber 16,4 cm). Beim Umfang hat Ben 0,6 cm mehr.');
+  });
+
+  it('verspielt: „den Längeren“ und „fehlen“ immer in der richtigen Richtung, mit Umfang', () => {
+    const seen = new Set<string>();
+    for (const persons of [[ben, kai], [kai, ben]]) {
+      for (const seed of SEEDS) {
+        const text = texts(run(persons, { tone: 'playful', seed }), 'penis-pair:')[0]!;
+        expect(text).toContain('2,1 cm');
+        expect(text).not.toMatch(/Ben hat erigiert den Längeren|Kai fehlen|[Bb]ei Ben ist der Penis (\S+ )?2,1 cm länger/);
+        if (text.includes('den Längeren')) {
+          expect(text).toBe('Kai hat erigiert den Längeren: 2,1 cm mehr (18,5 cm gegenüber 16,4 cm). Beim Umfang hat Kai 0,6 cm mehr.');
+          seen.add('longer');
+        }
+        if (text.includes('fehlen')) {
+          expect(text).toBe('Ben fehlen erigiert 2,1 cm bis zu Kai (16,4 cm gegenüber 18,5 cm). Beim Umfang hat Kai 0,6 cm mehr.');
+          seen.add('missing');
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(['longer', 'missing']);
+  });
+
+  it('gleich lang, aber anderer Umfang: Gleichstand mit Umfangsunterschied', () => {
+    const a = person('k', 'Kai', { penis: pen('erect', 185, { girthMm: 124 }) });
+    const b = person('b', 'Ben', { penis: pen('erect', 185.4, { girthMm: 116 }) });
+    expect(one(run([a, b]), 'penis-pair:k:b')).toBe('Bei Kai und Ben ist der Penis erigiert gleich lang (18,5 cm). Beim Umfang hat Kai 0,8 cm mehr.');
+    for (const seed of SEEDS) {
+      expect(one(run([a, b], { tone: 'playful', seed }), 'penis-pair:k:b')).toBe('Gleichstand bei der Länge (erigiert, 18,5 cm), aber Kai hat 0,8 cm mehr Umfang.');
+    }
+    const en = run([a, b], { tone: 'playful', locale: 'en' });
+    expect(one(en, 'penis-pair:k:b')).toBe('Dead heat on length (erect, 18.5 cm), but Kai has 0.8 cm more girth.');
+  });
+});
+
+describe('Penis: Reihenfolge in der Runde', () => {
+  const e = (len: number, girthMm: number | null = null, volumeMm3: number | null = null) => pen('erect', len, { girthMm, volumeMm3 });
+
+  it('längster und kürzester mit Werten und Spanne (sachlich, alle Sprachen)', () => {
+    const persons = [person('b', 'Ben', { penis: e(106) }), person('k', 'Kai', { penis: e(185) }), person('l', 'Lu', { penis: e(164) })];
+    const lines = run(persons);
+    expect(one(lines, 'group-rank-length')).toBe('Länge (erigiert): am längsten Kai mit 18,5 cm, am kürzesten Ben mit 10,6 cm – 7,9 cm Unterschied.');
+    const rank = lines.find((l) => l.id === 'group-rank-length')!;
+    expect(rank.kind).toBe('group');
+    expect(rank.note).toBeUndefined();
+    expect(one(run(persons, { locale: 'en' }), 'group-rank-length')).toBe('Length (erect): longest Kai with 18.5 cm, shortest Ben with 10.6 cm – 7.9 cm difference.');
+    expect(one(run(persons, { locale: 'fr' }), 'group-rank-length')).toBe(
+      'Longueur (en érection) : le plus long, Kai avec 18,5 cm ; le plus court, Ben avec 10,6 cm – 7,9 cm d’écart.',
+    );
+    for (const seed of SEEDS) {
+      const p = one(run(persons, { tone: 'playful', seed }), 'group-rank-length')!;
+      expect(p).toContain('am längsten Kai mit 18,5 cm');
+      expect(p).toContain('am kürzesten Ben mit 10,6 cm');
+    }
+  });
+
+  it('Gleichstand: gleicher angezeigter Wert → „gleichauf“, alle gleich → eine Zeile ohne Reihenfolge', () => {
+    const tie = [person('k', 'Kai', { penis: e(185) }), person('b', 'Ben', { penis: e(106) }), person('l', 'Lu', { penis: e(185.2) }), person('o', 'Olaf', { penis: e(105.8) })];
+    expect(one(run(tie), 'group-rank-length')).toBe(
+      'Länge (erigiert): am längsten Kai und Lu gleichauf mit je 18,5 cm, am kürzesten Ben und Olaf gleichauf mit je 10,6 cm – 7,9 cm Unterschied.',
+    );
+    expect(one(run(tie, { locale: 'en' }), 'group-rank-length')).toContain('longest Kai and Lu, tied at 18.5 cm');
+    expect(one(run(tie, { locale: 'fr' }), 'group-rank-length')).toContain('le plus long, Kai et Lu ex æquo avec 18,5 cm');
+    const same = [person('a', 'A', { penis: e(150) }), person('b', 'B', { penis: e(150.3) }), person('c', 'C', { penis: e(149.8) })];
+    expect(one(run(same), 'group-rank-length')).toBe('Länge (erigiert): alle gleichauf mit je 15,0 cm.');
+    expect(one(run(same, { tone: 'playful' }), 'group-rank-length')).toBe('Länge (erigiert): alle gleichauf mit je 15,0 cm.');
+  });
+
+  it('größter Umfang und größtes Volumen, nur mit mindestens drei bekannten Werten', () => {
+    const persons = [person('k', 'Kai', { penis: e(185, 124, 226_000) }), person('b', 'Ben', { penis: e(164, 118, 182_000) }), person('l', 'Lu', { penis: e(170, 121, null) })];
+    const lines = run(persons);
+    expect(one(lines, 'group-rank-girth')).toBe('Größter Umfang (erigiert): Kai mit 12,4 cm – Spanne in der Runde: 0,6 cm.');
+    expect(one(lines, 'group-rank-volume')).toBeUndefined();
+    const four = [...persons, person('o', 'Olaf', { penis: e(150, 130, 200_000) })];
+    const l4 = run(four);
+    expect(one(l4, 'group-rank-girth')).toBe('Größter Umfang (erigiert): Olaf mit 13,0 cm – Spanne in der Runde: 1,2 cm.');
+    expect(one(l4, 'group-rank-volume')).toBe('Größtes Volumen (erigiert; 3 von 4 Personen): Kai mit 226 ml – Spanne in der Runde: 44 ml.');
+    expect(l4.find((l) => l.id === 'group-rank-volume')!.personIds.sort()).toEqual(['b', 'k', 'o']);
+  });
+
+  it('gemischte Zustände: nur im häufigsten Zustand, mit Zustand und Hinweis; unter drei keine Reihenfolge', () => {
+    const mixed = [
+      person('k', 'Kai', { penis: e(185) }),
+      person('a', 'Anna', { penis: pen('flaccid', 60) }),
+      person('b', 'Ben', { penis: e(106) }),
+      person('y', 'Yann', { penis: pen('flaccid', 200) }),
+      person('l', 'Lu', { penis: e(164) }),
+    ];
+    const lines = run(mixed);
+    const rank = lines.find((l) => l.id === 'group-rank-length')!;
+    expect(norm(rank.text)).toBe('Länge (erigiert; 3 von 5 Personen): am längsten Kai mit 18,5 cm, am kürzesten Ben mit 10,6 cm – 7,9 cm Unterschied.');
+    expect(rank.note).toBe('Gereiht wird nur im Zustand erigiert; unterschiedliche Zustände werden nicht miteinander verglichen.');
+    expect(rank.personIds.sort()).toEqual(['b', 'k', 'l']);
+    for (const tone of TONES) {
+      for (const seed of SEEDS) {
+        const t = one(run(mixed, { tone, seed }), 'group-rank-length')!;
+        expect(t).not.toMatch(/Anna|Yann|6,0 cm|20,0 cm/);
+        expect(t).toContain('erigiert');
+      }
+    }
+    // Häufigster Zustand ist schlaff
+    const flaccid = [person('a', 'A', { penis: pen('flaccid', 90) }), person('b', 'B', { penis: pen('flaccid', 80) }), person('c', 'C', { penis: pen('flaccid', 100) }), person('d', 'D', { penis: e(150) })];
+    expect(one(run(flaccid), 'group-rank-length')).toBe('Länge (schlaff; 3 von 4 Personen): am längsten C mit 10,0 cm, am kürzesten B mit 8,0 cm – 2,0 cm Unterschied.');
+    // Gleich häufig: Zustand der Bezugsperson, sonst erigiert
+    const even = [
+      person('a', 'A', { penis: pen('flaccid', 90) }),
+      person('b', 'B', { penis: pen('flaccid', 80) }),
+      person('c', 'C', { penis: pen('flaccid', 100) }),
+      person('d', 'D', { penis: e(150) }),
+      person('e', 'E', { penis: e(160) }),
+      person('f', 'F', { penis: e(170) }),
+      person('n', 'N'),
+    ];
+    expect(one(run(even, { baselineId: 'b' }), 'group-rank-length')).toMatch(/^Länge \(schlaff; 3 von 6 Personen\)/);
+    expect(one(run(even, { baselineId: 'n' }), 'group-rank-length')).toMatch(/^Länge \(erigiert; 3 von 6 Personen\)/);
+    // Zwei und zwei: keine Reihenfolge
+    const few = [person('a', 'A', { penis: e(150) }), person('b', 'B', { penis: e(160) }), person('c', 'C', { penis: pen('flaccid', 90) }), person('d', 'D', { penis: pen('flaccid', 80) })];
+    expect(run(few).filter((l) => l.id.startsWith('group-rank-'))).toEqual([]);
+  });
+});
+
+describe('Penis: Zuwachs schlaff → erigiert (Grower/Shower)', () => {
+  const grow = (flaccid: number, erectLen: number, over: Partial<CommentaryPerson> = {}) =>
+    person('b', 'Ben', { penis: pen('flaccid', flaccid, { other: { state: 'erect', lengthMm: erectLen, girthMm: null } }), ...over });
+
+  it('sachlich: beide Längen und +x % (auch umgekehrt gespeichert), Umfang wenn bekannt', () => {
+    expect(one(run([grow(92, 164)]), 'penis-growth:b')).toBe('Ben: schlaff 9,2 cm, erigiert 16,4 cm – plus 78 % (7,2 cm mehr).');
+    const reversed = person('b', 'Ben', { penis: pen('erect', 164, { girthMm: 118, other: { state: 'flaccid', lengthMm: 92, girthMm: 98 } }) });
+    expect(one(run([reversed]), 'penis-growth:b')).toBe('Ben: schlaff 9,2 cm, erigiert 16,4 cm – plus 78 % (7,2 cm mehr). Umfang: schlaff 9,8 cm, erigiert 11,8 cm (plus 20 %).');
+    expect(one(run([grow(92, 164)], { locale: 'en' }), 'penis-growth:b')).toBe('Ben: 9.2 cm flaccid, 16.4 cm erect – plus 78% (7.2 cm more).');
+    expect(one(run([grow(92, 164)], { locale: 'fr' }), 'penis-growth:b')).toBe('Ben : 9,2 cm au repos, 16,4 cm en érection – soit +78 % (7,2 cm de plus).');
+    // Prozentzeichen mit geschütztem Leerzeichen (de, fr)
+    expect(run([grow(92, 164)]).find((l) => l.id === 'penis-growth:b')!.text).toContain('78 %');
+  });
+
+  it('verspielt: Schwellen ab +60 % Grower, bis +25 % Shower, dazwischen nur die Zahl (am angezeigten Wert)', () => {
+    const cases: [number, number, string, 'grower' | 'shower' | 'none'][] = [
+      [100, 160, '60 %', 'grower'],
+      [100, 159.6, '60 %', 'grower'],
+      [100, 159, '59 %', 'none'],
+      [92, 164, '78 %', 'grower'],
+      [100, 143, '43 %', 'none'],
+      [100, 126, '26 %', 'none'],
+      [100, 125, '25 %', 'shower'],
+      [100, 101, '1 %', 'shower'],
+    ];
+    for (const [f, er, pct, cls] of cases) {
+      for (const locale of LOCALES) {
+        for (const seed of SEEDS) {
+          const t = one(run([grow(f, er)], { tone: 'playful', seed, locale }), 'penis-growth:b')!;
+          expect(t, t).toContain(locale === 'en' ? pct.replace(' ', '') : pct);
+          expect(/grower/i.test(t), t).toBe(cls === 'grower');
+          expect(/shower/i.test(t), t).toBe(cls === 'shower');
+        }
+      }
+    }
+    for (const seed of SEEDS) expect(one(run([grow(92, 164)], { seed }), 'penis-growth:b')).not.toMatch(/grower|shower/i);
+  });
+
+  it('nur mit schlaff und erigiert, nur bei Zuwachs', () => {
+    const stretched = person('b', 'Ben', { penis: pen('flaccid', 92, { other: { state: 'stretched', lengthMm: 140, girthMm: null } }) });
+    expect(one(run([stretched]), 'penis-growth:b')).toBeUndefined();
+    const sameState = person('b', 'Ben', { penis: pen('erect', 164, { other: { state: 'erect', lengthMm: 92, girthMm: null } }) });
+    expect(one(run([sameState]), 'penis-growth:b')).toBeUndefined();
+    expect(one(run([grow(120, 110)]), 'penis-growth:b')).toBeUndefined();
+    expect(one(run([grow(92, Number.NaN)]), 'penis-growth:b')).toBeUndefined();
+    expect(one(run([person('b', 'Ben', { penis: pen('flaccid', 92) })]), 'penis-growth:b')).toBeUndefined();
+  });
+
+  it('Reihenfolge wechselt: schlaff länger bei der einen, erigiert bei der anderen Person', () => {
+    const kai = person('k', 'Kai', { penis: pen('erect', 185, { other: { state: 'flaccid', lengthMm: 81, girthMm: null } }) });
+    const ben = person('b', 'Ben', { penis: pen('erect', 164, { other: { state: 'flaccid', lengthMm: 92, girthMm: null } }) });
+    const flip = 'Die Reihenfolge dreht sich mit dem Zustand: Schlaff ist der Penis bei Ben länger (9,2 cm gegenüber 8,1 cm), erigiert bei Kai (18,5 cm gegenüber 16,4 cm).';
+    expect(one(run([kai, ben]), 'penis-flip:k:b')).toBe(flip);
+    // auch, wenn Ben gerade schlaff gezeigt wird, und mit Ben als Bezugsperson
+    const benFlaccid = person('b', 'Ben', { penis: pen('flaccid', 92, { other: { state: 'erect', lengthMm: 164, girthMm: null } }) });
+    expect(one(run([kai, benFlaccid]), 'penis-flip:k:b')).toBe(flip);
+    expect(one(run([ben, kai]), 'penis-flip:b:k')).toBe(flip);
+    expect(one(run([kai, ben], { locale: 'en' }), 'penis-flip:k:b')).toBe(
+      'The order flips with the state: flaccid, Ben’s penis is longer (9.2 cm vs. 8.1 cm); erect, Kai’s is (18.5 cm vs. 16.4 cm).',
+    );
+    for (const seed of SEEDS) {
+      const t = one(run([kai, ben], { tone: 'playful', seed }), 'penis-flip:k:b')!;
+      expect(t).toMatch(/schlaff vorne Ben \(9,2 cm gegenüber 8,1 cm\), erigiert vorne Kai \(18,5 cm gegenüber 16,4 cm\)|Hängend hat Ben die Nase vorn \(9,2 cm gegenüber 8,1 cm\), erigiert Kai \(18,5 cm gegenüber 16,4 cm\)/);
+    }
+    // gleiche Reihenfolge, Gleichstand in einem Zustand oder nur eine Person mit beiden Zuständen: keine Zeile
+    const benSameOrder = person('b', 'Ben', { penis: pen('erect', 164, { other: { state: 'flaccid', lengthMm: 75, girthMm: null } }) });
+    const benTie = person('b', 'Ben', { penis: pen('erect', 164, { other: { state: 'flaccid', lengthMm: 81.5, girthMm: null } }) });
+    const benOnlyErect = person('b', 'Ben', { penis: pen('erect', 164) });
+    for (const b of [benSameOrder, benTie, benOnlyErect]) expect(run([kai, b]).find((l) => l.id.startsWith('penis-flip:'))).toBeUndefined();
+  });
+});
+
+describe('Penis: Einordnung in eine Referenzstudie', () => {
+  const SRC = 'Veale et al. 2015, klinisch gemessen';
+  const placed = (fractionBelow: number, source = SRC) => person('k', 'Kai', { penis: pen('erect', 185, { placement: { fractionBelow, source } }) });
+
+  it('Richtung und Rundung (ganze Prozent, ab 99 % eine Nachkommastelle, Extreme „über 99,9 %“)', () => {
+    const cases: [number, string][] = [
+      [0.89, 'länger als bei etwa 89 %'],
+      [0.5, 'länger als bei etwa 50 %'],
+      [0.3, 'kürzer als bei etwa 70 %'],
+      [0.02, 'kürzer als bei etwa 98 %'],
+      [0.993, 'länger als bei etwa 99,3 %'],
+      [0.005, 'kürzer als bei etwa 99,5 %'],
+      [0.999, 'länger als bei etwa 99,9 %'],
+      [0.9995, 'länger als bei über 99,9 %'],
+      [1, 'länger als bei über 99,9 %'],
+      [0.0004, 'kürzer als bei über 99,9 %'],
+      [0, 'kürzer als bei über 99,9 %'],
+    ];
+    for (const [f, cmp] of cases) {
+      expect(one(run([placed(f)]), 'penis-placement:k')).toBe(`Kai, 18,5 cm erigiert: ${cmp} der Männer in der Referenzgruppe (${SRC}).`);
+    }
+    expect(run([placed(0.89)]).find((l) => l.id === 'penis-placement:k')!.text).toContain('89 %');
+  });
+
+  it('alle Sprachen und verspielt mit Zahl und Quelle', () => {
+    expect(one(run([placed(0.89, 'Veale et al. 2015, clinically measured')], { locale: 'en' }), 'penis-placement:k')).toBe(
+      'Kai, 18.5 cm erect: longer than about 89% of men in the reference group (Veale et al. 2015, clinically measured).',
+    );
+    expect(one(run([placed(0.0004, 'Veale et al. 2015, clinically measured')], { locale: 'en' }), 'penis-placement:k')).toBe(
+      'Kai, 18.5 cm erect: shorter than over 99.9% of men in the reference group (Veale et al. 2015, clinically measured).',
+    );
+    expect(one(run([placed(0.89, 'Veale et al. 2015, mesure clinique')], { locale: 'fr' }), 'penis-placement:k')).toBe(
+      'Kai, 18,5 cm en érection : un pénis plus long que celui d’environ 89 % des hommes du groupe de référence (Veale et al. 2015, mesure clinique).',
+    );
+    for (const seed of SEEDS) {
+      const t = one(run([placed(0.3)], { tone: 'playful', seed }), 'penis-placement:k')!;
+      expect(t).toContain('kürzer als bei etwa 70 % der Männer in der Referenzgruppe');
+      expect(t).toContain('18,5 cm');
+      expect(t).toContain(`(${SRC})`);
+    }
+  });
+
+  it('ungültiger Anteil oder fehlende Quelle: keine Zeile; Reihenfolge der Penis-Zeilen', () => {
+    for (const bad of [Number.NaN, -0.1, 1.2, Infinity]) expect(one(run([placed(bad)]), 'penis-placement:k')).toBeUndefined();
+    expect(one(run([placed(0.5, '  ')]), 'penis-placement:k')).toBeUndefined();
+    // Direkte Aussagen vor den Alltagsvergleichen
+    const kai = person('k', 'Kai', { penis: pen('erect', 185, { girthMm: 124, other: { state: 'flaccid', lengthMm: 81, girthMm: null }, placement: { fractionBelow: 0.9, source: SRC } }) });
+    const ben = person('b', 'Ben', { penis: pen('erect', 164, { girthMm: 118, other: { state: 'flaccid', lengthMm: 92, girthMm: null }, placement: { fractionBelow: 0.8, source: SRC } }) });
+    for (const tone of TONES) {
+      const order = run([kai, ben], { tone }).filter((l) => l.kind === 'penis').map((l) => l.id.split(':')[0]);
+      expect(order).toEqual(['penis', 'penis', 'penis-pair', 'penis-placement', 'penis-placement', 'penis-growth', 'penis-growth', 'penis-flip', 'penis-object', 'penis-object']);
+    }
+  });
+});
+
 describe('Füße', () => {
   it('Unterschied, EU-Größen und Hinweis auf Schuhgröße/Modell', () => {
     const lines = run([person('k', 'Kai', { footLengthMm: 280, footSource: 'measured' }), person('b', 'Ben', { footLengthMm: 260, footSource: 'shoeSize' })]);
@@ -241,9 +513,22 @@ describe('Füße', () => {
 
 function rich(): CommentaryPerson[] {
   return [
-    person('k', 'Kai', { heightMm: 1862, penis: { state: 'erect', lengthMm: 185, girthMm: 124, volumeMm3: 226_000 }, footLengthMm: 281, footSource: 'measured', levels: levels(1862) }),
+    person('k', 'Kai', {
+      heightMm: 1862,
+      penis: { state: 'erect', lengthMm: 185, girthMm: 124, volumeMm3: 226_000, other: { state: 'flaccid', lengthMm: 81, girthMm: 95 }, placement: { fractionBelow: 0.993, source: 'Veale et al. 2015' } },
+      footLengthMm: 281,
+      footSource: 'measured',
+      levels: levels(1862),
+    }),
     person('b', 'Ben', { heightMm: 1738, penis: { state: 'erect', lengthMm: 164, girthMm: 118, volumeMm3: 182_000 }, footLengthMm: 266, footSource: 'shoeSize', levels: levels(1738) }),
-    person('a', 'Anna', { heightMm: 1700, heightAssumed: true, penis: { state: 'flaccid', lengthMm: 92, girthMm: 95, volumeMm3: 66_000 }, footLengthMm: 262, footSource: 'model', levels: levels(1700) }),
+    person('a', 'Anna', {
+      heightMm: 1700,
+      heightAssumed: true,
+      penis: { state: 'flaccid', lengthMm: 92, girthMm: 95, volumeMm3: 66_000, other: { state: 'erect', lengthMm: 150, girthMm: 120 }, placement: { fractionBelow: 0.62, source: 'Veale et al. 2015' } },
+      footLengthMm: 262,
+      footSource: 'model',
+      levels: levels(1700),
+    }),
     person('l', 'Lu', { heightMm: 1866, penis: { state: 'erect', lengthMm: 186, girthMm: 121, volumeMm3: 215_000 }, footLengthMm: 280, footSource: 'measured', levels: levels(1866, 0.515) }),
   ];
 }
@@ -299,16 +584,20 @@ const FORBIDDEN: Record<Locale, string[]> = {
     'besser', 'beste', 'schlechter', 'beeindruck', 'enttäusch', 'gewinn', 'verlier', 'sieger', 'niederlage', 'winzig', 'riesig', 'mickrig', 'zu klein', 'zu groß', 'normal', 'abnormal',
     'durchschnitt', 'perzentil', 'prozent', 'männlich', 'potenz', 'potent', 'attraktiv', 'sexy', 'gesund', 'krank', 'peinlich', 'schäm', 'neid', 'monster', 'zwerg', 'würstchen', 'hengst',
     'stolz', 'leistung', 'versag', 'lächerlich', 'süß', 'mini(?!\\p{L})',
+    // direkte Penis-Sätze: weiterhin keine Größenurteile
+    'bestückt', 'gut gebaut', 'kümmerlich', 'gigant', 'xxl', 'prachtexemplar', 'mittelmaß',
   ],
   en: [
     'better', 'best', 'worse', 'worst', 'impressive', 'disappointing', 'winner', 'loser', 'wins', 'loses', 'tiny', 'huge', 'puny', 'small', 'big', 'normal', 'abnormal', 'average',
     'percentile', 'percent', 'manly', 'masculin', 'viril', 'perform', 'attractive', 'sexy', 'health', 'unhealthy', 'shame', 'embarrass', 'monster', 'beast', 'inadequate', 'envy', 'proud',
     'pathetic', 'cute', 'mini(?!\\p{L})',
+    'endowed', 'hung', 'giant', 'massive', 'measly', 'mediocre',
   ],
   fr: [
     'meilleur', 'mieux', 'pire', 'impressionn', 'décevant', 'gagnant', 'perdant', 'gagne', 'perd', 'minuscule', 'énorme', 'riquiqui', 'trop petit', 'trop grand', 'normal', 'anormal',
     'moyenne', 'percentile', 'centile', 'pourcent', 'viril', 'masculin', 'performan', 'attirant', 'séduisant', 'sexy', 'santé', 'honte', 'gênant', 'monstre', 'ridicule', 'mignon', 'fier',
     'jalou', 'mini(?!\\p{L})',
+    'membré', 'bien monté', 'gigantesque', 'chétif', 'médiocre',
   ],
 };
 
@@ -320,20 +609,40 @@ describe('Wächter: keine Wertung von Körpern', () => {
     const names = ['Kai', 'Ben', 'Anna', 'Lu', 'Olaf', 'Emil', 'Yann', 'Hugo'];
     const states = ['erect', 'flaccid', 'stretched'] as const;
     const sources = ['measured', 'shoeSize', 'model', null] as const;
-    const patterns = Object.fromEntries(
-      LOCALES.map((l) => [l, FORBIDDEN[l].map((w) => new RegExp(`(^|[^\\p{L}])${w}`, 'iu'))]),
-    ) as Record<Locale, RegExp[]>;
+    // Eine Alternation je Sprache (gleiche Bedeutung wie je Wort ein Muster, aber deutlich schneller)
+    const patterns = Object.fromEntries(LOCALES.map((l) => [l, new RegExp(`(^|[^\\p{L}])(${FORBIDDEN[l].join('|')})`, 'iu')])) as Record<Locale, RegExp>;
+    const check = (locale: Locale, tone: CommentaryTone, text: string) => {
+      const m = patterns[locale].exec(text);
+      expect(m, `${locale}/${tone}: „${text}“ enthält „${m?.[2]}“`).toBeNull();
+    };
     let count = 0;
+    /** Neue direkte Zeilen kommen in den Zufallsdaten tatsächlich vor. */
+    const kinds = new Set<string>();
     for (let i = 0; i < 250; i++) {
       const n = 1 + Math.floor(rnd() * 5);
       const persons = Array.from({ length: n }, (_, k) => {
         const h = rnd() < 0.1 ? null : between(1450, 2150);
         // gelegentlich fast gleiche Werte (Fotofinish, gleiche Größe)
         const len = rnd() < 0.2 ? 150 + rnd() * 2 : between(40, 260);
+        // zweiter Zustand (gelegentlich gleicher Zustand oder kürzer) und Einordnung inkl. Extremen und ungültiger Werte
+        const other = rnd() < 0.5 ? { state: states[Math.floor(rnd() * 3)]!, lengthMm: between(40, 260), girthMm: rnd() < 0.3 ? null : between(60, 180) } : undefined;
+        const fr = rnd();
+        const fraction = fr < 0.1 ? rnd() * 0.002 : fr < 0.2 ? 1 - rnd() * 0.002 : fr < 0.25 ? [Number.NaN, -0.2, 1.5][Math.floor(rnd() * 3)]! : rnd();
+        const placement = rnd() < 0.5 ? { fractionBelow: fraction, source: 'Veale et al. 2015' } : undefined;
         return person(`p${k}`, names[(i + k) % names.length]!, {
           heightMm: h,
           heightAssumed: rnd() < 0.2,
-          penis: rnd() < 0.1 ? null : { state: states[Math.floor(rnd() * 3)]!, lengthMm: len, girthMm: rnd() < 0.2 ? null : between(60, 180), volumeMm3: rnd() < 0.2 ? null : between(15_000, 500_000) },
+          penis:
+            rnd() < 0.1
+              ? null
+              : {
+                  state: states[Math.floor(rnd() * 3)]!,
+                  lengthMm: len,
+                  girthMm: rnd() < 0.2 ? null : between(60, 180),
+                  volumeMm3: rnd() < 0.2 ? null : between(15_000, 500_000),
+                  ...(other ? { other } : {}),
+                  ...(placement ? { placement } : {}),
+                },
           footLengthMm: rnd() < 0.2 ? null : between(220, 320),
           footSource: sources[Math.floor(rnd() * 4)]!,
           ...(h && rnd() < 0.8 ? { levels: levels(h, between(0.48, 0.56)) } : {}),
@@ -344,13 +653,18 @@ describe('Wächter: keine Wertung von Körpern', () => {
           const lines = run(persons, { locale, tone, seed: i, baselineId: persons[Math.floor(rnd() * n)]!.id });
           for (const l of lines) {
             count++;
-            for (const re of patterns[locale]) expect(re.test(l.text), `${locale}/${tone}: „${l.text}“ enthält ${re}`).toBe(false);
+            kinds.add(l.id.split(':')[0]!);
+            check(locale, tone, l.text);
             if (tone === 'playful') expect(l.text, l.text).toMatch(/\d/);
             expect(l.text).not.toMatch(/undefined|NaN|Infinity/);
+            if (l.note) check(locale, tone, l.note);
           }
         }
       }
     }
     expect(count).toBeGreaterThan(2000);
-  });
+    for (const k of ['penis', 'penis-pair', 'penis-placement', 'penis-growth', 'penis-flip', 'penis-object', 'group-rank-length', 'group-rank-girth', 'group-rank-volume']) {
+      expect(kinds, k).toContain(k);
+    }
+  }, 30_000);
 });
