@@ -7,6 +7,7 @@ import './styles/compare-extra.css';
 import './styles/commentary.css';
 import './styles/statistics-dashboard.css';
 import './styles/verification.css';
+import './styles/community-verification.css';
 
 export const metadata: Metadata = {
   title: { default: 'Visu', template: '%s · Visu' },

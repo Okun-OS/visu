@@ -3,10 +3,10 @@
  * Gemeinsame Bausteine der Community-Ansichten: Fehlertexte, reiner Text, Nutzernamen, Abzeichen,
  * Seitenumschaltung, Bestätigungsdialog, Kartenkachel.
  */
-import { AlertTriangle, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
 import { LOCALE_TAG } from '@/domain/i18n/locale';
-import type { Card, Role, UserSummary } from '@/domain/online/contract';
+import type { Card, Role, UserSummary, ValueVerificationDto } from '@/domain/online/contract';
 import { formatLength, lengthUnitFor } from '@/domain/units';
 import { Dialog } from '@/components/ui/Dialog';
 import { toast } from '@/components/ui/toast';
@@ -94,8 +94,21 @@ export function UserName({ user, testId }: { user: UserSummary; testId?: string 
   );
 }
 
-export function VerificationBadge({ verification }: { verification: 'unverified' | 'synthetic' }) {
+/**
+ * Kennzeichnung der Werte: „verifiziert“, wenn bestätigte Werte übergeben werden (ADR-0019), sonst „synthetisch“ bzw.
+ * „unverifiziert“ (Selbstauskunft).
+ */
+export function VerificationBadge({ verification, verifiedValues }: { verification: 'unverified' | 'synthetic'; verifiedValues?: readonly ValueVerificationDto[] }) {
   const tc = useTC();
+  if (verifiedValues && verifiedValues.length > 0) {
+    const list = verifiedValues.map((v) => tc.verification.kinds[v.kind]).join(', ');
+    return (
+      <span className="badge success badge-verified" title={tc.verification.badgeTitle(list)} data-testid="badge-verified">
+        <BadgeCheck size={12} aria-hidden /> {tc.verification.badge}
+        <span className="sr-only"> – {list}</span>
+      </span>
+    );
+  }
   return verification === 'synthetic' ? (
     <span className="badge info" title={tc.common.syntheticTitle}>
       {tc.common.synthetic}
@@ -236,7 +249,7 @@ export function CardTile({ card, extra }: { card: Card; extra?: ReactNode }) {
       <CardValues card={card} />
       <div className="row" style={{ gap: 6 }}>
         <ProtocolChip card={card} />
-        <VerificationBadge verification={card.verification} />
+        <VerificationBadge verification={card.verification} verifiedValues={card.verifiedValues} />
         {card.visibility !== 'public' && <VisibilityBadge visibility={card.visibility} />}
       </div>
       {extra}

@@ -7,13 +7,15 @@
  * - Keine Messwerte in URLs oder Logs. Messwerte gelangen nur über ausdrücklich veröffentlichte Modellkarten,
  *   Wettbewerbseinträge oder Ende-zu-Ende-verschlüsselte Nachrichten auf den Server.
  * - Keine Bilder/Uploads. Inhalte sind Text und strukturierte Modelldaten (synthetisch dargestellt, nie Fotos).
+ *   Einzige Ausnahme (ADR-0019): Fotos zur Verifizierung eines Messwerts – im Browser Ende-zu-Ende für die Moderation
+ *   verschlüsselt, der Server speichert nur Chiffretext und löscht ihn mit der Entscheidung (spätestens nach 14 Tagen).
  * - Passwort verlässt das Gerät nie: Die App leitet daraus `authSecret` (Anmeldung) und einen Schlüssel für den privaten
  *   Nachrichtenschlüssel ab (PBKDF2-SHA-256, je eigenes Salz). Der Server speichert nur scrypt(authSecret).
  * - Fehlerantworten: `{ error: ErrorCode, message?: string }` mit passendem HTTP-Status.
  */
 import { z } from 'zod';
 import { CompetitionMetricSchema, CompetitionFormatSchema, TiePolicySchema } from '../competition/competition';
-import { ProfileSchema, PenileStateSchema } from '../measurement/schema';
+import { LengthReferenceSchema, ProfileSchema, PenileStateSchema } from '../measurement/schema';
 
 export const API_PREFIX = '/api/v1';
 export const CLIENT_HEADER = 'x-visu-client';
@@ -89,6 +91,11 @@ export const MeSchema = z.object({
   entitlements: EntitlementsSchema,
   unread: z.object({ messages: z.number().int(), notifications: z.number().int() }),
   suspendedUntil: iso().nullable(),
+  /**
+   * Ergänzung (ADR-0019): Stand der Altersbestätigung. `verified` nur nach echter Prüfung (Anbieter-Ablauf oder
+   * Nachweis bei der Registrierung) – nie bei Selbstauskunft. `method` = Anbieter (Host), kein Personenbezug.
+   */
+  age: z.object({ verified: z.boolean(), method: z.string().max(200).nullable(), verifiedAt: iso().nullable() }).optional(),
 });
 export type Me = z.infer<typeof MeSchema>;
 
@@ -165,6 +172,11 @@ export const CardSchema = z.object({
   verification: z.enum(['unverified', 'synthetic']),
   /** Ergänzung: von der Moderation ausgeblendet (nur für Eigentümer und Moderation sichtbar). */
   hidden: z.boolean().optional(),
+  /**
+   * Ergänzung (ADR-0019): Werte dieser Karte, die exakt mit einer von der Moderation bestätigten Foto-Messung der
+   * Eigentümerin übereinstimmen („verifiziert“). Fehlt oder leer = alles Selbstauskunft.
+   */
+  verifiedValues: z.array(z.lazy(() => ValueVerificationSchema)).optional(),
 });
 export type Card = z.infer<typeof CardSchema>;
 
@@ -184,6 +196,8 @@ export const RankingQuerySchema = z.object({
   lengthReference: z.enum(['bonePressed', 'skinSurface', 'unknown']).default('bonePressed'),
   direction: z.enum(['desc', 'asc']).default('desc'),
   page: z.coerce.number().int().min(1).max(1000).default(1),
+  /** Ergänzung (ADR-0019): nur Karten, deren Ranglistenwert von der Moderation verifiziert ist. */
+  verified: z.union([z.boolean(), z.stringbool()]).optional(),
 });
 export const RankingRowSchema = z.object({ rank: z.number().int(), card: CardSchema, value: z.number() });
 
@@ -401,6 +415,17 @@ export const ENDPOINTS = {
   notifications: 'GET /notifications',
   readNotifications: 'POST /notifications/read',
   competitionInvite: 'POST /competitions/:id/invites',
+  // --- Altersbestätigung über einen Anbieter-Ablauf und Verifizierung von Werten (ADR-0019) ---
+  ageStart: 'POST /age/start',
+  ageCallback: 'GET /age/callback',
+  ageMockAuthorize: 'GET /age/mock/authorize',
+  verificationKeys: 'GET /verification/moderator-keys',
+  verificationMine: 'GET /verification/mine',
+  verificationSubmit: 'POST /verification/submissions',
+  verificationWithdraw: 'DELETE /verification/submissions/:id',
+  modVerifications: 'GET /mod/verification',
+  modVerification: 'GET /mod/verification/:id',
+  modVerificationDecide: 'POST /mod/verification/:id',
 } as const;
 
 /** Grenzen je Konto (Premium erhöht sie). Keine Zahlungsabwicklung im Code – Premium wird von Admins vergeben. */
@@ -421,12 +446,23 @@ export function pageOf<T extends z.ZodType>(item: T) {
   return z.object({ items: z.array(item), page: z.number().int(), pageSize: z.number().int(), total: z.number().int() });
 }
 
+/**
+ * Verfahren der Altersprüfung: `self` (Selbstauskunft, nur Test/Beta), `external` (Nachweis bei der Registrierung),
+ * `oidc`/`provider` (Anbieter-Ablauf nach der Registrierung, ADR-0019), `mock` (Testanbieter, nie im Produktionsbetrieb).
+ */
+export const AgeModeSchema = z.enum(['self', 'external', 'oidc', 'provider', 'mock']);
+export type AgeMode = z.infer<typeof AgeModeSchema>;
+
 export const HealthSchema = z.object({
   ok: z.literal(true),
-  ageVerification: z.enum(['self', 'external']),
+  ageVerification: AgeModeSchema,
   version: z.string(),
   /** `code` = geschlossene Beta: Registrierung nur mit Einladungscode. */
   registration: z.enum(['open', 'code']).optional(),
+  /** Bei Anbieter-Ablauf: `all` = Community erst nach Altersbestätigung, `verification` = nur für Foto-Verifizierung nötig. */
+  ageGate: z.enum(['all', 'verification']).optional(),
+  /** Foto-Verifizierung durch die Moderation eingeschaltet (`VISU_VERIFICATION=1`). */
+  verification: z.boolean().optional(),
 });
 
 /** Öffentliches Profil (`GET /users/:pseudonym`); Karten über `GET /cards?owner=…`. */
@@ -578,6 +614,9 @@ export const AccountExportSchema = z.object({
     createdAt: iso(),
     consentsAt: iso(),
     ageVerification: z.enum(['self', 'external']),
+    /** Ergänzung (ADR-0019): Zeitpunkt und Anbieter (Host) einer echten Altersbestätigung. */
+    ageVerifiedAt: iso().nullable().optional(),
+    ageMethod: z.string().nullable().optional(),
     premiumUntil: iso().nullable(),
     suspendedUntil: iso().nullable(),
     keys: MeSchema.shape.keys,
@@ -594,4 +633,184 @@ export const AccountExportSchema = z.object({
   reports: z.array(ReportSchema),
   blocks: z.array(BlockSchema),
   notifications: z.array(NotificationSchema),
+  /** Ergänzung (ADR-0019): eigene Einreichungen (ohne Foto – das liegt nie im Klartext vor) und bestätigte Werte. */
+  verification: z.lazy(() => z.object({ submissions: z.array(VerificationSubmissionSchema), verified: z.array(ValueVerificationSchema) })).optional(),
 });
+
+// ------------------------------------------------------------- Altersbestätigung und Verifizierung (ADR-0019) --
+
+/** `POST /age/start`: Adresse des Anbieters, zu der die App den Browser weiterleitet. */
+export const AgeStartResponseSchema = z.object({ url: z.string().min(1).max(4096) });
+/** Ergebnis der Altersbestätigung in der Rücksprung-Adresse der App (`?view=account&age=…`), ohne Details. */
+export const AGE_RESULT_PARAM = 'age';
+export const AgeResultSchema = z.enum(['ok', 'denied', 'cancelled', 'error']);
+export type AgeResult = z.infer<typeof AgeResultSchema>;
+
+/** Grenzen der Foto-Verifizierung. */
+export const VERIFICATION_LIMITS = {
+  /** Höchstgröße des Fotos (JPEG, Klartext) in Bytes. */
+  maxImageBytes: 3 * 1024 * 1024,
+  /** Offene Einreichungen je Konto. */
+  maxPending: 3,
+  /** Einreichungen werden nach dieser Frist samt Foto automatisch gelöscht (Tage). */
+  retentionDays: 14,
+  /** Höchstzahl Empfänger (Moderationskonten) je Einreichung. */
+  maxRecipients: 50,
+  /** Einreichungen je Stunde und Konto. */
+  submissionsPerHour: 10,
+} as const;
+
+/** Länge eines base64url-Textes für `bytes` Bytes (ohne Auffüllung). */
+export function base64Length(bytes: number): number {
+  return Math.ceil((bytes * 4) / 3);
+}
+/** Höchstlänge des Chiffretexts (Foto + 16 Byte GCM-Tag) als base64url. */
+export const VERIFICATION_MAX_CT_CHARS = base64Length(VERIFICATION_LIMITS.maxImageBytes + 16);
+
+export const MeasurementKindSchema = z.enum(['bodyHeight', 'penisLength', 'penisGirth']);
+export const VerificationStatusSchema = z.enum(['pending', 'approved', 'rejected', 'expired', 'withdrawn']);
+
+/** Grobe Schranken je Art (mm) gegen Fehleingaben – keine Bewertung. */
+export const MEASUREMENT_KIND_RANGES: Record<z.infer<typeof MeasurementKindSchema>, { min: number; max: number }> = {
+  bodyHeight: { min: 500, max: 2800 },
+  penisLength: { min: 10, max: 400 },
+  penisGirth: { min: 10, max: 300 },
+};
+
+const ImagePointSchema = z.object({ x: z.number().finite().min(0).max(20_000), y: z.number().finite().min(0).max(20_000) });
+
+/** Ergebnis der Foto-Messung (`PhotoMeasurement`, domain/verification/types.ts) – ohne Foto. */
+export const PhotoMeasurementSchema = z
+  .object({
+    kind: MeasurementKindSchema,
+    valueMm: z.number().finite(),
+    scale: z.object({ a: ImagePointSchema, b: ImagePointSchema, distanceMm: z.number().finite().positive().max(5000) }),
+    points: z.array(ImagePointSchema).min(1).max(16),
+    image: z.object({ width: z.number().int().min(1).max(20_000), height: z.number().int().min(1).max(20_000) }),
+    liveCapture: z.boolean(),
+    capturedAt: iso(),
+    warnings: z.array(z.string().max(300)).max(20),
+  })
+  .refine((m) => m.valueMm >= MEASUREMENT_KIND_RANGES[m.kind].min && m.valueMm <= MEASUREMENT_KIND_RANGES[m.kind].max, {
+    message: 'Wert außerhalb des zulässigen Bereichs',
+    path: ['valueMm'],
+  });
+
+/** Messprotokoll der Penismaße (Zustand, Längenbezug), damit die Moderation weiß, was zu prüfen ist. */
+export const VerificationProtocolSchema = z.object({ state: PenileStateSchema, lengthReference: LengthReferenceSchema });
+export type VerificationProtocol = z.infer<typeof VerificationProtocolSchema>;
+
+/** Für eine Moderationsperson verpackter Inhaltsschlüssel (ECDH mit Einmalschlüssel → HKDF → AES-GCM). */
+export const WrappedKeySchema = z.object({ moderatorId: id(), epk: PublicKeyJwkSchema, iv: b64(32), wrapped: b64(128) });
+export type WrappedKey = z.infer<typeof WrappedKeySchema>;
+
+/**
+ * Ende-zu-Ende-verschlüsseltes Foto: AES-GCM-256 mit zufälligem Inhaltsschlüssel (AAD bindet Konto, Art und Wert),
+ * der Inhaltsschlüssel je Moderationsperson verpackt. Der Server sieht nur Chiffretext.
+ */
+export const VerificationEnvelopeSchema = z.object({
+  v: z.literal(1),
+  iv: b64(32),
+  ct: b64(VERIFICATION_MAX_CT_CHARS),
+  keys: z.array(WrappedKeySchema).min(1).max(VERIFICATION_LIMITS.maxRecipients),
+});
+export type VerificationEnvelope = z.infer<typeof VerificationEnvelopeSchema>;
+
+export const VerificationSubmitSchema = z
+  .object({
+    measurement: PhotoMeasurementSchema,
+    /** Pflicht bei Penismaßen, bei Körpergröße nicht angeben. */
+    protocol: VerificationProtocolSchema.optional(),
+    envelope: VerificationEnvelopeSchema,
+    /** Ausdrückliche Einwilligung (Art. 9 DSGVO): Foto verschlüsselt an die Moderation, Löschung nach Entscheidung. */
+    consent: z.literal(true),
+  })
+  .refine((b) => (b.measurement.kind === 'bodyHeight') === (b.protocol === undefined), {
+    message: 'Messprotokoll nur und immer bei Penismaßen',
+    path: ['protocol'],
+  });
+
+/** Bestätigter Wert (`ValueVerification`, domain/verification/types.ts). */
+export const ValueVerificationSchema = z.object({
+  kind: MeasurementKindSchema,
+  evidence: z.literal('verified'),
+  valueMm: z.number(),
+  at: iso(),
+  /** Pseudonym der bestätigenden Moderationsperson. */
+  by: z.string().optional(),
+  /** Messprotokoll (nur Penismaße). */
+  protocol: VerificationProtocolSchema.optional(),
+});
+export type ValueVerificationDto = z.infer<typeof ValueVerificationSchema>;
+
+/** Eigene Einreichung (ohne Foto und Messpunkte). */
+export const VerificationSubmissionSchema = z.object({
+  id: id(),
+  kind: MeasurementKindSchema,
+  valueMm: z.number(),
+  protocol: VerificationProtocolSchema.nullable(),
+  status: VerificationStatusSchema,
+  /** Begründung einer Ablehnung (Freitext der Moderation). */
+  reason: z.string().nullable(),
+  createdAt: iso(),
+  /** Spätestens dann wird das Foto gelöscht. */
+  expiresAt: iso(),
+  decidedAt: iso().nullable(),
+});
+export type VerificationSubmission = z.infer<typeof VerificationSubmissionSchema>;
+
+export const MyVerificationsSchema = z.object({
+  enabled: z.boolean(),
+  submissions: z.array(VerificationSubmissionSchema),
+  verified: z.array(ValueVerificationSchema),
+});
+
+/** Öffentliche Schlüssel der Moderationskonten, für die ein Foto verschlüsselt wird (ohne das eigene Konto). */
+export const ModeratorKeySchema = z.object({ moderatorId: id(), publicKey: PublicKeyJwkSchema });
+export const ModeratorKeyListSchema = z.object({ items: z.array(ModeratorKeySchema) });
+
+/** Eintrag der Prüfwarteschlange (ohne Chiffretext). */
+export const ModVerificationItemSchema = z.object({
+  id: id(),
+  owner: UserSummarySchema,
+  kind: MeasurementKindSchema,
+  valueMm: z.number(),
+  protocol: VerificationProtocolSchema.nullable(),
+  measurement: PhotoMeasurementSchema,
+  createdAt: iso(),
+  expiresAt: iso(),
+  /** Für diese Moderationsperson verschlüsselt (sonst nicht prüfbar). */
+  canDecrypt: z.boolean(),
+});
+export type ModVerificationItem = z.infer<typeof ModVerificationItemSchema>;
+/** Einzelabruf: Chiffretext und nur der eigene verpackte Schlüssel. */
+export const ModVerificationDetailSchema = ModVerificationItemSchema.extend({
+  envelope: z.object({ v: z.literal(1), iv: b64(32), ct: b64(VERIFICATION_MAX_CT_CHARS), key: WrappedKeySchema }),
+});
+export type ModVerificationDetail = z.infer<typeof ModVerificationDetailSchema>;
+
+/**
+ * Entscheidung: `approve` (Wert bestätigt), `reject` (mit Begründung), `minor` (Verdacht auf Minderjährige:
+ * Konto gesperrt, Inhalte gelöscht, Audit-Eintrag). In jedem Fall werden Foto und Schlüssel sofort gelöscht.
+ */
+export const VerificationDecisionSchema = z
+  .object({ decision: z.enum(['approve', 'reject', 'minor']), reason: z.string().trim().max(500).default('') })
+  .refine((d) => d.decision !== 'reject' || d.reason.length >= 3, { message: 'Begründung erforderlich', path: ['reason'] });
+export const VerificationDecisionResultSchema = z.object({ id: id(), status: VerificationStatusSchema });
+
+/**
+ * Welche bestätigten Werte eine Ranglisten-Kennzahl tragen: Länge ← Penislänge, Umfang ← Penisumfang,
+ * Volumen ← Länge und Umfang, Verhältnis zur Körpergröße ← Länge und Körpergröße.
+ */
+export const RANKING_VERIFIED_KINDS: Record<z.infer<typeof RankingMetricSchema>, readonly z.infer<typeof MeasurementKindSchema>[]> = {
+  length: ['penisLength'],
+  circumferenceMid: ['penisGirth'],
+  volume: ['penisLength', 'penisGirth'],
+  heightRatio: ['penisLength', 'bodyHeight'],
+};
+
+/** Ist der Ranglistenwert einer Karte durch bestätigte Werte gedeckt? */
+export function rankingValueVerified(metric: z.infer<typeof RankingMetricSchema>, verifiedValues: readonly { kind: z.infer<typeof MeasurementKindSchema> }[] | undefined): boolean {
+  const kinds = new Set((verifiedValues ?? []).map((v) => v.kind));
+  return RANKING_VERIFIED_KINDS[metric].every((k) => kinds.has(k));
+}

@@ -1,0 +1,69 @@
+/* community-verification – Altersbestätigung und Verifizierung von Messwerten (ADR-0019); in app/layout.tsx eingebunden. */
+
+/* ------------------------------------------------------------ Kennzeichnung -- */
+
+.badge-verified svg {
+  flex: none;
+}
+
+.verified-values {
+  display: grid;
+  gap: 2px;
+}
+
+/* ------------------------------------------------- Eigene Einreichungen -- */
+
+.verify-list {
+  gap: var(--space-2);
+}
+
+.verify-item {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.verify-blockers {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+/* ------------------------------------------------------ Prüfung (Moderation) -- */
+
+.verify-review {
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.verify-photo-wrap {
+  display: flex;
+  justify-content: center;
+  max-height: min(70dvh, 720px);
+  overflow: auto;
+  border-radius: var(--radius);
+  background: #000;
+  /* Keine Markierung/Auswahl des Fotos */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.verify-photo {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: min(70dvh, 720px);
+  object-fit: contain;
+}
+
+@media print {
+  /* Fotos nie mitdrucken */
+  .verify-photo-wrap {
+    display: none !important;
+  }
+}

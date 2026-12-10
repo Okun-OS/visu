@@ -139,7 +139,7 @@ export function accountRoutes(route: Router, app: AppContext): void {
     },
   });
 
-  route({ method: 'GET', path: '/me', auth: 'user', handler: ({ me }) => buildMe(app, currentUser(app, me)) });
+  route({ method: 'GET', path: '/me', auth: 'user', ageExempt: true, handler: ({ me }) => buildMe(app, currentUser(app, me)) });
 
   route({
     method: 'PATCH',
@@ -158,6 +158,7 @@ export function accountRoutes(route: Router, app: AppContext): void {
     method: 'POST',
     path: '/me/password',
     auth: 'user',
+    ageExempt: true,
     body: ChangePasswordRequestSchema,
     rateLimit: { max: rl.login, timeWindow: MINUTE },
     handler: async ({ me, body, req }) => {
@@ -184,6 +185,7 @@ export function accountRoutes(route: Router, app: AppContext): void {
     method: 'GET',
     path: '/me/export',
     auth: 'user',
+    ageExempt: true,
     handler: ({ me, reply }) => {
       reply.header('content-disposition', 'attachment; filename="visu-konto-export.json"');
       return exportAccount(app, me.id);
@@ -194,6 +196,7 @@ export function accountRoutes(route: Router, app: AppContext): void {
     method: 'DELETE',
     path: '/me',
     auth: 'user',
+    ageExempt: true,
     body: DeleteMeRequestSchema,
     rateLimit: { max: rl.login, timeWindow: MINUTE },
     handler: async ({ me, body, req, reply }) => {

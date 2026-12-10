@@ -45,7 +45,17 @@ verwenden dieselbe Schlüsselableitung wie die App (`online/crypto.ts`), Anmeldu
 | `VISU_DB`             | `:memory:` (Produktion: `./visu.sqlite`)   | SQLite-Datei oder `:memory:` |
 | `VISU_APP_ORIGIN`     | leer                                       | Erlaubte App-Origins, kommagetrennt (`https://app.example.org`). CORS mit Anmeldedaten **nur** für diese; verändernde Anfragen mit anderem `Origin` werden abgewiesen |
 | `NODE_ENV`            | –                                          | `production` schaltet Produktionsregeln ein (HSTS, Secure-Cookies, Startrichtlinie) |
-| `AGE_VERIFICATION`    | `self`                                     | `self` = nur Selbstauskunft (Entwicklung/Test) · `external` = Altersverifikationsdienst |
+| `AGE_VERIFICATION`    | `self`                                     | `self` = nur Selbstauskunft (Entwicklung/Test) · `external` = Nachweis eines Dienstes bei der Registrierung · `oidc` = Altersbestätigung über OpenID Connect nach der Registrierung · `provider` = eigener Anbieter-Ablauf (`AGE_FLOW_MODULE`) · `mock` = Testanbieter (nie in Produktion) – ADR-0019 |
+| `AGE_FLOW_MODULE`     | –                                          | Pflicht bei `provider`: Pfad zu einem Modul mit `createAgeFlowProvider(env)` (`server/src/age/flow.ts`) |
+| `VISU_AGE_OIDC_ISSUER`, `VISU_AGE_OIDC_CLIENT_ID` | –                | Pflicht bei `oidc`: Aussteller (Discovery `/.well-known/openid-configuration`, exakt wie `iss`) und Client-ID |
+| `VISU_AGE_OIDC_CLIENT_SECRET` | leer                               | Client-Geheimnis (leer = öffentlicher Client nur mit PKCE) |
+| `VISU_AGE_OIDC_TOKEN_AUTH` | `client_secret_basic` bzw. `none`     | `client_secret_basic`, `client_secret_post` oder `none` |
+| `VISU_AGE_OIDC_CLAIM` | `age_over_18`                              | Claim mit dem Ergebnis: Wahrheitswert, Alter (Zahl) oder Geburtsdatum (`birthdate`); Punkt-Pfad für verschachtelte Claims |
+| `VISU_AGE_OIDC_SCOPES` | `openid`                                  | Scopes (Leerzeichen/Komma; `openid` wird ergänzt) |
+| `VISU_AGE_OIDC_MIN_AGE` | `18`                                     | Mindestalter bei Geburtsdatum/Alter |
+| `VISU_AGE_REDIRECT_URI` | `<erste App-Origin>/api/v1/age/callback` | Rücksprung-Adresse beim Anbieter (bei `mock` ohne Angabe aus der Anfrage) |
+| `VISU_AGE_GATE`       | `all`                                      | Bei Anbieter-Ablauf: `all` = Community erst nach Altersbestätigung · `verification` = nur für die Foto-Verifizierung (Produktion nur mit `VISU_ALLOW_SELF_AGE=1`) |
+| `VISU_VERIFICATION`   | `0`                                        | `1` schaltet die Verifizierung von Messwerten per Foto ein (ADR-0019) |
 | `AGE_VERIFIER_MODULE` | –                                          | Pflicht bei `external`: Pfad zu einem Modul mit `createAgeVerifier(env)` |
 | `VISU_ALLOW_SELF_AGE` | `0`                                        | `1` erlaubt `self` trotz `NODE_ENV=production` (nur geschlossene Tests; Warnung im Log) |
 | `COOKIE_SECURE`       | `1` in Produktion, sonst `0`               | `Secure`-Attribut des Sitzungs-Cookies |
@@ -61,8 +71,8 @@ verwenden dieselbe Schlüsselableitung wie die App (`online/crypto.ts`), Anmeldu
 | `RAILWAY_PUBLIC_DOMAIN` | (von Railway)                            | Wird als App-Origin genutzt, wenn `VISU_APP_ORIGIN` leer ist |
 | `VISU_SEED_DEMO`      | –                                          | `1` erlaubt `npm run server:seed` |
 
-Der Server verweigert den Start bei ungültigen Werten und bei `NODE_ENV=production` mit `AGE_VERIFICATION=self` ohne
-`VISU_ALLOW_SELF_AGE=1`.
+Der Server verweigert den Start bei ungültigen Werten, bei `NODE_ENV=production` mit `AGE_VERIFICATION=self` (oder
+`VISU_AGE_GATE=verification`) ohne `VISU_ALLOW_SELF_AGE=1` und bei `AGE_VERIFICATION=mock` im Produktionsbetrieb.
 
 **Bereitstellung:** App und API müssen *same-site* sein (gleiche Origin über Reverse-Proxy oder Subdomains derselben
 registrierbaren Domain), weil das Sitzungs-Cookie `SameSite=Strict` ist. TLS terminiert der Reverse-Proxy.
@@ -76,7 +86,9 @@ server/src/
   config.ts          Konfiguration, Startrichtlinie
   context.ts         AppContext (DB, Ereignisbus, Drosselung, Uhr)
   seed.ts            Demodaten
-  age/verifier.ts    AgeVerifier-Schnittstelle, Selbstauskunft, Laden einer Anbindung
+  age/verifier.ts    AgeVerifier-Schnittstelle (Nachweis bei der Registrierung), Selbstauskunft, Laden einer Anbindung
+  age/flow.ts        AgeFlowProvider (Anbieter-Ablauf: start → URL, Rücksprung → { over18, method }), Testanbieter
+  age/oidc.ts        Generisches OpenID Connect (Code + PKCE, Discovery, JWKS, Claim-Auswertung)
   db/                node:sqlite-Hülle (Db), Migrationen
   events/bus.ts      Ereignisbus je Konto (SSE)
   http/              Fehler (ErrorSchema), Routen-Helfer (Zugriffsstufe, Sperre, Zod)
@@ -109,6 +121,11 @@ server/src/
 | `notifications` | Antwort, Meldung erledigt, Moderation, Gruppe (nur Referenzen) |
 | `reports`, `audit_log` | Meldungen (inkl. Verantwortlichem zum Meldezeitpunkt), Audit aller Moderationsaktionen |
 | `competitions`, `competition_invites`, `competition_entries` | Online-Wettbewerbe, Codes, Einträge (ein aktiver je Konto) |
+| `users.age_verified_at`, `users.age_method` | Migration 2 (ADR-0019): Zeitpunkt und Dienst (Host) einer echten Altersbestätigung – nichts weiter |
+| `age_flows` | laufende Anbieter-Abläufe (≤ 10 min): Hash von `state` und Bindungs-Cookie, Anbieterdaten (PKCE-Verifier, Nonce), Rücksprung |
+| `verification_submissions` | Einreichungen: Konto, Art, Wert, Messprotokoll, Messung (JSON, ohne Bild), Chiffretext + IV (nur solange offen), Status, Begründung, Frist |
+| `verification_keys` | je Moderationsperson verpackter Inhaltsschlüssel (Einmal-ECDH-Schlüssel, IV, Chiffretext) |
+| `value_verifications` | bestätigte Werte je Konto und Art (Wert, Protokoll, Datum, Pseudonym der Moderation) |
 
 Alle Zeitstempel ISO-8601 (UTC). Die Repository-Schicht ist auf `Db` (`db/database.ts`) begrenzt; ein Wechsel auf
 PostgreSQL betrifft SQL-Dialekt und diese Hülle.
@@ -154,9 +171,11 @@ PostgreSQL betrifft SQL-Dialekt und diese Hülle.
 - **Header:** `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP `default-src 'none'; frame-ancestors 'none'`,
   COOP/CORP, `Cache-Control: no-store`, HSTS in Produktion.
 - **Ratenbegrenzung** (je Konto, sonst je IP): global 300/min; prelogin 30/min, login 10/min, Registrierung 5/h,
-  Meldungen 10/10 min, Direktnachrichten 60/min, Forum 20/min, Chat 60/min; max. 5 Ereignisverbindungen je Konto.
+  Meldungen 10/10 min, Direktnachrichten 60/min, Forum 20/min, Chat 60/min, Verifizierungs-Einreichungen 10/h,
+  Altersbestätigung starten 10/10 min; max. 5 Ereignisverbindungen je Konto.
 - **Eingaben:** Zod für Pfad, Abfrage und Body; einheitliche Fehler `{ error, message? }` (ohne übermittelte Werte);
-  Body ≤ 64 KB; Chiffretext ≤ 16 000 Zeichen; Suchbegriffe für `LIKE` maskiert.
+  Body ≤ 64 KB (einzige Ausnahme: Verifizierungsfoto als Chiffretext ≤ 3 MB Klartext); Chiffretext ≤ 16 000 Zeichen;
+  Suchbegriffe für `LIKE` maskiert.
 - **Zugriffskontrolle je Objekt** in jeder Route (fremde/unsichtbare Objekte → 404, sichtbare ohne Recht → 403).
 - **Protokolle:** nur Methode, Routenmuster (z. B. `/api/v1/users/:pseudonym` – keine Pseudonyme, IDs oder Query-Strings),
   Status, Dauer – keine Bodies, Header, Cookies oder Messwerte (Test vorhanden). Ereignisse (SSE) enthalten nur IDs.
@@ -165,12 +184,20 @@ PostgreSQL betrifft SQL-Dialekt und diese Hülle.
 
 ## Altersverifikation – Stand
 
-- **Implementiert:** Schnittstelle `AgeVerifier { mode; verify(token) → { ok, reference?, reason? } }`, Modus `self`
+- **Anbieter-Ablauf (ADR-0019, empfohlen):** Nach der Registrierung „Alter bestätigen“ → `POST /age/start` liefert die
+  Adresse des Dienstes → Rücksprung auf `GET /age/callback` → `age_verified_at`/`age_method` gesetzt. Eingebaut:
+  generisches OIDC (`oidc`) und Testanbieter (`mock`); eigene Anbindungen über `AgeFlowProvider` (`provider`). Bindung
+  an den startenden Browser über das Cookie `visu_age_flow` (SameSite=Lax, Pfad `/api/v1/age`), `state` einmalig und
+  10 Minuten gültig, Rücksprung nur auf App-Origins. Mit `VISU_AGE_GATE=all` beantwortet der Server Anfragen ohne
+  Altersbestätigung mit `age_verification_required` (ausgenommen: Konto lesen/exportieren/löschen, Passwort,
+  Benachrichtigungen, Blockieren, Ereignisse, eigene Verifizierungen); öffentliche Inhalte wie für Abgemeldete.
+- **Nachweis bei der Registrierung:** Schnittstelle `AgeVerifier { mode; verify(token) → { ok, reference?, reason? } }`, Modus `self`
   (Selbstauskunft + Pflicht-Einwilligungen `terms`, `sensitiveData`, `adult`), Modus `external` mit nachladbarer Anbindung,
   Startverweigerung in Produktion ohne Dienst. Gespeichert werden nur Verfahren und Referenz – kein Geburtsdatum,
   kein Ausweisbild, nicht das Token.
-- **Nicht implementiert:** eine konkrete Anbindung. Für den öffentlichen Betrieb ist ein nach KJM-Kriterien positiv
-  bewertetes Altersverifikationssystem (AVS) zu beauftragen und als Modul einzubinden:
+- **Betreiberpflicht:** Für den öffentlichen Betrieb ist ein nach KJM-Kriterien positiv bewertetes
+  Altersverifikationssystem (AVS) zu beauftragen (Vertrag, rechtliche Prüfung) und per OIDC, als `AgeFlowProvider`
+  oder als `AgeVerifier`-Modul einzubinden (Anbieterüberblick ohne Empfehlung: `docs/deploy-railway.md`, Abschnitt 8):
 
 ```ts
 // avs-anbieter.ts  →  AGE_VERIFICATION=external AGE_VERIFIER_MODULE=./avs-anbieter.ts
@@ -187,17 +214,37 @@ export function createAgeVerifier(env: Record<string, string | undefined>): AgeV
 }
 ```
 
+## Verifizierung von Messwerten (ADR-0019, `VISU_VERIFICATION=1`)
+
+| Endpunkt | Wer | Zweck |
+| --- | --- | --- |
+| `GET /verification/moderator-keys` | angemeldet, Alter bestätigt | öffentliche Schlüssel aller prüfberechtigten Konten (Moderation/Admin, Alter bestätigt, nicht gesperrt), ohne das eigene |
+| `POST /verification/submissions` | angemeldet, Alter bestätigt, nicht gesperrt | Einreichen: Messung + Chiffretext + verpackte Schlüssel für **alle** prüfberechtigten Konten (sonst 409); ≤ 3 MB, ≤ 3 offen, 10/h |
+| `GET /verification/mine` | angemeldet | eigene Einreichungen (ohne Foto) und bestätigte Werte |
+| `DELETE /verification/submissions/:id` | Eigentümerin | Rückzug (nur offen) – Foto sofort gelöscht |
+| `GET /mod/verification` | Moderation, Alter bestätigt | Warteschlange (ohne eigene Einreichungen, `canDecrypt`) |
+| `GET /mod/verification/:id` | Moderation, Alter bestätigt, für sie verschlüsselt | Chiffretext + nur der eigene verpackte Schlüssel; Audit `verification.view` |
+| `POST /mod/verification/:id` | wie oben, nicht gesperrt | `approve` · `reject` (Begründung) · `minor` (Konto dauerhaft gesperrt, Inhalte gelöscht, Audit) |
+
+- Jede Entscheidung, jeder Rückzug und der Ablauf nach 14 Tagen löschen Chiffretext, Schlüssel und Messpunkte sofort;
+  Metadaten bleiben 90 Tage. Rollenentzug löscht die verpackten Schlüssel der Person.
+- Karten erhalten `verifiedValues`, wenn ein bestätigter Wert exakt passt (Länge: + Zustand + Längenbezug; Umfang in
+  Schaftmitte: + Zustand; Körpergröße); Ranglisten `?verified=true` zählen nur gedeckte Werte.
+- Kryptografie im Client (`online/crypto.ts`): AES-GCM-256 mit zufälligem Inhaltsschlüssel, AAD = Konto, Art, Wert;
+  je Moderationsperson Einmal-ECDH P-256 → HKDF-SHA-256 (Salz Konto-ID + Moderations-ID, Info `visu-verify-v1`) → AES-GCM.
+
 ## Datenschutz
 
 - `GET /me/export`: alle eigenen Daten als JSON (Konto, Karten, Themen, Beiträge, Gruppen, eigene Chatnachrichten,
   gesendete und empfangene Direktnachrichten als Chiffretext, Wettbewerbe, Einträge, eigene Meldungen, Blockaden,
-  Benachrichtigungen).
+  Benachrichtigungen, Zeitpunkt/Dienst der Altersbestätigung, eigene Verifizierungs-Einreichungen ohne Foto, bestätigte Werte).
 - `DELETE /me` (mit authSecret): löscht Konto, Karten, Einträge und eigene Wettbewerbe, Mitgliedschaften, gesendete und
   empfangene Direktnachrichten, Sitzungen, Blockaden, Benachrichtigungen. Themen, Beiträge und Chatnachrichten bleiben
   lesbar, Verfasser „[gelöscht]“. Eigene Gruppen gehen an das älteste Mitglied oder werden gelöscht. Eigene Meldungen
   bleiben für die Moderation erhalten (meldende Person „[gelöscht]“).
 - **Aufbewahrung (automatisch, stündlich):** abgelaufene Sitzungen, abgelaufene/aufgebrauchte Gruppeneinladungen und
-  gelesene Benachrichtigungen älter als 90 Tage werden gelöscht. Fristen für Meldungen und Audit-Log sind in der
+  gelesene Benachrichtigungen älter als 90 Tage werden gelöscht; abgelaufene Anbieter-Abläufe; offene
+  Verifizierungs-Einreichungen nach 14 Tagen (Foto, Schlüssel, Messpunkte), deren Metadaten nach weiteren 90 Tagen. Fristen für Meldungen und Audit-Log sind in der
   rechtlichen Prüfung festzulegen (DSA-Nachweispflichten) – derzeit unbegrenzt.
 - Kein Passwort-Zurücksetzen über Dritte (keine E-Mail): Passwort weg = Konto und Nachrichten weg (dokumentiert in der App).
 
@@ -217,7 +264,9 @@ export function createAgeVerifier(env: Record<string, string | undefined>): AgeV
       Auftragsverarbeitung, Datenschutzerklärung), JMStV/Jugendschutz (Zulässigkeit, Einstufung der Inhalte, ob öffentliche
       Inhalte ohne Anmeldung lesbar sein dürfen → ggf. `VISU_REQUIRE_LOGIN=1`), DSA (Melde- und Abhilfeverfahren,
       Begründungen, Transparenz, Kontaktstelle), TMG/DDG-Impressum, Nutzungsbedingungen und Community-Regeln.
-- [ ] **Altersverifikation:** AVS-Anbieter beauftragen, Anbindung als `AGE_VERIFIER_MODULE`, `AGE_VERIFICATION=external`.
+- [ ] **Altersverifikation:** KJM-positiv bewertetes AVS beauftragen (Vertrag), Anbindung per `AGE_VERIFICATION=oidc`
+      (oder `provider`/`external`), `VISU_AGE_GATE=all`.
+- [ ] **Foto-Verifizierung** (`VISU_VERIFICATION=1`) erst nach der Checkliste in `docs/online/betrieb.md`.
 - [ ] **Externer Sicherheitstest (Pentest)** inkl. Autorisierungs- und Missbrauchsszenarien; Abhängigkeiten prüfen (`npm audit`).
 - [ ] **Hosting im EWR**, TLS (Reverse-Proxy), `NODE_ENV=production`, `COOKIE_SECURE=1`, `VISU_APP_ORIGIN`, `TRUST_PROXY`,
       `VISU_SERVER_SECRET` aus einem Geheimnisspeicher, Server nur an `127.0.0.1` hinter dem Proxy.

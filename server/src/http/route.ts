@@ -5,6 +5,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { API_PREFIX } from '@/domain/online/contract';
+import { isFlowMode } from '../config';
 import type { AppContext, Viewer } from '../context';
 import { ApiError, badRequest, forbidden, unauthorized } from './errors';
 
@@ -34,6 +35,13 @@ export interface RouteDef<P, Q, B> {
   write?: boolean;
   /** Immer ohne Anmeldung erreichbar (auch bei `requireLoginForReads`), z. B. Anmeldung und Status. */
   alwaysPublic?: boolean;
+  /**
+   * Auch ohne Altersbestätigung nutzbar, wenn der Server sie für die Community verlangt (`VISU_AGE_GATE=all` bei
+   * Anbieter-Ablauf): Konto verwalten, exportieren, löschen, Alter bestätigen, Schutzfunktionen.
+   */
+  ageExempt?: boolean;
+  /** Abweichende Höchstgröße des Bodys (Bytes), z. B. für verschlüsselte Fotos. */
+  bodyLimit?: number;
   /** HTTP-Status bei Erfolg (Standard 200). */
   status?: number;
   params?: z.ZodType<P>;
@@ -67,16 +75,28 @@ function parse<T>(schema: z.ZodType<T> | undefined, value: unknown, where: strin
   return r.data;
 }
 
+/** Verlangt der Server die Altersbestätigung für die Community (Anbieter-Ablauf mit `VISU_AGE_GATE=all`)? */
+export function communityNeedsAge(ctx: AppContext): boolean {
+  return isFlowMode(ctx.config.ageVerification) && ctx.config.ageGate === 'all';
+}
+
 export function createRouter(app: FastifyInstance, ctx: AppContext) {
+  const ageGate = communityNeedsAge(ctx);
   return function route<P = undefined, Q = undefined, B = undefined>(def: RouteDef<P, Q, B>): void {
     app.route({
       method: def.method,
       url: `${API_PREFIX}${def.path}`,
       ...(def.rateLimit ? { config: { rateLimit: def.rateLimit } } : {}),
+      ...(def.bodyLimit ? { bodyLimit: def.bodyLimit } : {}),
       handler: async (req, reply) => {
         const now = ctx.now();
-        const viewer = req.viewer;
+        let viewer = req.viewer;
         const needsLogin = def.auth !== 'public' || def.write || (ctx.config.requireLoginForReads && !def.alwaysPublic);
+        if (ageGate && viewer && !viewer.ageVerified && !def.ageExempt) {
+          // Ohne Altersbestätigung: nichts, was eine Anmeldung voraussetzt; öffentliche Inhalte wie abgemeldet.
+          if (needsLogin) throw new ApiError('age_verification_required', 'Bitte zuerst das Alter bestätigen');
+          viewer = null;
+        }
         if (needsLogin && !viewer) throw unauthorized();
         if (def.auth === 'moderator' && !isModerator(viewer)) throw forbidden('Nur für Moderation');
         if (def.auth === 'admin' && viewer?.role !== 'admin') throw forbidden('Nur für Administration');

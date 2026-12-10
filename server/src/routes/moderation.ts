@@ -266,6 +266,8 @@ export function moderationRoutes(route: Router, app: AppContext): void {
         if (suspendedUntil !== undefined) suspend(app, me, target.id, suspendedUntil, body.note);
         if (body.role !== undefined && body.role !== target.role) {
           app.db.run('UPDATE users SET role = ? WHERE id = ?', body.role, target.id);
+          // Keine Moderationsrolle mehr: für dieses Konto verpackte Fotoschlüssel entfernen (ADR-0019)
+          if (body.role === 'user') app.db.run('DELETE FROM verification_keys WHERE moderator_id = ?', target.id);
           audit(app, me.id, 'user.role', `user:${target.id}`, `${target.role} → ${body.role}${body.note ? ` – ${body.note}` : ''}`);
         }
         if (premiumUntil !== undefined) {

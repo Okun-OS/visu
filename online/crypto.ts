@@ -256,6 +256,117 @@ export async function decryptMessage(key: CryptoKey, msg: Sealed, ctx?: MessageC
   }
 }
 
+// --------------------------------------------------------------- Verifizierungsfotos (mehrere Empfänger) --
+//
+// ADR-0019: Ein Foto zur Verifizierung wird mit einem zufälligen Inhaltsschlüssel (AES-GCM 256) verschlüsselt. Die
+// zusätzlichen authentifizierten Daten binden Konto, Art und Wert – vertauscht der Server Fotos zwischen Einreichungen,
+// schlägt die Entschlüsselung fehl. Der Inhaltsschlüssel wird je Moderationsperson verpackt: Einmal-ECDH-Schlüssel
+// (P-256) mit ihrem öffentlichen Schlüssel → HKDF-SHA-256 (Salz: Konto-ID + Moderations-ID, Info „visu-verify-v1“) →
+// AES-GCM. Entschlüsseln kann nur, wer den passenden privaten Schlüssel entsperrt hat.
+
+/** Info-String der Schlüsselverpackung für Verifizierungsfotos. */
+export const VERIFY_INFO = 'visu-verify-v1';
+
+/** Bindung eines Fotos an die Einreichung (als AAD). */
+export interface VerificationBinding {
+  ownerId: string;
+  kind: string;
+  valueMm: number;
+}
+
+export interface ModeratorRecipient {
+  moderatorId: string;
+  publicKey: PublicKeyJwk;
+}
+
+export interface WrappedContentKey {
+  moderatorId: string;
+  epk: PublicKeyJwk;
+  iv: string;
+  wrapped: string;
+}
+
+export interface ModeratorEnvelope {
+  v: 1;
+  iv: string;
+  ct: string;
+  keys: WrappedContentKey[];
+}
+
+function contentAad(b: VerificationBinding): Bytes {
+  if (!Number.isFinite(b.valueMm)) throw new CryptoFailure('invalid_input');
+  return enc.encode(`${VERIFY_INFO}|content|${b.ownerId}|${b.kind}|${String(b.valueMm)}`) as Bytes;
+}
+
+function wrapAad(ownerId: string, moderatorId: string): Bytes {
+  return enc.encode(`${VERIFY_INFO}|key|${ownerId}|${moderatorId}`) as Bytes;
+}
+
+/** Schlüssel zum (Ent-)Packen des Inhaltsschlüssels: ECDH → HKDF-SHA-256 → AES-GCM 256 (nicht exportierbar). */
+async function deriveWrapKey(privateKey: CryptoKey, peerPublicJwk: PublicKeyJwk, ownerId: string, moderatorId: string): Promise<CryptoKey> {
+  const peer = await importPublicKey(peerPublicJwk);
+  const shared = await subtle().deriveBits({ name: 'ECDH', public: peer }, privateKey, 256);
+  const hkdf = await subtle().importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+  return subtle().deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: enc.encode(`${ownerId}\u0000${moderatorId}`) as Bytes, info: enc.encode(VERIFY_INFO) as Bytes },
+    hkdf,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
+/**
+ * Verschlüsselt ein Foto für mehrere Moderationspersonen. Der Inhaltsschlüssel existiert nur während des Aufrufs im
+ * Arbeitsspeicher (danach überschrieben); Einmal-Schlüssel werden nie exportiert (nur ihr öffentlicher Teil).
+ */
+export async function encryptForModerators(data: Uint8Array, recipients: readonly ModeratorRecipient[], binding: VerificationBinding): Promise<ModeratorEnvelope> {
+  if (recipients.length === 0 || data.length === 0) throw new CryptoFailure('invalid_input');
+  const raw = randomBytes(32);
+  try {
+    const contentKey = await subtle().importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+    const content = await aesEncrypt(contentKey, new Uint8Array(data) as Bytes, contentAad(binding));
+    const keys: WrappedContentKey[] = [];
+    for (const r of recipients) {
+      const eph = await subtle().generateKey(ECDH, false, ['deriveBits']);
+      const kek = await deriveWrapKey(eph.privateKey, r.publicKey, binding.ownerId, r.moderatorId);
+      const wrapped = await aesEncrypt(kek, raw, wrapAad(binding.ownerId, r.moderatorId));
+      const epk = publicOnly(await subtle().exportKey('jwk', eph.publicKey));
+      keys.push({ moderatorId: r.moderatorId, epk, iv: wrapped.iv, wrapped: wrapped.ct });
+    }
+    return { v: 1, iv: content.iv, ct: content.ct, keys };
+  } finally {
+    raw.fill(0);
+  }
+}
+
+/**
+ * Entschlüsselt ein Foto mit dem eigenen privaten Schlüssel (Moderation). Fremde, manipulierte oder vertauschte
+ * Einreichungen → `decrypt_failed`.
+ */
+export async function decryptForModerator(
+  privateKey: CryptoKey,
+  myId: string,
+  envelope: { iv: string; ct: string; key: WrappedContentKey },
+  binding: VerificationBinding,
+): Promise<Uint8Array<ArrayBuffer>> {
+  if (envelope.key.moderatorId !== myId) throw new CryptoFailure('decrypt_failed');
+  const kek = await deriveWrapKey(privateKey, envelope.key.epk, binding.ownerId, myId);
+  const raw = new Uint8Array(await aesDecrypt(kek, { iv: envelope.key.iv, ct: envelope.key.wrapped }, 'decrypt_failed', wrapAad(binding.ownerId, myId)));
+  try {
+    if (raw.length !== 32) throw new CryptoFailure('decrypt_failed');
+    const contentKey = await subtle().importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    return new Uint8Array(await aesDecrypt(contentKey, { iv: envelope.iv, ct: envelope.ct }, 'decrypt_failed', contentAad(binding)));
+  } finally {
+    raw.fill(0);
+  }
+}
+
+/** JPEG-Signatur (FF D8 FF). */
+export function isJpeg(data: Uint8Array): boolean {
+  return data.length > 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+}
+
 // ------------------------------------------------------------------------------------------- Passwortstärke --
 
 /** Mindestlänge des Kontopassworts. */

@@ -23,7 +23,7 @@ export const DAY = 24 * 60 * 60 * 1000;
 export function testConfig(clock: Clock, overrides: Partial<ServerConfig> = {}): ServerConfig {
   return defaultConfig({
     scrypt: { N: 1024, r: 8, p: 1 },
-    rateLimits: { global: 100_000, prelogin: 100_000, login: 100_000, register: 100_000, reports: 100_000, messages: 100_000, posts: 100_000, chat: 100_000 },
+    rateLimits: { global: 100_000, prelogin: 100_000, login: 100_000, register: 100_000, reports: 100_000, messages: 100_000, posts: 100_000, chat: 100_000, verifications: 100_000 },
     appOrigins: ['https://app.visu.test'],
     serverSecret: 'test-secret-test-secret-test-secret-0123',
     now: clock.now,
@@ -113,8 +113,8 @@ export class Client {
     return this.req<T>('DELETE', path, body);
   }
 
-  async register(pseudonym: string): Promise<this> {
-    const body = registerBody(pseudonym);
+  async register(pseudonym: string, extra: Partial<ReturnType<typeof registerBody>> = {}): Promise<this> {
+    const body = { ...registerBody(pseudonym), ...extra };
     const r = await this.post<Me>('/auth/register', body);
     if (r.status !== 201) throw new Error(`Registrierung fehlgeschlagen: ${r.status} ${JSON.stringify(r.body)}`);
     this.me = r.body;
@@ -135,6 +135,16 @@ export async function user(app: FastifyInstance, pseudonym: string): Promise<Cli
 export function setRole(app: FastifyInstance, c: Client, role: 'user' | 'moderator' | 'admin'): void {
   app.visu.db.run('UPDATE users SET role = ? WHERE id = ?', role, c.id);
   c.me!.user.role = role;
+}
+
+/** Echte Altersbestätigung direkt setzen (Testaufbau; der Anbieter-Ablauf hat eigene Tests). */
+export function verifyAge(app: FastifyInstance, c: Client, method = 'test.example'): void {
+  app.visu.db.run('UPDATE users SET age_verified_at = ?, age_method = ? WHERE id = ?', app.visu.now().toISOString(), method, c.id);
+}
+
+/** Cookie aus einer inject-Antwort (Name → Wert). */
+export function responseCookie(res: { cookies: { name: string; value: string }[] }, name: string): string | undefined {
+  return res.cookies.find((c) => c.name === name)?.value;
 }
 
 export function content(patch: (c: CardContent) => void = () => {}): CardContent {

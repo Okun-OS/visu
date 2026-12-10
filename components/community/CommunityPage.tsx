@@ -12,6 +12,7 @@ import { refreshSession } from '@/online/actions';
 import { useEventConnection, useServerEvents, useSessionBootstrap } from '@/online/hooks';
 import { isModerator, useOnline } from '@/online/session';
 import { AccountView, LoginHint } from './AccountView';
+import { AgeRequiredNotice, useAgeReturn } from './AgeVerificationCard';
 import { useDateFormat, useTC } from './common';
 import { CompetitionsView, CompetitionView } from './CompetitionsView';
 import { ForumView, NewThreadView, ThreadView } from './ForumView';
@@ -136,6 +137,8 @@ function StatusBar() {
         <span>{tc.status.suspended(fmt(me.suspendedUntil))}</span>
       </div>,
     );
+  // Nur angemeldet: fragt die Serverangaben ab (Altersbestätigung verlangt?)
+  if (me) out.push(<AgeRequiredNotice key="age" />);
   if (me && (live === 'open' || live === 'retrying'))
     out.push(
       <p key="live" className={`small ${live === 'open' ? 'faint' : 'text-warning'} live-status`} data-testid="community-live" data-state={live}>
@@ -160,6 +163,8 @@ export function CommunityPage() {
     if (cur.ready && (r.view !== cur.view || r.id !== cur.id || r.ref !== cur.ref)) useRoute.setState({ ...r, ready: true });
   });
   useSessionBootstrap();
+  // Rücksprung vom Altersprüfdienst (ADR-0019): Ergebnis melden, Konto neu laden
+  useAgeReturn();
   // Neue Nachricht: Ungelesen-Zähler aktualisieren
   useServerEvents((e) => {
     if (e.type === 'message' || (e.type === 'notification' && e.kind === 'moderation')) void refreshSession();

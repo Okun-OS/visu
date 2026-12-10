@@ -3,8 +3,29 @@
  * Konfigurationen bauen können (`testConfig` in den Tests, `defaultConfig` hier).
  */
 import { readFileSync } from 'node:fs';
+import { API_PREFIX, AgeModeSchema, type AgeMode } from '@/domain/online/contract';
 
-export type AgeMode = 'self' | 'external';
+export type { AgeMode };
+
+/** Verfahren mit Anbieter-Ablauf nach der Registrierung (ADR-0019). */
+export function isFlowMode(mode: AgeMode): mode is 'oidc' | 'provider' | 'mock' {
+  return mode === 'oidc' || mode === 'provider' || mode === 'mock';
+}
+
+/** Generische OpenID-Connect-Anbindung eines Altersprüfdienstes (Autorisierungscode + PKCE). */
+export interface OidcSettings {
+  /** Aussteller (`iss`); Discovery über `<issuer>/.well-known/openid-configuration`. */
+  issuer: string;
+  clientId: string;
+  /** Leer = öffentlicher Client (nur PKCE). */
+  clientSecret: string | null;
+  tokenAuth: 'client_secret_basic' | 'client_secret_post' | 'none';
+  /** Claim mit dem Ergebnis, z. B. `age_over_18` (Wahrheitswert) oder `birthdate`; Punkte für verschachtelte Claims. */
+  claim: string;
+  scopes: string[];
+  /** Mindestalter bei Geburtsdatum/Alter als Claim. */
+  minAge: number;
+}
 
 export interface RateLimits {
   /** Anfragen je Minute und Konto bzw. IP über alle Routen. */
@@ -21,6 +42,8 @@ export interface RateLimits {
   posts: number;
   /** Chatnachrichten je Minute. */
   chat: number;
+  /** Einreichungen zur Verifizierung je Stunde (ADR-0019). */
+  verifications: number;
 }
 
 export interface LoginThrottleConfig {
@@ -44,6 +67,19 @@ export interface ServerConfig {
   ageVerification: AgeMode;
   /** Nur mit ausdrücklicher Freigabe: Selbstauskunft im Produktionsbetrieb. */
   allowSelfAgeInProduction: boolean;
+  /**
+   * Nur bei Anbieter-Ablauf (`oidc`/`provider`/`mock`): `all` = Community erst nach Altersbestätigung (Standard),
+   * `verification` = Bestätigung nur für die Foto-Verifizierung nötig, sonst Selbstauskunft.
+   */
+  ageGate: 'all' | 'verification';
+  /** OIDC-Anbindung (nur `AGE_VERIFICATION=oidc`). */
+  ageOidc: OidcSettings | null;
+  /** Rücksprung-Adresse beim Anbieter (`…/api/v1/age/callback`); `null` = aus der ersten App-Origin bzw. (nur `mock`) der Anfrage. */
+  ageRedirectUri: string | null;
+  /** Gültigkeit eines gestarteten Ablaufs. */
+  ageFlowTtlMs: number;
+  /** Foto-Verifizierung durch die Moderation (`VISU_VERIFICATION=1`). */
+  verificationEnabled: boolean;
   cookieSecure: boolean;
   /** Geheimnis für Schein-Salze; ohne Angabe wird eines erzeugt und in der Datenbank abgelegt. */
   serverSecret: string | null;
@@ -82,6 +118,11 @@ export function defaultConfig(overrides: Partial<ServerConfig> = {}): ServerConf
     production,
     ageVerification: 'self',
     allowSelfAgeInProduction: false,
+    ageGate: 'all',
+    ageOidc: null,
+    ageRedirectUri: null,
+    ageFlowTtlMs: 10 * 60 * 1000,
+    verificationEnabled: false,
     cookieSecure: production,
     serverSecret: null,
     trustProxy: false,
@@ -92,7 +133,7 @@ export function defaultConfig(overrides: Partial<ServerConfig> = {}): ServerConf
     pingIntervalMs: 25_000,
     maxStreamsPerUser: 5,
     bodyLimit: 64 * 1024,
-    rateLimits: { global: 300, prelogin: 30, login: 10, register: 5, reports: 10, messages: 60, posts: 20, chat: 60 },
+    rateLimits: { global: 300, prelogin: 30, login: 10, register: 5, reports: 10, messages: 60, posts: 20, chat: 60, verifications: 10 },
     loginThrottle: { maxFailuresPerName: 5, maxFailuresPerIp: 30, windowMs: 15 * 60 * 1000, baseDelayMs: 30_000, maxDelayMs: 15 * 60 * 1000 },
     requireLoginForReads: false,
     registrationCodes: [],
@@ -129,11 +170,55 @@ function trustProxyFrom(v: string | undefined): boolean | number | string {
   return v;
 }
 
+/** Prüft eine Adresse: gültig, https (http nur außerhalb des Produktionsbetriebs für localhost/127.0.0.1). */
+function checkUrl(name: string, value: string, production: boolean): URL {
+  let u: URL;
+  try {
+    u = new URL(value);
+  } catch {
+    throw new Error(`${name} ist keine gültige Adresse`);
+  }
+  const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]';
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local && !production)) throw new Error(`${name} muss https verwenden`);
+  if (u.username || u.password || u.hash) throw new Error(`${name} darf keine Zugangsdaten oder Fragmente enthalten`);
+  return u;
+}
+
+/** OIDC-Anbindung aus `VISU_AGE_OIDC_*`. */
+function oidcFrom(env: Record<string, string | undefined>, production: boolean): OidcSettings {
+  const issuer = env.VISU_AGE_OIDC_ISSUER?.trim();
+  const clientId = env.VISU_AGE_OIDC_CLIENT_ID?.trim();
+  if (!issuer || !clientId) throw new Error('AGE_VERIFICATION=oidc erfordert VISU_AGE_OIDC_ISSUER und VISU_AGE_OIDC_CLIENT_ID');
+  checkUrl('VISU_AGE_OIDC_ISSUER', issuer, production);
+  const clientSecret = env.VISU_AGE_OIDC_CLIENT_SECRET?.trim() || null;
+  const auth = (env.VISU_AGE_OIDC_TOKEN_AUTH?.trim() || (clientSecret ? 'client_secret_basic' : 'none')).toLowerCase();
+  if (auth !== 'client_secret_basic' && auth !== 'client_secret_post' && auth !== 'none') {
+    throw new Error('VISU_AGE_OIDC_TOKEN_AUTH muss „client_secret_basic“, „client_secret_post“ oder „none“ sein');
+  }
+  if (auth !== 'none' && !clientSecret) throw new Error(`VISU_AGE_OIDC_TOKEN_AUTH=${auth} erfordert VISU_AGE_OIDC_CLIENT_SECRET`);
+  const claim = env.VISU_AGE_OIDC_CLAIM?.trim() || 'age_over_18';
+  if (!/^[A-Za-z0-9_:./-]{1,200}$/.test(claim)) throw new Error('VISU_AGE_OIDC_CLAIM: nur Buchstaben, Ziffern, _ : . / -');
+  const scopes = (env.VISU_AGE_OIDC_SCOPES?.trim() || 'openid').split(/[\s,]+/).filter(Boolean);
+  if (!scopes.includes('openid')) scopes.unshift('openid');
+  return {
+    // Exakt wie angegeben: muss dem `iss` der Token entsprechen (OIDC Discovery §4.3)
+    issuer,
+    clientId,
+    clientSecret,
+    tokenAuth: auth,
+    claim,
+    scopes,
+    minAge: int('VISU_AGE_OIDC_MIN_AGE', env.VISU_AGE_OIDC_MIN_AGE, 18, 18, 99),
+  };
+}
+
 /** Konfiguration aus Umgebungsvariablen. Wirft bei ungültigen Angaben (Start wird verweigert). */
 export function loadConfig(env: Record<string, string | undefined>, version = '0.0.0'): ServerConfig {
   const production = env.NODE_ENV === 'production';
-  const age = (env.AGE_VERIFICATION ?? 'self').toLowerCase();
-  if (age !== 'self' && age !== 'external') throw new Error('AGE_VERIFICATION muss „self“ oder „external“ sein');
+  const parsedAge = AgeModeSchema.safeParse((env.AGE_VERIFICATION ?? 'self').toLowerCase());
+  if (!parsedAge.success) throw new Error('AGE_VERIFICATION muss „self“, „external“, „oidc“, „provider“ oder „mock“ sein');
+  const age = parsedAge.data;
+  if (age === 'mock' && production) throw new Error('AGE_VERIFICATION=mock (Testanbieter) ist im Produktionsbetrieb nicht zulässig');
   const origins = (env.VISU_APP_ORIGIN ?? '')
     .split(',')
     .map((o) => o.trim())
@@ -161,6 +246,16 @@ export function loadConfig(env: Record<string, string | undefined>, version = '0
   const base = defaultConfig().rateLimits;
   const rateLimits: RateLimits = { ...base };
   for (const k of Object.keys(base) as (keyof RateLimits)[]) rateLimits[k] = base[k] * scale;
+  const gate = (env.VISU_AGE_GATE?.trim() || 'all').toLowerCase();
+  if (gate !== 'all' && gate !== 'verification') throw new Error('VISU_AGE_GATE muss „all“ oder „verification“ sein');
+  // Rücksprung beim Anbieter: ausdrücklich, sonst aus der ersten App-Origin (App und API unter einer Adresse);
+  // nur der Testanbieter darf ihn aus der Anfrage ableiten (API unter eigener Adresse, z. B. in E2E-Tests).
+  const explicitRedirect = env.VISU_AGE_REDIRECT_URI?.trim() || null;
+  const redirect = explicitRedirect ?? (age !== 'mock' && origins[0] ? `${origins[0]}${API_PREFIX}/age/callback` : null);
+  if (redirect !== null) checkUrl('VISU_AGE_REDIRECT_URI', redirect, production);
+  if ((age === 'oidc' || age === 'provider') && redirect === null) {
+    throw new Error(`AGE_VERIFICATION=${age} erfordert VISU_AGE_REDIRECT_URI (oder VISU_APP_ORIGIN, daraus wird …${API_PREFIX}/age/callback)`);
+  }
   return defaultConfig({
     rateLimits,
     port: int('PORT', env.PORT, 8787, 1, 65535),
@@ -170,6 +265,10 @@ export function loadConfig(env: Record<string, string | undefined>, version = '0
     production,
     ageVerification: age,
     allowSelfAgeInProduction: flag(env.VISU_ALLOW_SELF_AGE) ?? false,
+    ageGate: gate,
+    ageOidc: age === 'oidc' ? oidcFrom(env, production) : null,
+    ageRedirectUri: isFlowMode(age) ? redirect : null,
+    verificationEnabled: flag(env.VISU_VERIFICATION) ?? false,
     cookieSecure: flag(env.COOKIE_SECURE) ?? production,
     serverSecret: secret,
     trustProxy: trustProxyFrom(env.TRUST_PROXY),
@@ -187,11 +286,31 @@ export function loadConfig(env: Record<string, string | undefined>, version = '0
  */
 export function startupPolicy(config: ServerConfig): { error: string | null; warnings: string[] } {
   const warnings: string[] = [];
-  if (config.ageVerification === 'self') {
+  const mode = config.ageVerification;
+  if (mode === 'mock') {
+    if (config.production) return { error: 'AGE_VERIFICATION=mock (Testanbieter) ist im Produktionsbetrieb nicht zulässig.', warnings };
+    warnings.push('Altersbestätigung über den Testanbieter (AGE_VERIFICATION=mock) – jede Person kann sich selbst „bestätigen“. Nur für Entwicklung und Tests.');
+  }
+  if (mode === 'oidc' && !config.ageOidc) return { error: 'AGE_VERIFICATION=oidc ohne OIDC-Einstellungen (VISU_AGE_OIDC_*).', warnings };
+  if (isFlowMode(mode) && config.ageGate === 'verification') {
     if (config.production && !config.allowSelfAgeInProduction) {
       return {
         error:
-          'AGE_VERIFICATION=self ist im Produktionsbetrieb nicht zulässig. Altersverifikationsdienst anbinden (AGE_VERIFICATION=external) ' +
+          'VISU_AGE_GATE=verification lässt die Community per Selbstauskunft zu und ist im Produktionsbetrieb nur mit VISU_ALLOW_SELF_AGE=1 ' +
+          '(geschlossene Tests) zulässig. Für den öffentlichen Betrieb VISU_AGE_GATE=all verwenden.',
+        warnings,
+      };
+    }
+    warnings.push('VISU_AGE_GATE=verification: Die Community ist per Selbstauskunft nutzbar; die Altersbestätigung ist nur für die Foto-Verifizierung Pflicht.');
+  }
+  if (config.verificationEnabled && mode === 'self') {
+    warnings.push('VISU_VERIFICATION=1, aber keine echte Altersprüfung (AGE_VERIFICATION=self) – Einreichungen zur Verifizierung sind nicht möglich.');
+  }
+  if (mode === 'self') {
+    if (config.production && !config.allowSelfAgeInProduction) {
+      return {
+        error:
+          'AGE_VERIFICATION=self ist im Produktionsbetrieb nicht zulässig. Altersverifikationsdienst anbinden (AGE_VERIFICATION=oidc, provider oder external) ' +
           'oder – nur für geschlossene Tests – VISU_ALLOW_SELF_AGE=1 setzen.',
         warnings,
       };

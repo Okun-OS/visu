@@ -86,6 +86,8 @@ export function messageRoutes(route: Router, app: AppContext): void {
     method: 'GET',
     path: '/events',
     auth: 'user',
+    // Nur IDs/Benachrichtigungsarten – auch vor der Altersbestätigung (ADR-0019), damit die App den Status nachzieht
+    ageExempt: true,
     handler: ({ me, reply }) => {
       if (app.bus.count(me.id) >= app.config.maxStreamsPerUser) throw new ApiError('rate_limited', 'Zu viele offene Ereignisverbindungen');
       const headers: OutgoingHttpHeaders = {

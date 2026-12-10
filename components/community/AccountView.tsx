@@ -16,9 +16,11 @@ import { MIN_PASSWORD_LENGTH, passwordStrength } from '@/online/crypto';
 import { eventHub } from '@/online/events';
 import { useApi, useAsync } from '@/online/hooks';
 import { getApi, useOnline } from '@/online/session';
+import { AgeVerificationCard } from './AgeVerificationCard';
 import { CharCount, RoleBadge, useAction, useDateFormat, useTC, type CommunityText } from './common';
 import { go } from './route';
 import { UnlockPrompt } from './UnlockPrompt';
+import { isFlowMode } from './useServerInfo';
 
 export function AccountView() {
   const me = useOnline((s) => s.me);
@@ -173,6 +175,11 @@ function RegisterForm() {
           {ta.selfModeNote}
         </div>
       )}
+      {isFlowMode(health.data?.ageVerification) && (
+        <div className="callout info small" data-testid="register-age-flow">
+          {tc.verification.age.afterRegister}
+        </div>
+      )}
       <div className="field">
         <label className="field-label" htmlFor={`${id}-p`}>
           {ta.pseudonym}
@@ -322,6 +329,7 @@ function AccountManage() {
           {!unlocked && <UnlockPrompt compact />}
         </div>
       </section>
+      <AgeVerificationCard />
       <ProfileCard />
       <PasswordCard />
       <BlockedCard />

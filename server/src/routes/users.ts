@@ -47,6 +47,7 @@ export function userRoutes(route: Router, app: AppContext): void {
   route({
     method: 'GET',
     path: '/blocks',
+    ageExempt: true,
     auth: 'user',
     handler: ({ me, now }) => ({
       items: app.db
@@ -58,6 +59,7 @@ export function userRoutes(route: Router, app: AppContext): void {
   route({
     method: 'POST',
     path: '/blocks/:userId',
+    ageExempt: true,
     auth: 'user',
     status: 201,
     params: UserIdParams,
@@ -74,6 +76,7 @@ export function userRoutes(route: Router, app: AppContext): void {
   route({
     method: 'DELETE',
     path: '/blocks/:userId',
+    ageExempt: true,
     auth: 'user',
     params: UserIdParams,
     handler: ({ params, me }) => {
@@ -85,6 +88,7 @@ export function userRoutes(route: Router, app: AppContext): void {
   route({
     method: 'GET',
     path: '/notifications',
+    ageExempt: true,
     auth: 'user',
     query: PageQuerySchema,
     handler: ({ me, query }) => {
@@ -104,6 +108,7 @@ export function userRoutes(route: Router, app: AppContext): void {
   route({
     method: 'POST',
     path: '/notifications/read',
+    ageExempt: true,
     auth: 'user',
     body: ReadNotificationsSchema,
     handler: ({ me, body, now }) => {

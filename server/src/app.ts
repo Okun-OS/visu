@@ -6,14 +6,17 @@ import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import { ErrorCodeSchema, type ErrorCode } from '@/domain/online/contract';
+import { MockAgeFlow, type AgeFlowProvider } from './age/flow';
+import { OidcAgeFlow } from './age/oidc';
 import { SelfDeclarationVerifier, type AgeVerifier } from './age/verifier';
-import { startupPolicy, type ServerConfig } from './config';
+import { isFlowMode, startupPolicy, type ServerConfig } from './config';
 import type { AppContext } from './context';
 import { Db } from './db/database';
 import { EventBus } from './events/bus';
 import { ApiError } from './http/errors';
 import { createRouter } from './http/route';
 import { accountRoutes } from './routes/account';
+import { ageRoutes } from './routes/age';
 import { cardRoutes } from './routes/cards';
 import { competitionRoutes } from './routes/competitions';
 import { forumRoutes } from './routes/forum';
@@ -21,14 +24,20 @@ import { groupRoutes } from './routes/groups';
 import { messageRoutes } from './routes/messages';
 import { moderationRoutes } from './routes/moderation';
 import { userRoutes } from './routes/users';
+import { verificationRoutes } from './routes/verification';
 import { randomSecret } from './security/crypto';
 import { httpGuard, pathOnly } from './security/http';
 import { sessionResolver } from './security/session';
 import { LoginThrottle } from './security/throttle';
+import { expireSubmissions } from './services/verification';
 
 export interface AppDeps {
   /** Anbindung eines Altersverifikationsdienstes (Pflicht bei `ageVerification: 'external'`). */
   ageVerifier?: AgeVerifier;
+  /** Anbieter-Ablauf der Altersbestätigung (Pflicht bei `provider`; bei `oidc`/`mock` optional zum Ersetzen in Tests). */
+  ageFlow?: AgeFlowProvider;
+  /** HTTP-Client für Anfragen an den Altersprüfdienst (Tests). */
+  fetch?: typeof fetch;
   /** Vorhandene Datenbank (sonst `config.dbPath`). Wird dann beim Schließen nicht geschlossen. */
   db?: Db;
   /** Ziel der Protokolle (Standard: stdout); nur bei `config.logger`. */
@@ -53,7 +62,18 @@ export async function buildApp(config: ServerConfig, deps: AppDeps = {}): Promis
     if (!deps.ageVerifier || deps.ageVerifier.mode !== 'external') throw new Error('AGE_VERIFICATION=external erfordert eine AgeVerifier-Implementierung.');
     ageVerifier = deps.ageVerifier;
   } else {
+    // Selbstauskunft bei der Registrierung; bei Anbieter-Abläufen folgt die echte Bestätigung danach (ADR-0019)
     ageVerifier = new SelfDeclarationVerifier();
+  }
+  let ageFlow: AgeFlowProvider | null = null;
+  if (config.ageVerification === 'oidc') {
+    if (!config.ageOidc) throw new Error('AGE_VERIFICATION=oidc erfordert VISU_AGE_OIDC_ISSUER und VISU_AGE_OIDC_CLIENT_ID.');
+    ageFlow = deps.ageFlow ?? new OidcAgeFlow(config.ageOidc, { production: config.production, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+  } else if (config.ageVerification === 'mock') {
+    ageFlow = deps.ageFlow ?? new MockAgeFlow();
+  } else if (config.ageVerification === 'provider') {
+    if (!deps.ageFlow || deps.ageFlow.kind !== 'provider') throw new Error('AGE_VERIFICATION=provider erfordert eine Anbindung (AGE_FLOW_MODULE).');
+    ageFlow = deps.ageFlow;
   }
 
   const db = deps.db ?? new Db(config.dbPath);
@@ -67,6 +87,7 @@ export async function buildApp(config: ServerConfig, deps: AppDeps = {}): Promis
     db,
     bus: new EventBus(),
     ageVerifier,
+    ageFlow,
     throttle: new LoginThrottle(config.loginThrottle),
     secret,
     streams: new Set(),
@@ -135,9 +156,18 @@ export async function buildApp(config: ServerConfig, deps: AppDeps = {}): Promis
     path: '/health',
     auth: 'public',
     alwaysPublic: true,
-    handler: () => ({ ok: true, ageVerification: ctx.ageVerifier.mode, version: config.version, registration: config.registrationCodes.length ? 'code' : 'open' }),
+    handler: () => ({
+      ok: true,
+      ageVerification: config.ageVerification,
+      version: config.version,
+      registration: config.registrationCodes.length ? 'code' : 'open',
+      ...(isFlowMode(config.ageVerification) ? { ageGate: config.ageGate } : {}),
+      ...(config.verificationEnabled ? { verification: true } : {}),
+    }),
   });
   accountRoutes(route, ctx);
+  ageRoutes(route, ctx);
+  verificationRoutes(route, ctx);
   userRoutes(route, ctx);
   cardRoutes(route, ctx);
   forumRoutes(route, ctx);
@@ -170,4 +200,7 @@ export function sweep(ctx: AppContext): void {
   ctx.db.run('DELETE FROM sessions WHERE expires_at <= ?', iso);
   ctx.db.run('DELETE FROM group_invites WHERE expires_at <= ? OR uses >= max_uses', iso);
   ctx.db.run('DELETE FROM notifications WHERE read_at IS NOT NULL AND read_at <= ?', new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString());
+  // ADR-0019: abgelaufene Anbieter-Abläufe; Fotos offener Einreichungen nach 14 Tagen, Metadaten nach 90 Tagen
+  ctx.db.run('DELETE FROM age_flows WHERE expires_at <= ?', iso);
+  expireSubmissions(ctx);
 }

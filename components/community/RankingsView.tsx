@@ -1,13 +1,15 @@
 'use client';
 /**
  * Ranglisten: nur Karten mit vergleichbarem Protokoll (Zustand, Längenbezug), nur mit Zustimmung der
- * Eigentümer/innen, Werte immer als Selbstauskunft „unverifiziert“. Keine Bewertung von Personen.
+ * Eigentümer/innen, Werte als Selbstauskunft „unverifiziert“, außer von der Moderation bestätigt („verifiziert“,
+ * ADR-0019; Filter „nur verifizierte“). Keine Bewertung von Personen.
  */
 import { Info } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { z } from 'zod';
 import type { PenileState, LengthReference } from '@/domain/measurement/schema';
-import type { RankingMetricSchema } from '@/domain/online/contract';
+import { rankingValueVerified, type RankingMetricSchema } from '@/domain/online/contract';
+import { Switch } from '@/components/ui/Switch';
 import { useT } from '@/i18n';
 import { useApi, useAsync } from '@/online/hooks';
 import { rankingMetricToCompetition } from '@/online/publish';
@@ -34,7 +36,11 @@ export function RankingsView() {
   const [lengthReference, setLengthReference] = useState<LengthReference>('bonePressed');
   const [direction, setDirection] = useState<'desc' | 'asc'>('desc');
   const [page, setPage] = useState(1);
-  const list = useAsync(api ? () => api.rankings({ metric, state, lengthReference, direction, page }) : null, [api, metric, state, lengthReference, direction, page]);
+  const [onlyVerified, setOnlyVerified] = useState(false);
+  const list = useAsync(
+    api ? () => api.rankings({ metric, state, lengthReference, direction, page, ...(onlyVerified ? { verified: true } : {}) }) : null,
+    [api, metric, state, lengthReference, direction, page, onlyVerified],
+  );
   const competitionMetric = { metric: rankingMetricToCompetition(metric) };
 
   const select = <T extends string>(key: string, label: string, value: T, options: readonly T[], labelOf: (v: T) => string, set: (v: T) => void, testId: string) => (
@@ -73,6 +79,16 @@ export function RankingsView() {
           {select('ref', tr.reference, lengthReference, REFS, (r) => t.enums.lengthRef[r], setLengthReference, 'ranking-reference')}
           {select('dir', tr.direction, direction, ['desc', 'asc'] as const, (d) => (d === 'desc' ? tr.desc : tr.asc), setDirection, 'ranking-direction')}
         </div>
+        <div data-testid="ranking-only-verified" title={tc.verification.rankings.onlyVerifiedHint}>
+          <Switch
+            label={tc.verification.rankings.onlyVerified}
+            checked={onlyVerified}
+            onChange={(v) => {
+              setPage(1);
+              setOnlyVerified(v);
+            }}
+          />
+        </div>
         <div className="callout info small" data-testid="ranking-note">
           <Info size={16} />
           <span>{tr.note}</span>
@@ -106,7 +122,8 @@ export function RankingsView() {
                       </button>
                     </td>
                     <td>
-                      <VerificationBadge verification={row.card.verification} />
+                      {/* „verifiziert“ nur, wenn der Ranglistenwert selbst durch bestätigte Werte gedeckt ist */}
+                      <VerificationBadge verification={row.card.verification} verifiedValues={rankingValueVerified(metric, row.card.verifiedValues) ? row.card.verifiedValues : undefined} />
                     </td>
                   </tr>
                 ))}

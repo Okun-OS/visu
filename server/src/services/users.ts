@@ -20,6 +20,9 @@ export interface UserRow {
   suspended_until: string | null;
   age_verification: 'self' | 'external';
   age_verification_ref: string | null;
+  /** Echte Altersbestätigung (ADR-0019): nur Zeitpunkt und Anbieter, keine Personendaten. */
+  age_verified_at: string | null;
+  age_method: string | null;
   consents_at: string;
   created_at: string;
 }
@@ -102,5 +105,6 @@ export function buildMe(app: AppContext, u: UserRow): Me {
     entitlements: entitlements(u.premium_until, now),
     unread: unreadCounts(app.db, u.id),
     suspendedUntil: u.suspended_until !== null && u.suspended_until > now.toISOString() ? u.suspended_until : null,
+    age: { verified: u.age_verified_at !== null, method: u.age_method, verifiedAt: u.age_verified_at },
   };
 }

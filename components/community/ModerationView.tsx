@@ -1,7 +1,8 @@
 'use client';
 /**
  * Moderation (nur Rolle moderator/admin): Meldungen prüfen und abschließen, Inhalte aus-/einblenden,
- * Themen sperren/anheften, Konten befristet sperren, Rollen/Premium (nur Admins), Protokoll.
+ * Themen sperren/anheften, Konten befristet sperren, Rollen/Premium (nur Admins), Protokoll, Prüfung von
+ * Verifizierungsfotos (ADR-0019, Ende-zu-Ende verschlüsselt, Entschlüsselung nur im Browser).
  * Offengelegte Nachrichtentexte stammen ausschließlich von der meldenden Person und sind so gekennzeichnet.
  */
 import { EyeOff, Gavel, Lock, Pin, Search, ShieldAlert } from 'lucide-react';
@@ -13,11 +14,12 @@ import { useApi, useAsync } from '@/online/hooks';
 import type { UserProfile } from '@/online/responses';
 import { getApi, isModerator, useOnline } from '@/online/session';
 import { LoadState, Pager, PlainText, UserName, useAction, useDateFormat, useTC } from './common';
+import { VerificationQueuePanel } from './ModerationVerification';
 import { go } from './route';
 
 type Report = z.infer<typeof ReportSchema>;
 type Status = Report['status'];
-type ModTab = 'reports' | 'users' | 'audit';
+type ModTab = 'reports' | 'verification' | 'users' | 'audit';
 
 export function ModerationView() {
   const tc = useTC();
@@ -39,12 +41,14 @@ export function ModerationView() {
           onChange={setTab}
           options={[
             { value: 'reports', label: tc.mod.tabs.reports },
+            { value: 'verification', label: tc.verification.mod.tab },
             { value: 'users', label: tc.mod.tabs.users },
             { value: 'audit', label: tc.mod.tabs.audit },
           ]}
         />
       </div>
       {tab === 'reports' && <ReportsPanel />}
+      {tab === 'verification' && <VerificationQueuePanel />}
       {tab === 'users' && <UsersPanel />}
       {tab === 'audit' && <AuditPanel />}
     </div>
