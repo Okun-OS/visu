@@ -2012,6 +2012,8 @@ function pairLine(c: Ctx, base: CommentaryPerson, bp: CommentaryPenis, o: Commen
       const p = { state, len: c.len(bp.lengthMm), thick: (go > gb ? o : base).alias, dg: c.len(Math.abs(go - gb)) };
       return { id, kind: 'penis', text: c.pick(t.penisPair.tieGirth, id)(p), emoji: '🟰', personIds: ids };
     }
+    // Gleich lang und gleich dick: kein „Fotofinish mit 0,0 cm“, sondern schlicht gleich
+    return { id, kind: 'penis', text: t.penisPair.sameNeutral({ a: base.alias, b: o.alias, d: c.len(bp.lengthMm), state }) + girth, emoji: '🟰', personIds: ids };
   }
   if (c.playful && diff < PHOTO_FINISH_MM) {
     const p = { a: base.alias, b: o.alias, state, d, long: diff >= SAME_LENGTH_MM ? long.alias : null };
