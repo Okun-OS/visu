@@ -2,22 +2,33 @@
 /**
  * Personenauswahl im Vergleich: Liste der ausgewählten Personen in Reihenfolge der Reihe (Farbpunkt, Name,
  * ◀ ▶ zum Tauschen der Plätze als Alternative zum Ziehen, Entfernen) und darunter die Auswahl aus Studio-Entwurf,
- * gespeicherten Profilen und Beispielpersonen (alle auf einmal hinzufügen/entfernen).
+ * gespeicherten Profilen und Beispielpersonen (alle auf einmal hinzufügen/entfernen). Im Ganzkörper-Vergleich lässt
+ * sich je Person eine Zeile für Schuhe und Podest aufklappen.
  */
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { MAX_COMPARE } from '@/domain/comparison/lineup';
 import { EXAMPLE_PEOPLE, exampleAlias, REFERENCE_MEN, referenceMenTexts } from '@/domain/measurement/examples';
 import { BODY_REFERENCES, bodyRefAlias, bodyRefTexts } from '@/domain/measurement/bodyReferences';
 import type { Locale } from '@/domain/i18n/locale';
 import type { Profile } from '@/domain/measurement/schema';
+import { standOffsetMm, type PersonStand } from '@/domain/comparison/stand';
+import type { LengthUnit } from '@/domain/units';
 import { ProvenanceBadge } from '@/components/ui/ProvenanceBadge';
 import { useT } from '@/i18n';
+import { StandPanel, StandToggle } from './StandControls';
 
 export interface PickedPerson {
   id: string;
   alias: string;
   color: string;
+}
+
+/** Schuhe/Podest je Person (nur im Ganzkörper-Vergleich). */
+export interface PersonStandControls {
+  of: (id: string) => PersonStand;
+  set: (id: string, patch: Partial<PersonStand>) => void;
+  unit: LengthUnit;
 }
 
 /** Ausgewählte Personen (Reihenfolge der Reihe) mit Platztausch und Entfernen. */
@@ -26,25 +37,33 @@ export function PersonList({
   showMove,
   onMove,
   onRemove,
+  stand,
 }: {
   persons: PickedPerson[];
   showMove: boolean;
   onMove: (id: string, dir: -1 | 1) => void;
   onRemove: (id: string) => void;
+  /** Schuhe/Podest aufklappbar je Person; ohne Angabe nicht angeboten. */
+  stand?: PersonStandControls;
 }) {
   const tc = useT().compare;
+  // Aufgeklappte Zeilen; ohne Eintrag offen, sobald eine Person angehoben ist
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   if (!persons.length) return <p className="small muted">{tc.selectedEmpty}</p>;
   return (
     <ol className="person-list" data-testid="person-list" aria-label={tc.selected}>
       {persons.map((p, i) => {
         const [name, ...rest] = p.alias.split(' · ');
+        const st = stand?.of(p.id);
+        const isOpen = !!st && (open[p.id] ?? standOffsetMm(st) > 0);
         return (
-          <li key={p.id} data-testid={`person-item-${p.id}`}>
+          <li key={p.id} data-testid={`person-item-${p.id}`} className={isOpen ? 'has-stand' : undefined}>
             <span className="person-dot" style={{ background: p.color }} aria-hidden />
             <span className="person-name" title={p.alias}>
               <span>{name}</span>
               {rest.length > 0 && <small>{rest.join(' · ')}</small>}
             </span>
+            {stand && st && <StandToggle id={p.id} alias={p.alias} stand={st} unit={stand.unit} open={isOpen} onToggle={() => setOpen((o) => ({ ...o, [p.id]: !isOpen }))} />}
             {showMove && (
               <>
                 <button
@@ -81,6 +100,7 @@ export function PersonList({
             >
               <X size={14} />
             </button>
+            {stand && st && isOpen && <StandPanel id={p.id} alias={p.alias} stand={st} unit={stand.unit} onChange={(patch) => stand.set(p.id, patch)} />}
           </li>
         );
       })}

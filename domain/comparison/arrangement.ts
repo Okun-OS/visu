@@ -30,6 +30,8 @@ export interface Placement {
   z: number;
   /** Drehung um die Hochachse (0 = Blick nach +X, π = Blick nach −X). */
   yaw: number;
+  /** Anhebung über den Boden in mm (Schuhe, Podest); ohne Angabe 0. */
+  y?: number;
 }
 
 /** Platzierung mehrerer Personen nebeneinander (zentriert um z = 0). */
@@ -75,7 +77,7 @@ export function placePoint(p: Placement, local: readonly [number, number, number
   const c = Math.cos(p.yaw);
   const s = Math.sin(p.yaw);
   // Drehung um +Y: x' = x cos + z sin, z' = −x sin + z cos
-  return [p.x + local[0] * c + local[2] * s, local[1], p.z - local[0] * s + local[2] * c];
+  return [p.x + local[0] * c + local[2] * s, local[1] + (p.y ?? 0), p.z - local[0] * s + local[2] * c];
 }
 
 // ------------------------------------------------------------------ Rücken an Rücken mit echter Berührung --
@@ -99,6 +101,36 @@ export function rearProfile(positions: ArrayLike<number>, count: number): Map<nu
     if (cur === undefined || x < cur) rear.set(k, x);
   }
   return rear;
+}
+
+/**
+ * Rückenprofil in Welthöhen: Körperprofil um `liftMm` angehoben (ganze Zellen) und Quader unter der Person (Podest,
+ * Sohlen; Körperkoordinaten) eingetragen – deren Rückseite zählt als hinterster Punkt. So berühren sich bei „Rücken an
+ * Rücken“ auch unterschiedlich hoch stehende Personen richtig, und kein Podest ragt in den anderen Körper.
+ */
+export function liftedRearProfile(
+  rear: Map<number, number>,
+  liftMm: number,
+  blocks: readonly { min: readonly [number, number, number]; max: readonly [number, number, number] }[] = [],
+): Map<number, number> {
+  const shift = Math.round(liftMm / REAR_BIN_Y_MM);
+  const out = new Map<number, number>();
+  const put = (k: number, x: number) => {
+    const cur = out.get(k);
+    if (cur === undefined || x < cur) out.set(k, x);
+  };
+  for (const [k, x] of rear) {
+    const iy = Math.floor(k / 4096);
+    put((iy + shift) * 4096 + (k - iy * 4096), x);
+  }
+  for (const b of blocks) {
+    const y0 = Math.floor(b.min[1] / REAR_BIN_Y_MM);
+    const y1 = Math.ceil(b.max[1] / REAR_BIN_Y_MM) - 1;
+    const z0 = Math.floor(b.min[2] / REAR_BIN_Z_MM);
+    const z1 = Math.ceil(b.max[2] / REAR_BIN_Z_MM) - 1;
+    for (let iy = y0; iy <= y1; iy++) for (let iz = z0; iz <= z1; iz++) put(iy * 4096 + iz + 2048, b.min[0]);
+  }
+  return out;
 }
 
 /**

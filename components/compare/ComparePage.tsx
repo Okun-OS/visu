@@ -21,6 +21,11 @@ import { PersonList, PersonSources } from './PersonPicker';
 import { LineupControls, type LineupOrder } from './LineupControls';
 import { CommentaryCard } from './CommentaryCard';
 import { BodyInsightsCard, type InsightPerson } from './BodyInsightsCard';
+import { RoomReferences3D } from './RoomReferences';
+import { EyeLevelControl, RoomRefPicker, type EyePerson } from './StandControls';
+import { DOOR, exceedsDoor, roomLayout } from '@/domain/comparison/roomReferences';
+import { footwearMm, sanitizeStand, walkingHeightMm } from '@/domain/comparison/stand';
+import type { Bounds } from '@/rendering/parts/Scenery';
 import type { CommentaryPerson } from '@/domain/comparison/commentary';
 import { enteredMetrics } from '@/domain/comparison/proportions';
 import { heightPlacement, type HeightPlacement } from '@/domain/statistics/population';
@@ -211,7 +216,18 @@ export function ComparePage() {
     () => ({ order: sel.personOrder, positions: dragPos ? { ...sel.personPositions, [dragPos.id]: [dragPos.x, dragPos.z] as const } : sel.personPositions }),
     [sel.personOrder, sel.personPositions, dragPos],
   );
-  const people = usePeopleScene(scene === 'people' ? fitted : NO_PEOPLE, peopleArr, pair, layout);
+  const people = usePeopleScene(scene === 'people' ? fitted : NO_PEOPLE, peopleArr, pair, layout, sel.personStands);
+  // Raum-Referenzen neben der Reihe (Frontansicht: rechts der Reihe; Paare/Seitenansicht: rechts des Paares)
+  const room = useMemo(
+    () => (scene === 'people' && people.bounds && sel.roomRefs.length ? roomLayout(sel.roomRefs, people.bounds, peopleArr === 'sideBySide' ? 'z' : 'x') : null),
+    [scene, people.bounds, sel.roomRefs, peopleArr],
+  );
+  const peopleBounds: Bounds | null = useMemo(() => {
+    const b = people.bounds;
+    const r = room?.bounds;
+    if (!b || !r) return b;
+    return { min: [0, 1, 2].map((k) => Math.min(b.min[k]!, r.min[k]!)) as Bounds['min'], max: [0, 1, 2].map((k) => Math.max(b.max[k]!, r.max[k]!)) as Bounds['max'] };
+  }, [people.bounds, room]);
   const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder, sel.feetLayout, pair);
   const peopleLoading = scene !== 'models' && allPeople.length > 0 && fitted.length < allPeople.length;
   const canDrag = scene === 'people' && peopleArr === 'sideBySide';
@@ -339,6 +355,35 @@ export function ComparePage() {
     if (other) sel.setPersonOrder(moveSlot(rowIds, id, dir), [id, other]);
   };
 
+  // „Auf Augenhöhe bringen“: Paar-Anordnungen – Basis und zweite Person; nebeneinander – Basis und Nachbar in der Reihe
+  const eyePair = useMemo((): [EyePerson, EyePerson] | null => {
+    if (scene !== 'people') return null;
+    let ids: readonly [string, string] | null = null;
+    if (pairMode) ids = partnerId ? [baselineId, partnerId] : null;
+    else {
+      const base = rowIds.includes(baselineId) ? baselineId : rowIds[0];
+      const i = base ? rowIds.indexOf(base) : -1;
+      const next = rowIds[i + 1] ?? rowIds[i - 1];
+      ids = base && next ? [base, next] : null;
+    }
+    if (!ids) return null;
+    const mk = (id: string): EyePerson | null => {
+      const f = fitted.find((x) => x.id === id);
+      const eye = f?.levels.find((l) => l.id === 'eyes');
+      return f && eye ? { id, alias: f.alias, eyeMm: eye.y, stand: sanitizeStand(sel.personStands[id]) } : null;
+    };
+    const a = mk(ids[0]);
+    const b = mk(ids[1]);
+    return a && b ? [a, b] : null;
+  }, [scene, pairMode, partnerId, rowIds, baselineId, fitted, sel.personStands]);
+  // Sachlicher Hinweis je Person: passt mit Schuhen (ohne Podest) nicht aufrecht durch den lichten Türdurchgang
+  const doorHints =
+    scene === 'people' && sel.roomRefs.includes('door')
+      ? people.persons
+          .filter((p) => exceedsDoor(walkingHeightMm(p.heightMm, p.stand)))
+          .map((p) => tc.doorNoFit(p.alias, formatLength(walkingHeightMm(p.heightMm, p.stand), unit), formatLength(DOOR.clearHeightMm, unit), footwearMm(p.stand) > 0))
+      : [];
+
   const hand = sel.hands === 'off' ? null : HANDS[sel.hands];
   const numFmt = useMemo(() => new Intl.NumberFormat(LOCALE_TAG[locale], { maximumFractionDigits: 2, minimumFractionDigits: 2 }), [locale]);
   const handFormat = useMemo(() => (n: number) => numFmt.format(handsForDisplay(n)), [numFmt]);
@@ -456,22 +501,25 @@ export function ComparePage() {
     scene === 'feet' ? (
       <FeetBodies persons={feet.persons} items={allPeople} unit={unit} unitSystem={unitSystem} />
     ) : scene === 'people' ? (
-      <PeopleBodies
-        persons={people.persons}
-        items={allPeople}
-        unit={unit}
-        showLabels={peopleZoom === 'body'}
-        onBodyClick={() => setPeopleZoom((z) => (z === 'body' ? 'pelvis' : 'body'))}
-        {...(canDrag
-          ? {
-              onMove: (id: string, x: number, z: number) => setDragPos({ id, x, z }),
-              onMoveEnd: (id: string, x: number, z: number) => {
-                sel.setPersonPosition(id, x, z);
-                setDragPos(null);
-              },
-            }
-          : {})}
-      />
+      <>
+        <PeopleBodies
+          persons={people.persons}
+          items={allPeople}
+          unit={unit}
+          showLabels={peopleZoom === 'body'}
+          onBodyClick={() => setPeopleZoom((z) => (z === 'body' ? 'pelvis' : 'body'))}
+          {...(canDrag
+            ? {
+                onMove: (id: string, x: number, z: number) => setDragPos({ id, x, z }),
+                onMoveEnd: (id: string, x: number, z: number) => {
+                  sel.setPersonPosition(id, x, z);
+                  setDragPos(null);
+                },
+              }
+            : {})}
+        />
+        {room && peopleZoom === 'body' && <RoomReferences3D layout={room} unit={unit} />}
+      </>
     ) : modelArr === 'tipToTip' && pair ? (
       <>
         {tipLabels.map((l) => (
@@ -551,6 +599,7 @@ export function ComparePage() {
                 showMove={lineupApplies && allPeople.length > 1}
                 onMove={moveInRow}
                 onRemove={(id) => (id === DRAFT_ID ? sel.setIncludeDraft(false) : sel.toggle(id))}
+                {...(scene === 'people' ? { stand: { of: (id: string) => sanitizeStand(sel.personStands[id]), set: sel.setStand, unit } } : {})}
               />
               <PersonSources
                 profiles={profiles}
@@ -684,6 +733,14 @@ export function ComparePage() {
                   <span className="small muted">{tc.zoomHint}</span>
                 </div>
               )}
+              {scene === 'people' && (
+                <div className="field stand-section" data-testid="stand-section">
+                  <span className="field-label">{tc.standSection}</span>
+                  <span className="small muted">{tc.standListHint}</span>
+                  <EyeLevelControl pair={eyePair} unit={unit} onApply={(r) => eyePair && sel.setStands({ [eyePair[0].id]: r.stands[0], [eyePair[1].id]: r.stands[1] })} />
+                </div>
+              )}
+              {scene === 'people' && <RoomRefPicker selected={sel.roomRefs} onChange={sel.setRoomRefs} unit={unit} />}
               {scene !== 'feet' && <Switch label={tc.tape} checked={sel.tape} onChange={(v) => sel.setView({ tape: v })} />}
               {scene !== 'feet' && <Switch label={tc.uniformPose} checked={uniformPose} onChange={setUniformPose} />}
               <div className="field">
@@ -859,11 +916,11 @@ export function ComparePage() {
               ariaLabel={tc.viewerAria(items.length)}
               extra={nameLabels}
               refitKey={`${scene}-${peopleZoom}-${modelArr}-${peopleArr}-${sel.feetLayout}`}
-              {...(scene === 'people' && people.fitKey ? { fitKey: people.fitKey } : {})}
+              {...(scene === 'people' && people.fitKey ? { fitKey: `${people.fitKey}|${room ? sel.roomRefs.join(',') : ''}` } : {})}
               {...(scene === 'feet' && feet.bounds
                 ? { extraBounds: feet.bounds }
-                : scene === 'people' && people.bounds
-                ? { extraBounds: peopleZoom === 'pelvis' && people.pelvisBounds ? people.pelvisBounds : people.bounds }
+                : scene === 'people' && peopleBounds
+                ? { extraBounds: peopleZoom === 'pelvis' && people.pelvisBounds ? people.pelvisBounds : peopleBounds }
                 : scene === 'models' && modelArr === 'sections'
                   ? { extraBounds: sectionBounds(sectionItems) }
                   : scene === 'models' && modelArr === 'upright' && uprightLabels.length
@@ -883,6 +940,13 @@ export function ComparePage() {
             />
             )}
             {peopleLoading && <p className="small muted">{tc.loadingBodies}</p>}
+            {doorHints.length > 0 && (
+              <ul className="door-hints small" data-testid="door-hint">
+                {doorHints.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
+            )}
             {scene === 'feet' && <FeetCard persons={feet.persons} items={allPeople} baselineId={baselineId} unit={unit} unitSystem={unitSystem} />}
             {!masked && items.length > 0 && <CommentaryCard persons={commentaryAll} baselineId={baselineId} />}
             {scene === 'models' && refItems.length > 0 && (
@@ -946,7 +1010,7 @@ export function ComparePage() {
                   <h2>{tc.reachTitle}</h2>
                 </div>
                 <div className="card-body">
-                  <p className="small muted">{tc.reachIntro}</p>
+                  <p className="small muted">{people.persons.some((p) => p.standMm > 0) ? tc.reachIntroStand : tc.reachIntro}</p>
                   <ReachList persons={people.persons} unit={unit} baselineId={baselineId} />
                 </div>
               </div>

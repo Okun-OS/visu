@@ -6,10 +6,15 @@
  *
  * Nebeneinander gilt die gespeicherte Reihenfolge (Platz 1 steht in der Frontansicht links) und von Hand
  * verschobene Standorte; Paar-Anordnungen werden immer berechnet.
+ *
+ * Schuhe und Podest heben eine Person an (`placement.y` = `standMm`): Körper, Modell, Beschriftung und Hüllbox
+ * folgen über `placePoint`. Sohlen und Podest stehen am Boden; Paar-Anordnungen berücksichtigen sie (kein Podest
+ * im anderen Körper, „Rücken an Rücken“ berührt sich in Welthöhen).
  */
 import { useMemo } from 'react';
 import { DEFAULT_HEIGHT_MM } from '@/domain/body/proportions';
-import { backToBackTouching, facing, placePoint, rearProfile, sideBySide, type PersonArrangement, type PersonFootprint, type Placement } from '@/domain/comparison/arrangement';
+import { backToBackTouching, facing, liftedRearProfile, placePoint, rearProfile, sideBySide, type PersonArrangement, type PersonFootprint, type Placement } from '@/domain/comparison/arrangement';
+import { footwearMm, groundSpanX, podiumBlock, podiumMm, sanitizeStand, standBlocks, standHalfWidthZ, standOffsetMm, type PersonStand } from '@/domain/comparison/stand';
 import { applyOrder } from '@/domain/comparison/lineup';
 import type { ProfileContent } from '@/domain/measurement/schema';
 import { tipPosition } from '@/domain/model/centerline';
@@ -46,6 +51,12 @@ export interface ScenePerson {
   /** Körpergröße nicht angegeben → Standardwert angenommen. */
   heightAssumed: boolean;
   hair?: FittedPerson['hair'];
+  /** Schuhe und Podest (bereinigt). */
+  stand: PersonStand;
+  footwearMm: number;
+  podiumMm: number;
+  /** Anhebung über den Boden (mm) = Schuhe + Podest = `placement.y`. */
+  standMm: number;
 }
 
 export interface PeopleScene {
@@ -87,6 +98,8 @@ export interface PeopleLayout {
   order: readonly string[];
   positions: Readonly<Record<string, readonly [number, number]>>;
 }
+
+const NO_STANDS: Readonly<Record<string, PersonStand>> = {};
 
 /** Seitlicher Abstand nebeneinander und Spitzenabstand „gegenüber“ (mm). */
 export const SIDE_GAP_MM = 90;
@@ -158,21 +171,40 @@ function expand(min: [number, number, number], max: [number, number, number], w:
   }
 }
 
-function bodyBounds(chosen: readonly FittedPerson[], placements: readonly Placement[]): Bounds {
+/** Platz über dem Kopf für die Beschriftung (mm); angehobene Personen stehen mit ihrer Beschriftung oft auf Höhe der
+ * Nachbarn – die Beschriftungen weichen dann übereinander aus und brauchen mehr Platz. */
+const LABEL_HEADROOM_MM = 380;
+const STAND_LABEL_HEADROOM_MM = 320;
+
+function bodyBounds(chosen: readonly FittedPerson[], placements: readonly Placement[], stands: readonly PersonStand[]): Bounds {
+  const headroom = LABEL_HEADROOM_MM + (chosen.length > 1 && stands.some((s) => standOffsetMm(s) > 0) ? STAND_LABEL_HEADROOM_MM : 0);
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   chosen.forEach((f, i) => {
     const pl = placements[i]!;
-    for (const x of [f.bb.min[0], Math.max(f.bb.max[0], f.foot.tipX)])
-      for (const y of [0, f.bb.max[1] + 380])
-        for (const z of [f.bb.min[2], f.bb.max[2]]) expand(min, max, placePoint(pl, [x, y, z]));
+    const lift = pl.y ?? 0;
+    // Podest (am Boden) mit einschließen; lokale Höhe −lift ist der Boden
+    const pod = podiumBlock(f.human.landmarks.feet, podiumMm(stands[i]));
+    for (const x of [Math.min(f.bb.min[0], pod?.min[0] ?? Infinity), Math.max(f.bb.max[0], f.foot.tipX, pod?.max[0] ?? -Infinity)])
+      for (const y of [-lift, f.bb.max[1] + headroom])
+        for (const z of [Math.min(f.bb.min[2], pod?.min[2] ?? Infinity), Math.max(f.bb.max[2], pod?.max[2] ?? -Infinity)]) expand(min, max, placePoint(pl, [x, y, z]));
   });
   return { min, max };
 }
 
-export function usePeopleScene(fitted: FittedPerson[], arrangement: PersonArrangement, pair: [string, string] | null, layout: PeopleLayout): PeopleScene {
+/** Anhebung in die Platzierung übernehmen (Schuhe + Podest). */
+const lifted = (p: Placement, stand: PersonStand): Placement => ({ ...p, y: standOffsetMm(stand) });
+
+export function usePeopleScene(
+  fitted: FittedPerson[],
+  arrangement: PersonArrangement,
+  pair: [string, string] | null,
+  layout: PeopleLayout,
+  stands: Readonly<Record<string, PersonStand>> = NO_STANDS,
+): PeopleScene {
   return useMemo((): PeopleScene => {
     if (!fitted.length) return { persons: [], bounds: null, pelvisBounds: null, gapMm: 0, fitKey: '' };
+    const standOf = (f: FittedPerson) => sanitizeStand(stands[f.id]);
     let chosen = fitted;
     let placements: Placement[];
     let defaults: Placement[];
@@ -184,34 +216,51 @@ export function usePeopleScene(fitted: FittedPerson[], arrangement: PersonArrang
         layout.order,
       ).map((id) => byId.get(id)!);
       // Platz 1 links in der Frontansicht (Kamera vorne, Bild-rechts = −Z): Reihe gespiegelt
+      // Sohlen/Podest dürfen breiter sein als der Körper (selten): dann mehr Platz
       defaults = sideBySide(
-        chosen.map((f) => f.foot),
+        chosen.map((f) => ({ ...f.foot, halfWidthZ: Math.max(f.foot.halfWidthZ, standHalfWidthZ(f.human.landmarks.feet, standOf(f))) })),
         SIDE_GAP_MM,
-      ).map((p) => ({ ...p, z: p.z === 0 ? 0 : -p.z }));
+      ).map((p, i) => lifted({ ...p, z: p.z === 0 ? 0 : -p.z }, standOf(chosen[i]!)));
       placements = defaults.map((p, i) => {
         const m = layout.positions[chosen[i]!.id];
-        return m ? { x: m[0], z: m[1], yaw: 0 } : p;
+        return m ? { x: m[0], z: m[1], yaw: 0, y: p.y ?? 0 } : p;
       });
     } else {
       const a = fitted.find((f) => f.id === pair[0]);
       const b = fitted.find((f) => f.id === pair[1]);
       if (!a || !b || a === b) {
         chosen = fitted.slice(0, 1);
-        placements = [{ x: 0, z: 0, yaw: 0 }];
+        placements = [lifted({ x: 0, z: 0, yaw: 0 }, standOf(chosen[0]!))];
       } else {
         chosen = [a, b];
+        const sa = standOf(a);
+        const sb = standOf(b);
+        const fa = a.human.landmarks.feet;
+        const fb = b.human.landmarks.feet;
+        const ga = groundSpanX(fa, sa);
+        const gb = groundSpanX(fb, sb);
         if (arrangement === 'backToBack') {
           gapMm = 0;
-          placements = backToBackTouching(a.rear, b.rear, [a.foot, b.foot]);
+          // Berührung in Welthöhen: Körper angehoben, Podest und Sohlen als Teil des Rückenprofils
+          const hasStand = standOffsetMm(sa) > 0 || standOffsetMm(sb) > 0;
+          const pl = hasStand
+            ? backToBackTouching(liftedRearProfile(a.rear, standOffsetMm(sa), standBlocks(fa, sa)), liftedRearProfile(b.rear, standOffsetMm(sb), standBlocks(fb, sb)), [a.foot, b.foot])
+            : backToBackTouching(a.rear, b.rear, [a.foot, b.foot]);
+          // Am Boden nie ineinander (Fersen, Sohlen, Podest)
+          placements = [pl[0], { ...pl[1], x: Math.min(pl[1].x, ga.minX + gb.minX) }];
         } else {
           gapMm = TIP_GAP_MM;
-          placements = facing(a.foot, b.foot, TIP_GAP_MM);
+          const pl = facing(a.foot, b.foot, TIP_GAP_MM);
+          // Zehen, Sohlen und Podeste stoßen höchstens aneinander
+          placements = [pl[0], { ...pl[1], x: Math.max(pl[1].x, ga.maxX + gb.maxX) }];
         }
+        placements = [lifted(placements[0]!, sa), lifted(placements[1]!, sb)];
       }
       defaults = placements;
     }
-    const bounds = bodyBounds(chosen, placements);
-    const fitBounds = defaults === placements ? bounds : bodyBounds(chosen, defaults);
+    const chosenStands = chosen.map(standOf);
+    const bounds = bodyBounds(chosen, placements, chosenStands);
+    const fitBounds = defaults === placements ? bounds : bodyBounds(chosen, defaults, chosenStands);
     if (arrangement === 'sideBySide' || !pair) {
       // Seitlich Platz für die Beschriftungen der äußeren Personen (breiter als der Körper)
       for (const b of fitBounds === bounds ? [bounds] : [bounds, fitBounds]) {
@@ -230,6 +279,10 @@ export function usePeopleScene(fitted: FittedPerson[], arrangement: PersonArrang
       heightMm: f.human.achieved.heightMm,
       heightAssumed: f.heightAssumed,
       ...(f.hair ? { hair: f.hair } : {}),
+      stand: chosenStands[i]!,
+      footwearMm: footwearMm(chosenStands[i]),
+      podiumMm: podiumMm(chosenStands[i]),
+      standMm: placements[i]!.y ?? 0,
     }));
     // Becken-Ausschnitt: um den Penisansatz jeder Person (vorne/unten großzügig für Penis und Hodensack)
     const pmin: [number, number, number] = [Infinity, Infinity, Infinity];
@@ -242,5 +295,5 @@ export function usePeopleScene(fitted: FittedPerson[], arrangement: PersonArrang
     const r = (v: number[]) => v.map((x) => Math.round(x)).join(',');
     const fitKey = `${arrangement}|${chosen.map((f) => f.id).join(',')}|${r(fitBounds.min)}|${r(fitBounds.max)}`;
     return { persons, bounds, pelvisBounds: { min: pmin, max: pmax }, gapMm, fitKey };
-  }, [fitted, arrangement, pair, layout]);
+  }, [fitted, arrangement, pair, layout, stands]);
 }

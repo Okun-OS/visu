@@ -125,3 +125,100 @@
 .feet-table td .badge {
   white-space: nowrap;
 }
+
+/* ------------------------------------------------ Schuhe & Podest (Liste) -- */
+.person-list li {
+  flex-wrap: wrap;
+}
+.person-list .stand-toggle {
+  color: var(--text-muted);
+}
+.person-list .stand-toggle.active {
+  width: auto;
+  padding: 0 6px;
+  gap: 3px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.person-stand {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 2px 3px 10px;
+}
+.person-stand .stand-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.person-stand .select {
+  height: 28px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  font-size: 12px;
+}
+.person-stand .stand-mm {
+  margin-left: 60px;
+  width: 112px;
+}
+.person-stand .stand-mm .input {
+  height: 28px;
+  font-size: 12px;
+}
+
+/* -------------------------------------- Augenhöhe, Raum-Referenzen (Leiste) -- */
+.stand-section,
+.eye-level {
+  gap: 4px;
+}
+.eye-level > .btn {
+  align-self: flex-start;
+}
+fieldset.room-refs {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.room-ref-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.room-ref-sources ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.door-hints {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* ------------------------------------ Beschriftungen Schuhe/Podest/Raum 3D -- */
+.dim-label.person > .stand-line {
+  white-space: normal;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+.dim-label.podium-label {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-style: dashed;
+}
+.dim-label.room-ref {
+  border-style: dashed;
+}
+.dim-label.room-ref b {
+  font-weight: 650;
+}
