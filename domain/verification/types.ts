@@ -20,12 +20,27 @@ export interface ImagePoint {
   y: number;
 }
 
+/**
+ * Messbedingungen eines Penismaßes (optional, ergänzt): Zustand und – bei der Länge – Bezugspunkt und Pfad laut
+ * Messprotokoll, beim Umfang die Position. Ein Nachweis gilt nur, solange das Profil dieselben Bedingungen hat.
+ */
+export interface MeasurementConditions {
+  state?: 'erect' | 'flaccid' | 'stretched';
+  lengthReference?: 'bonePressed' | 'skinSurface';
+  lengthPath?: 'straight' | 'alongCurvature';
+  circumferencePosition?: 'base' | 'mid' | 'distal';
+}
+
 export interface PhotoMeasurement {
   kind: MeasurementKind;
   /** Gemessener Wert (mm). */
   valueMm: number;
-  /** Maßstab: zwei Skalenmarken auf dem Zollstock/Maßband und ihr Abstand laut Skala (mm). */
-  scale: { a: ImagePoint; b: ImagePoint; distanceMm: number };
+  /**
+   * Maßstab: zwei Skalenmarken auf dem Zollstock/Maßband und ihr Abstand laut Skala (mm).
+   * `startMm` (optional, nur Umfang): Skalenwert an Marke `a`; die Ablesung ist dann `startMm` + Projektion des
+   * Ablesepunkts auf die Strecke a→b (Interpolation zwischen zwei beschrifteten Marken des Maßbands).
+   */
+  scale: { a: ImagePoint; b: ImagePoint; distanceMm: number; startMm?: number };
   /**
    * Messpunkte: bei Körpergröße Boden/Ferse und Scheitel, bei Penislänge Ansatz (Null der Skala) und Spitze,
    * bei Umfang die abgelesene Stelle auf dem Maßband (Wert = Ablesung).
@@ -37,8 +52,15 @@ export interface PhotoMeasurement {
   liveCapture: boolean;
   /** ISO-Zeitpunkt der Aufnahme. */
   capturedAt: string;
-  /** Hinweise der Plausibilitätsprüfung (z. B. Zollstock nicht senkrecht, zu nah aufgenommen). */
+  /**
+   * Hinweise der Plausibilitätsprüfung (z. B. Zollstock nicht senkrecht, zu nah aufgenommen) als stabile Codes
+   * (`PhotoWarningCode` in `photoMeasure.ts`, z. B. `ruler-tilted`); die Oberfläche übersetzt sie.
+   */
   warnings: string[];
+  /** Messbedingungen (nur Penismaße, optional). */
+  conditions?: MeasurementConditions;
+  /** Geschätzte Unsicherheit durch das Antippen (± mm, optional, nur Anzeige). */
+  tapUncertaintyMm?: number;
 }
 
 /** Herkunft eines Wertes im Profil (für Anzeige und Ranglisten). */
@@ -52,6 +74,8 @@ export interface ValueVerification {
   at: string;
   /** Pseudonym des bestätigenden Moderators (nur bei 'verified'). */
   by?: string;
+  /** Messbedingungen, unter denen der Wert gilt (nur Penismaße, optional). */
+  conditions?: MeasurementConditions;
 }
 
 /** Status einer Einreichung zur Verifizierung. */

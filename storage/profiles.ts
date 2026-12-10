@@ -4,6 +4,7 @@
 import { createId } from '@/domain/id';
 import { ProfileSchema, type Profile, type ProfileContent } from '@/domain/measurement/schema';
 import { newProfile } from '@/domain/measurement/defaults';
+import { pruneStaleVerifications } from '@/domain/verification/evidence';
 import { getDb } from './db';
 import { recordHistory } from './history';
 
@@ -24,9 +25,13 @@ export async function saveProfile(input: { id?: string | null; alias: string; co
   const db = getDb();
   const existing = input.id ? await db.profiles.get(input.id) : undefined;
   const base = existing ?? newProfile(input.id ?? createId(), input.alias, now, input.content);
+  // Nachweise kommen ausschließlich aus dem Inhalt (nie aus dem alten Stand); veraltete werden nicht gespeichert.
+  const { verifications: _previous, ...baseRest } = base;
+  const content = structuredClone(input.content);
+  pruneStaleVerifications(content);
   const profile: Profile = ProfileSchema.parse({
-    ...base,
-    ...structuredClone(input.content),
+    ...baseRest,
+    ...content,
     alias: input.alias,
     ...(input.tags ? { tags: input.tags } : {}),
     updatedAt: now.toISOString(),

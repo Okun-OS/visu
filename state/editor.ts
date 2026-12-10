@@ -7,6 +7,8 @@
  * - Wird an einem Referenzprofil ein Messwert oder das Protokoll geändert, wechselt die Herkunft
  *   sichtbar zu „synthetisch“, da die Werte nicht mehr der Quelle entsprechen.
  * - Der Entwurf wird lokal (localStorage) gesichert, damit ein Neuladen nichts verliert.
+ * - Nachweise einzelner Werte (`content.verifications`) bleiben bei Änderungen erhalten; passt der Wert nicht mehr,
+ *   gilt der Nachweis als veraltet (`domain/verification/evidence.ts`) und wird beim Speichern entfernt.
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -118,6 +120,8 @@ export const useEditor = create<EditorState>()(
             bodyParameters: structuredClone(p.bodyParameters),
             appearance: structuredClone(p.appearance),
             provenance: p.provenance,
+            // Nachweise einzelner Werte (foto-gemessen/verifiziert); veraltete zeigt das Studio als solche an
+            ...(p.verifications ? { verifications: structuredClone(p.verifications) } : {}),
           };
           set({
             profileId: p.id,

@@ -4,7 +4,7 @@
  * - Gespeichert wird immer in mm (ungerundet).
  * - Ungültige Eingaben werden angezeigt, aber nicht übernommen (keine stille Korrektur).
  */
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { ValidationIssue } from '@/domain/measurement/validation';
 import { DISPLAY_DECIMALS, fromMm, INPUT_STEP, LENGTH_UNIT_LABEL, parseDecimal, toMm, type LengthUnit } from '@/domain/units';
 import { useLocale, useT } from '@/i18n';
@@ -23,6 +23,8 @@ export interface LengthFieldProps {
   issues?: ValidationIssue[];
   assumed?: number;
   testId?: string;
+  /** Zusatzzeile unter der Eingabe (z. B. Nachweis-Kennzeichnung und „Mit Foto messen“). */
+  extra?: ReactNode;
 }
 
 /** Eingabetext ohne Tausendertrennung; Dezimalzeichen nach Sprache (Englisch Punkt, sonst Komma). */
@@ -32,7 +34,7 @@ const fmtInput = (mm: number, unit: LengthUnit, sep: string) => {
   return String(Number(v.toFixed(d))).replace('.', sep);
 };
 
-export function LengthField({ label, valueMm, onChange, unit, sliderMinMm, sliderMaxMm, optional, help, issues = [], assumed, testId }: LengthFieldProps) {
+export function LengthField({ label, valueMm, onChange, unit, sliderMinMm, sliderMaxMm, optional, help, issues = [], assumed, testId, extra }: LengthFieldProps) {
   const id = useId();
   const t = useT();
   const sep = useLocale() === 'en' ? '.' : ',';
@@ -109,6 +111,7 @@ export function LengthField({ label, valueMm, onChange, unit, sliderMinMm, slide
           <span className="unit">{LENGTH_UNIT_LABEL[unit]}</span>
         </div>
       </div>
+      {extra}
       {parseError && <p className="field-msg error" role="alert">{parseError}</p>}
       <IssueMessages issues={issues} />
     </div>

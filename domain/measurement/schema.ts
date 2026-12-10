@@ -169,6 +169,28 @@ export type Appearance = z.infer<typeof AppearanceSchema>;
 export const ProvenanceSchema = z.enum(['selfReported', 'synthetic', 'reference']);
 export type Provenance = z.infer<typeof ProvenanceSchema>;
 
+/**
+ * Nachweis eines einzelnen Wertes (Körpergröße, Penislänge, Penisumfang): „foto-gemessen“ (auf dem Gerät) oder
+ * „verifiziert“ (Moderation). Optional und abwärtskompatibel; Werte ohne Nachweis gelten als Selbstangabe.
+ * Ein Nachweis gilt nur, solange Wert und Messbedingungen unverändert sind (`domain/verification/evidence.ts`).
+ */
+export const ValueVerificationSchema = z.object({
+  kind: z.enum(['bodyHeight', 'penisLength', 'penisGirth']),
+  evidence: z.enum(['self', 'photo', 'verified']),
+  valueMm: positive(),
+  at: z.string().min(1).max(40),
+  by: z.string().max(60).optional(),
+  conditions: z
+    .object({
+      state: PenileStateSchema.optional(),
+      lengthReference: z.enum(['bonePressed', 'skinSurface']).optional(),
+      lengthPath: z.enum(['straight', 'alongCurvature']).optional(),
+      circumferencePosition: CircumferencePositionSchema.optional(),
+    })
+    .optional(),
+});
+// Aufbau entspricht dem gemeinsamen Typ `ValueVerification` (domain/verification/types.ts; Typprüfung im Test).
+
 export const ProfileSchema = z.object({
   id: z.string().min(1),
   alias: z.string().trim().min(1, 'Alias erforderlich').max(60),
@@ -183,11 +205,13 @@ export const ProfileSchema = z.object({
   provenance: ProvenanceSchema,
   favorite: z.boolean(),
   tags: z.array(z.string().max(30)).max(20),
+  /** Nachweise einzelner Werte (optional, ergänzt; ohne Eintrag = Selbstangabe). Nie Fotos, nur Ergebnis + Datum. */
+  verifications: z.array(ValueVerificationSchema).max(24).optional(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
 /** Bearbeitbarer Teil eines Profils (ohne Metadaten). */
 export type ProfileContent = Pick<
   Profile,
-  'measurements' | 'shape' | 'measurementProtocol' | 'bodyParameters' | 'appearance' | 'provenance'
+  'measurements' | 'shape' | 'measurementProtocol' | 'bodyParameters' | 'appearance' | 'provenance' | 'verifications'
 >;

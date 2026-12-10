@@ -11,6 +11,7 @@ import { heightRatio } from '@/domain/model/metrics';
 import { formatLength, formatNumber, formatPercent, type LengthUnit } from '@/domain/units';
 import type { FittedHuman } from '@/rendering/human/humanModel';
 import { useT } from '@/i18n';
+import { EvidenceBadge } from '@/components/verification/EvidenceBadge';
 
 const eu = (mm: number) => formatNumber(shoeSizeFromFootLength('eu', mm), 1).replace(/[.,]0$/, '');
 
@@ -29,7 +30,9 @@ export function BodySummary({ content, human, unit }: { content: ProfileContent;
       </div>
       <div className="card-body">
         <dl className="kv">
-          <dt>{tb.modelHeight}</dt>
+          <dt>
+            {tb.modelHeight} <EvidenceBadge content={content} target={{ kind: 'bodyHeight' }} unit={unit} testId="sum-evidence-height" />
+          </dt>
           <dd data-testid="body-height">{a ? formatLength(a.heightMm, unit) : b.heightMm !== undefined ? formatLength(b.heightMm, unit) : '–'}</dd>
           {a && (
             <>

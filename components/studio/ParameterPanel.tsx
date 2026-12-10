@@ -26,6 +26,7 @@ import { useSettings } from '@/state/settings';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
 import { templateFits } from '@/rendering/template/format';
 import { SKIN_TONES } from '@/rendering/skin';
+import { FieldEvidence } from '@/components/verification/FieldEvidence';
 import type { StudioFilter } from '@/state/settings';
 import { Section } from './Section';
 
@@ -34,6 +35,7 @@ type Update = (mutator: (c: ProfileContent) => void, key?: string) => void;
 const opts = <T extends string>(m: Record<T, string>) => (Object.keys(m) as T[]).map((value) => ({ value, label: m[value] }));
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const GIRTH_KEYS = ['circumferenceBaseMm', 'circumferenceMidMm', 'circumferenceDistalMm'] as const;
+const GIRTH_POSITIONS = ['base', 'mid', 'distal'] as const;
 
 export function ParameterPanel({
   content,
@@ -128,6 +130,7 @@ export function ParameterPanel({
           sliderMaxMm={lr.soft.max}
           issues={iss('measurements.lengthMm')}
           onChange={(v) => v !== undefined && update((c) => void (c.measurements.lengthMm = v), 'measurements.lengthMm')}
+          extra={<FieldEvidence target={{ kind: 'penisLength' }} content={content} update={update} unitSystem={unitSystem} />}
         />
         <div className="field" data-testid="girth-mode">
           <span className="field-label">
@@ -135,7 +138,7 @@ export function ParameterPanel({
           </span>
           <Segmented label={tp.girthMode} full size="sm" value={girthInput} onChange={setGirthInput} options={opts(tp.girthModes)} />
         </div>
-        {GIRTH_KEYS.map((key) => {
+        {GIRTH_KEYS.map((key, i) => {
           const g = tp.girth[key];
           return (
             <LengthField
@@ -156,6 +159,7 @@ export function ParameterPanel({
                   else c.measurements[key] = fromView(v);
                 }, `measurements.${key}`)
               }
+              extra={<FieldEvidence target={{ kind: 'penisGirth', position: GIRTH_POSITIONS[i]! }} content={content} update={update} unitSystem={unitSystem} />}
             />
           );
         })}
