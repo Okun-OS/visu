@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.0 – 2026-12-10 (Frauen zum Größenvergleich, Rücken an Rücken mit Berührung, direktere Kommentare)
+
+### Hinzugefügt
+- **Frauen zum Größenvergleich** (ohne Modell) mit weiblichem Körper und langen Haaren (MakeHuman, CC0):
+  Ø 167,1 cm (Mikrozensus 2025, Frauen 18–59), klein 156,5 cm, groß 177,7 cm; Proportionen aus ANSUR II
+- Fußvergleich „Sohle an Sohle“ (zwei Füße gegenüber, von der Seite) und „Aufrecht“ (Reihe, Zehen oben)
+- „Vergleich in Worten“ direkter: Zahlen zuerst, Rangliste (Länge, Umfang, Volumen), schlaff → erigiert in Prozent
+  (verspielt mit „Grower“/„Shower“), Reihenfolge-Wechsel zwischen den Zuständen, Einordnung in Veale 2015 nur bei
+  passendem bzw. eingeschränkt passendem Protokoll (gekennzeichnet); Alltagsvergleiche erst danach
+
+### Geändert
+- Rücken an Rücken: Abstand aus dem Rückenprofil je Höhe und Seite – die Körper berühren sich wirklich
+- Mehr Platz über den Köpfen für versetzte Namensschilder
+
 ## 0.10.0 – 2026-12-09 (Personen-Studio, Füße, viele Personen im Vergleich, echte Statistik)
 
 ### Hinzugefügt

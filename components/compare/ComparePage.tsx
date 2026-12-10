@@ -23,6 +23,8 @@ import { CommentaryCard } from './CommentaryCard';
 import type { CommentaryPerson } from '@/domain/comparison/commentary';
 import { effectiveFootLength } from '@/domain/body/feet';
 import { bodyRefAlias, bodyRefContent, findBodyReference, isBodyRefId } from '@/domain/measurement/bodyReferences';
+import { DATASETS, SOURCES } from '@/domain/statistics/datasets';
+import { datasetCompatibility, placement as studyPlacement } from '@/domain/statistics/reference';
 import { useGenitalTemplate } from '@/components/model/useGenitalTemplate';
 import { templateFits } from '@/rendering/template/format';
 import { ReferencePicker } from '@/components/model/ReferencePicker';
@@ -210,6 +212,35 @@ export function ComparePage() {
   const feet = useFeetScene(scene === 'feet' ? fitted : NO_PEOPLE, sel.personOrder, sel.feetLayout, pair);
   const peopleLoading = scene !== 'models' && allPeople.length > 0 && fitted.length < allPeople.length;
   const canDrag = scene === 'people' && peopleArr === 'sideBySide';
+  // Penis für „Vergleich in Worten“: gezeigter Zustand, anderer gespeicherter Zustand (schlaff ↔ erigiert) und – nur bei
+  // passendem oder eingeschränkt passendem Messprotokoll – die Einordnung in die klinische Referenz (Veale 2015)
+  const penisFacts = (it: Item): CommentaryPerson['penis'] => {
+    const shown = it.content.measurementProtocol.state;
+    const otherState = shown === 'erect' ? 'flaccid' : 'erect';
+    const other = withState(it.stored, otherState);
+    const ref = DATASETS.find((d) => d.source === 'veale2015' && d.measure === 'length' && d.protocol.state === shown);
+    const compat = ref ? datasetCompatibility(ref, it.content.measurementProtocol, it.content.shape.curvatureDeg, locale) : null;
+    const length = it.content.measurements.lengthMm;
+    return {
+      state: shown,
+      lengthMm: length,
+      girthMm: it.metrics.crossSections[1]?.circumferenceMm ?? null,
+      volumeMm3: it.metrics.volumeModelMm3,
+      ...(other && other !== it.content
+        ? { other: { state: otherState, lengthMm: other.measurements.lengthMm, girthMm: other.measurements.circumferenceMidMm ?? null } }
+        : {}),
+      ...(ref && compat && compat.compatibility !== 'incompatible'
+        ? {
+            placement: {
+              fractionBelow: studyPlacement(length, ref).fractionBelow,
+              source:
+                t.statistics.dashboard.sourceClinical(SOURCES.veale2015.shortCitation, ref.sampleSize.toLocaleString(LOCALE_TAG[locale])) +
+                (compat.compatibility === 'uncertain' ? `; ${t.statistics.dashboard.partlyComparable}` : ''),
+            },
+          }
+        : {}),
+    };
+  };
   // „Vergleich in Worten“: Maße im gezeigten Zustand; Körperpunkte und Modellfüße nur, wenn Körper angepasst sind
   const commentaryPersons: CommentaryPerson[] = useMemo(
     () =>
@@ -223,18 +254,14 @@ export function ComparePage() {
           // Ohne Angabe: Standardgröße wie am Körpermodell, als Annahme gekennzeichnet
           heightMm: f ? f.heightMm : (b.heightMm ?? DEFAULT_HEIGHT_MM),
           heightAssumed: b.heightMm === undefined,
-          penis: {
-            state: it.content.measurementProtocol.state,
-            lengthMm: it.content.measurements.lengthMm,
-            girthMm: it.metrics.crossSections[1]?.circumferenceMm ?? null,
-            volumeMm3: it.metrics.volumeModelMm3,
-          },
+          penis: penisFacts(it),
           footLengthMm: foot ? foot.mm : f ? f.human.achieved.footLengthMm : null,
           footSource: foot ? foot.source : f ? 'model' : null,
           ...(f ? { levels: f.levels } : {}),
         };
       }),
-    [items, fitted],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- penisFacts hängt nur von locale/Texten ab
+    [items, fitted, locale],
   );
   const commentaryAll: CommentaryPerson[] = useMemo(
     () => [
