@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0 – 2026-12-10 (Animierter Ganzkörper-Vergleich und Show-Modus)
+
+### Hinzugefügt
+- **Animationen im Ganzkörper-Vergleich** (Personen mit Skelett, echte Geh- und Armbewegungen): Einlauf, sichtbares
+  Umsortieren, Messlatte wie beim Arzt, Wachsen, Absätze/Podest fahren hoch, Rücken an Rücken als Szene mit Hand über
+  den Köpfen, Begegnung mit Blickkontakt, Arm-hoch-Wettbewerb, durch die Tür gehen (Ducken nur, wenn nötig)
+- **Bühne**: Drehbühne, Sonne mit Schatten, Überlagern (alle an einem Fleck, durchscheinend), Höhenlinien
+- **Ich-Perspektive** mit Kamerafahrt in die Augen einer Person, **Fotobox** mit Countdown und Blitz,
+  **Was-wäre-wenn**-Regler für die Körpergröße (nur Vorschau, nie gespeichert)
+- **Show-Modus**: Einlauf → Messlatte → Sortieren → Rücken an Rücken → Arm hoch → Drehbühne → Ergebnistafel → Foto
+- Bei „Bewegung reduzieren“ erscheinen sofort die Endzustände
+
 ## 0.12.0 – 2026-12-10 (Größenvergleich erweitert, Foto-Messung, Altersprüfung und Verifizierung)
 
 ### Hinzugefügt
